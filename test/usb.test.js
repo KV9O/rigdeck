@@ -196,3 +196,19 @@ test('a problem report shows the trouble and leaves out what is private', async 
     if (process.env.SHOW === id) require('node:fs').writeFileSync(process.env.OUT, text);
   }
 });
+
+test('TCI gives the address other computers need, only when they are allowed in', async (t) => {
+  const { addresses } = require('../src/tci/server');
+  const v4 = (address, internal = false) => [{ family: 'IPv4', address, internal }, { family: 'IPv6', address: 'fe80::1', internal }];
+  assert.deepEqual(addresses({ lo0: v4('127.0.0.1', true), bridge100: v4('192.168.64.1'), utun4: v4('100.101.1.2'), en5: v4('169.254.3.4'), en0: v4('192.168.1.20'), en1: v4('10.0.0.7') }), ['192.168.1.20', '10.0.0.7', '100.101.1.2', '192.168.64.1']);
+  assert.deepEqual(addresses({}), []);
+  const tci = new TciServer(new Station()); t.after(() => tci.stop());
+  await tci.start({ port: 0 }); assert.deepEqual(tci.status().addresses, []); await tci.stop();
+  const { port } = await tci.start({ port: 0, lan: true });
+  assert.deepEqual(tci.status().addresses, addresses());
+  for (const at of addresses().slice(0, 1)) {
+    const w = new WebSocket(`ws://${at}:${port}`, { origin: `http://${at}:${port}` });
+    await new Promise((r, x) => { w.on('open', r); w.on('error', x); }); w.terminate();
+  }
+  await tci.stop(); assert.deepEqual(tci.status().addresses, []);
+});

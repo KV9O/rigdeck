@@ -1,5 +1,5 @@
 'use strict';
-const { app, dialog, BrowserWindow, ipcMain, protocol, net, safeStorage, session, systemPreferences, powerMonitor, powerSaveBlocker, Menu } = require('electron');
+const { app, clipboard, dialog, BrowserWindow, ipcMain, protocol, net, safeStorage, session, systemPreferences, powerMonitor, powerSaveBlocker, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -60,7 +60,10 @@ rig.on('audio', (pcm) => send('audio', pcm));
 rig.on('tx-audio', (pcm) => { if (!rig.state.simulated) send('tx-audio', pcm); });   // on to the radio's USB sound device
 rig.on('scope', (s) => send('scope', s));
 rig.on('notice', (t) => send('notice', t));
-tci.on('status', (s) => send('tci', s));
+let reach = '';
+tci.on('status', (s) => { reach = s.addresses.join(); send('tci', s); });
+// Changing Wi-Fi or plugging in a cable changes the address without telling us.
+setInterval(() => { const s = tci.status(); if (s.addresses.join() !== reach) { reach = s.addresses.join(); send('tci', s); } }, 5000).unref();
 tci.on('blocked', () => notice('A TCI program tried to transmit. Turn on "Let TCI programs transmit" to allow it.'));
 tci.on('frozen', () => notice('The TCI program stopped responding while transmitting, so the radio was put back to receive.'));
 tci.on('tx-audio-start', (id) => startAudio('tci:' + id));
@@ -131,6 +134,12 @@ const api = {
     if (canceled || !filePath) return null;
     try { await fs.promises.writeFile(filePath, text); } catch (e) { return { error: `Could not save it there (${e.code}). Choose another folder.` }; }
     return { saved: path.basename(filePath) };
+  },
+  copyTci(at) {
+    const s = tci.status();
+    if (!s.addresses.includes(at)) return null;
+    clipboard.writeText(`${at}:${s.port}`);
+    return `${at}:${s.port}`;
   },
   disconnect: () => rig.disconnect(),
   probeMeters: () => rig.probeMeters(),

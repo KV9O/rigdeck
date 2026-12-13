@@ -31,9 +31,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.3.1.exe` |
-| Mac, Apple silicon | `RigDeck-0.3.1-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.3.1-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.3.2.exe` |
+| Mac, Apple silicon | `RigDeck-0.3.2-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.3.2-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -119,6 +119,14 @@ If a program freezes while it is transmitting, RigDeck puts the radio back to re
 
 TCI has no password, so the server accepts only this computer unless you change that in Settings.
 
+### Programs on another computer
+
+1. In Settings, tick "Accept other computers on the network" and save. Anyone on your network can then control the radio, so use this only on a network you trust.
+2. The top bar now shows the address, such as `192.168.1.20:50001`. Click it to copy it. Settings lists every address if the computer has more than one.
+3. Enter that address in the other program. If Windows or the Mac firewall asks, allow RigDeck on private networks.
+
+The address can change when the router restarts. To keep it, reserve an address for this computer in the router's settings. Do not open the port to the internet.
+
 TCI here covers frequency, mode, filter, split, transmit, drive, CW text, meters and audio. It does not provide IQ, so programs that draw a panadapter from IQ will show nothing.
 
 ### WSJT-X 3.0 or newer
@@ -150,6 +158,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.3.1-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.3.2-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.

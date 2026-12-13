@@ -12,7 +12,7 @@
   <span id="call" class="call" hidden></span>
   <span id="link" class="link" role="status">Not connected</span>
   <span class="gap"></span>
-  <span id="tciStat" class="stat"></span>
+  <button id="tciStat" class="stat" type="button" disabled></button>
   <time id="utc" class="stat"></time>
   <button id="openReport" class="plain">Report a problem</button>
   <button id="openSettings" class="plain">Settings</button>
@@ -128,6 +128,7 @@
       <label>Port<input id="sTciPort" inputmode="numeric"></label>
       <label class="check"><input type="checkbox" id="sTciLan"><span>Accept other computers on the network</span></label>
       <p>TCI has no password. With this on, anyone on your network can control the radio.</p>
+      <div id="tciReach" hidden><p>In the program on the other computer, enter:</p><div id="tciAddrs"></div></div>
       <p id="tciErr" class="bad" hidden></p>
     </fieldset>
     <fieldset><legend>Transmit safety</legend>

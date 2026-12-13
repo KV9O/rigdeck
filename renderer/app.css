@@ -146,3 +146,5 @@ footer{display:flex;justify-content:flex-end;gap:16px}
 .call{color:var(--sea);font-weight:600;font-size:14px;letter-spacing:.04em;margin-left:-4px}#sCall{text-transform:uppercase}.connect .tagline{margin:-14px 0 6px;color:var(--dim)}
 #report{width:min(520px,92vw)}#report form{display:grid;gap:14px}#report p{margin:0;color:var(--dim);font-size:12px}#report #rOut{color:var(--ink);min-height:17px}#report textarea{height:96px}
 .lab{white-space:nowrap}@media(max-width:1180px){#steps + .lab{display:none}}
+header button.stat{background:none;border:0;padding:0;white-space:nowrap}header button.stat:disabled{opacity:1;cursor:default;pointer-events:auto}header button.stat:not(:disabled):hover{color:var(--ink)}#tciReach{display:grid;gap:6px}#tciAddrs{display:flex;flex-wrap:wrap;gap:6px}.addr{font-variant-numeric:tabular-nums;padding:5px 10px}
+header strong,header button{white-space:nowrap;flex:none}.addr{background:var(--well);border:1px solid var(--line);border-radius:3px;min-width:170px;text-align:center}.addr:hover{border-color:var(--dim)}

@@ -591,7 +591,24 @@ function notice(t) { $('notice').textContent = t; $('notice').hidden = false; cl
 $('notice').onclick = () => { $('notice').hidden = true; };
 R.onNotice(notice);
 let tciInfo = {};
-function paintTci(t) { tciInfo = t; const n = t.clients.length; $('tciStat').textContent = t.error ? 'TCI off' : t.running ? `TCI port ${t.port}, ${n === 0 ? 'no programs' : n === 1 ? '1 program' : n + ' programs'}` : 'TCI off'; $('tciStat').title = t.error || ''; $('tciErr').hidden = !t.error; $('tciErr').textContent = t.error || ''; }
+const copyTci = async (at, b) => {
+  const r = await R.call('copyTci', at);
+  if (!r) return;
+  if (!b) return notice(`Copied ${r}`);
+  b.textContent = 'Copied';
+  setTimeout(() => { b.textContent = r; }, 1500);
+};
+function paintTci(t) {
+  tciInfo = t;
+  const n = t.clients.length, at = t.running ? t.addresses[0] : null, who = n === 0 ? 'no programs' : n === 1 ? '1 program' : n + ' programs';
+  $('tciStat').textContent = t.error || !t.running ? 'TCI off' : `TCI ${at ? at + ':' : 'port '}${t.port}${at && !n ? '' : ', ' + who}`;
+  $('tciStat').title = t.error || (at ? 'Address for programs on other computers. Click to copy.' : '');
+  $('tciStat').disabled = !at;
+  $('tciStat').onclick = () => { $('tciStat').blur(); copyTci(at); };
+  $('tciReach').hidden = !at;
+  $('tciAddrs').replaceChildren(...t.addresses.map((x) => el('button', { type: 'button', className: 'addr', title: 'Click to copy', textContent: `${x}:${t.port}`, onclick: (e) => copyTci(x, e.currentTarget) })));
+  $('tciErr').hidden = !t.error; $('tciErr').textContent = t.error || '';
+}
 R.onTci(paintTci);
 
 async function listDevices() {

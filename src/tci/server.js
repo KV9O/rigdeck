@@ -4,6 +4,7 @@
 // there is no IQ stream, because these radios do not send one.
 const { WebSocketServer } = require('ws');
 const { EventEmitter } = require('node:events');
+const os = require('node:os');
 const { Resampler } = require('../audio/resample');
 const { widthHz, widthIndex, calibrate } = require('../radio/civ');
 
@@ -53,6 +54,17 @@ function fromProgram(origin, host) {
   return /^\d+\.\d+\.\d+\.\d+(:\d+)?$/.test(at) && at === String(host).toLowerCase();
 }
 
+// Where other computers can reach this one, the likeliest first: an ordinary home
+// network address, then VPNs, then networks that exist only inside this computer.
+function addresses(nets = os.networkInterfaces()) {
+  const rank = (name, a) => (/docker|veth|vmnet|vethernet|virtualbox|vmware|^bridge/i.test(name) ? 3
+    : /^(utun|tun|tap|wg)|tailscale|zerotier|vpn/i.test(name) ? 2 : /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(a) ? 0 : 1);
+  const all = Object.entries(nets).flatMap(([name, list]) => (list || [])
+    .filter((a) => (a.family === 'IPv4' || a.family === 4) && !a.internal && !a.address.startsWith('169.254.'))
+    .map((a) => ({ at: a.address, rank: rank(name, a.address) })));
+  return [...new Set(all.sort((a, b) => a.rank - b.rank).map((a) => a.at))];
+}
+
 class TciServer extends EventEmitter {
   constructor(rig) {
     super();
@@ -73,7 +85,7 @@ class TciServer extends EventEmitter {
         port, host: lan ? '0.0.0.0' : '127.0.0.1', maxPayload: 1 << 20, perMessageDeflate: false,
         verifyClient: ({ origin, req }) => fromProgram(origin, req.headers.host)
       });
-      w.once('listening', () => { this.wss = w; this._status(); res({ ok: true, port: w.address().port }); });
+      w.once('listening', () => { this.wss = w; this.lan = lan; this._status(); res({ ok: true, port: w.address().port }); });
       w.on('error', (e) => {
         this.error = e.code === 'EADDRINUSE' ? `Port ${port} is already used by another program` : e.message;
         this._status();
@@ -98,7 +110,7 @@ class TciServer extends EventEmitter {
   }
 
   status() {
-    return { running: !!this.wss, port: this.wss?.address()?.port ?? null, error: this.error || null, allowTx: this.allowTx,
+    return { running: !!this.wss, addresses: this.wss && this.lan ? addresses() : [], port: this.wss?.address()?.port ?? null, error: this.error || null, allowTx: this.allowTx,
       clients: [...this.clients].map((c) => ({ id: c.id, from: c.from, rx: c.rx, tx: c.tx })) };
   }
   _cal(which, raw) { return calibrate(which, raw, this.rig.model.cal); }
@@ -452,4 +464,4 @@ class TciServer extends EventEmitter {
   }
 }
 
-module.exports = { TciServer };
+module.exports = { addresses, TciServer };
