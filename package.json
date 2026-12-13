@@ -1,0 +1,145 @@
+{
+  "name": "rigdeck",
+  "productName": "RigDeck",
+  "version": "0.3.1",
+  "description": "Remote control and TCI server for Icom, Yaesu and Kenwood radios",
+  "author": "KV9O",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:mac": "electron-builder --mac dmg --arm64 --x64"
+  },
+  "dependencies": {
+    "serialport": "13.0.0",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "org.rigdeck.app",
+    "productName": "RigDeck",
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "LICENSE",
+      "NOTICE.txt",
+      "package.json",
+      "!node_modules/@serialport/bindings-cpp/{src,build}",
+      "!node_modules/@serialport/bindings-cpp/prebuilds/{android,linux}*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "extraFiles": [
+        {
+          "from": "README.md",
+          "to": "README.txt"
+        },
+        {
+          "from": "NOTICE.txt",
+          "to": "NOTICE.txt"
+        },
+        {
+          "from": "LICENSE",
+          "to": "LICENSE.txt"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "RigDeck-Setup-${version}.${ext}",
+      "license": "LICENSE-INSTALLER.txt"
+    },
+    "mac": {
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Used for your microphone when you transmit, and to hear a radio connected by USB.",
+        "NSLocalNetworkUsageDescription": "Connects to a radio on your network."
+      }
+    },
+    "dmg": {
+      "artifactName": "RigDeck-${version}-${arch}.${ext}",
+      "contents": [
+        {
+          "x": 150,
+          "y": 150,
+          "type": "file"
+        },
+        {
+          "x": 390,
+          "y": 150,
+          "type": "link",
+          "path": "/Applications"
+        },
+        {
+          "x": 150,
+          "y": 320,
+          "type": "file",
+          "path": "README.md",
+          "name": "Read me.txt"
+        },
+        {
+          "x": 390,
+          "y": 320,
+          "type": "file",
+          "path": "LICENSE-INSTALLER.txt",
+          "name": "License.txt"
+        }
+      ],
+      "window": {
+        "width": 540,
+        "height": 440
+      }
+    },
+    "toolsets": {
+      "nsis": "1.2.1"
+    },
+    "afterPack": "build/after-pack.js",
+    "npmRebuild": false,
+    "asarUnpack": [
+      "node_modules/@serialport/bindings-cpp/prebuilds/**"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    }
+  }
+}

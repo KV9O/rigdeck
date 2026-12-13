@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; media-src 'self' mediastream:; worker-src 'self'">
+<title>RigDeck</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="offline">
+<header>
+  <strong id="radioName">RigDeck</strong>
+  <span id="call" class="call" hidden></span>
+  <span id="link" class="link" role="status">Not connected</span>
+  <span class="gap"></span>
+  <span id="tciStat" class="stat"></span>
+  <time id="utc" class="stat"></time>
+  <button id="openReport" class="plain">Report a problem</button>
+  <button id="openSettings" class="plain">Settings</button>
+  <button id="disconnect" class="plain">Disconnect</button>
+</header>
+
+<main>
+  <section class="vfos" aria-label="Frequency">
+    <div class="vfo main"><div class="tag" id="tagA"></div><div class="digits" id="digA"></div></div>
+    <div class="vfobtns">
+      <button data-act="swap" title="Exchange VFO A and B">A/B</button>
+      <button data-act="equal" title="Copy this VFO to the other">A=B</button>
+      <button data-act="split" id="split">Split</button>
+    </div>
+    <div class="vfo sub"><div class="tag" id="tagB"></div><div class="digits" id="digB"></div></div>
+  </section>
+
+  <section class="meter" aria-label="Meters">
+    <svg id="scale" aria-hidden="true"></svg>
+    <div class="bar"><i id="barFill"></i><b id="barPeak"></b></div>
+    <output id="meterText"></output>
+  </section>
+
+  <section class="gauges" id="gauges" aria-label="Transmitter readings"></section>
+  <section class="rows">
+    <div class="keys" id="bands" role="group" aria-label="Band"></div>
+    <div class="keys" id="modes" role="group" aria-label="Mode"></div>
+  </section>
+
+  <section class="scope" aria-label="Spectrum">
+    <div class="scopehead">
+      <div class="keys small" id="views"></div><span id="scopeTitle">Receive audio</span><span id="cursor"></span><span class="gap"></span>
+      <span class="lab">Tune by</span><div class="keys small" id="steps"></div>
+      <span class="lab">Span</span><div class="keys small" id="spans" aria-label="Span" title="Span"></div>
+    </div>
+    <canvas id="spec"></canvas>
+    <canvas id="fall"></canvas>
+    <canvas id="axis"></canvas>
+  </section>
+
+  <section class="foot">
+    <button id="ptt" class="ptt">Transmit</button>
+    <button id="micOn" class="key" title="Send this computer's microphone while transmitting">Microphone</button>
+    <button id="tune" class="key">Tune antenna</button>
+    <span class="gap"></span>
+    <label class="tcitx"><input type="checkbox" id="tciTx"><span>Let TCI programs transmit</span></label>
+    <label class="vol"><span>Speaker</span><input type="range" id="volume" min="0" max="1" step="0.01"></label>
+  </section>
+
+  <form id="connect" class="connect" autocomplete="off">
+    <h1>Connect to your radio</h1>
+    <p class="tagline">Remote control and TCI server for Icom, Yaesu and Kenwood radios</p>
+    <p id="why" hidden></p>
+    <label>Radio<select id="cModel"></select></label>
+    <div id="cUsb" class="stack" hidden>
+    <div class="pair"><label>USB port<select id="cPath"></select></label>
+    <label class="narrow">Speed<select id="cBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label></div>
+    <div class="pair even"><label>Sound from the radio<select id="cFrom"></select></label>
+    <label>Sound to the radio<select id="cTo"></select></label></div>
+    </div>
+    <div id="cLan" class="stack">
+    <div class="pair"><label>Radio address<input id="cHost" placeholder="192.168.1.77" spellcheck="false" required></label>
+    <label class="narrow">Control port<input id="cPort" inputmode="numeric" value="50001"></label></div>
+    <div class="pair"><label>Network user ID<input id="cUser" maxlength="16" spellcheck="false"></label>
+    <label>Password<input id="cPass" type="password" maxlength="16"></label></div>
+    <label class="check"><input type="checkbox" id="cRemember"><span>Remember the password on this computer</span></label>
+    </div>
+    <div class="go"><button type="submit" class="solid" id="cGo">Connect</button><button type="button" class="plain" id="cSim">Try it without a radio</button></div>
+    <p class="hint" id="cHint"></p>
+    <p class="legal">No warranty and no liability. You use this software at your own risk and are responsible for every transmission.</p>
+  </form>
+</main>
+
+<aside>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="rx" aria-selected="true">Receive</button>
+    <button role="tab" data-tab="tx" aria-selected="false">Transmit</button>
+    <button role="tab" data-tab="cw" aria-selected="false">CW</button>
+  </nav>
+  <div id="tab-rx" class="tab" role="tabpanel"></div>
+  <div id="tab-tx" class="tab" role="tabpanel" hidden></div>
+  <div id="tab-cw" class="tab" role="tabpanel" hidden></div>
+</aside>
+
+<div id="notice" role="alert" hidden></div>
+
+<dialog id="entry"><form method="dialog"><label>Frequency in MHz<input id="entryHz" inputmode="decimal" autocomplete="off"></label></form></dialog>
+
+<dialog id="report"><form method="dialog">
+  <h2>Report a problem</h2>
+  <p>Saves a text file that shows how the radio answered RigDeck. If you can, connect, try the thing that went wrong, then save the report without disconnecting.</p>
+  <label>What happened, and what did you expect?<textarea id="rNote" maxlength="4000" placeholder="For example: the power meter shows 40 W, but the radio shows 100 W."></textarea></label>
+  <p>The file includes your radio model, frequency, settings and system version. It leaves out your password, call sign, network addresses, port name and typed CW. Nothing is sent: read it, then send it yourself if you want to.</p>
+  <p id="rOut" role="status"></p>
+  <footer><button value="cancel" class="plain">Close</button><button type="button" id="rSave" class="solid">Save report</button></footer>
+</form></dialog>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Settings</h2>
+    <fieldset><legend>This station</legend>
+      <label>Your call sign<input id="sCall" maxlength="12" spellcheck="false" autocomplete="off"></label>
+      <label>Speaker<select id="sSpeaker"></select></label>
+      <label>Microphone<select id="sMic"></select></label>
+    </fieldset>
+    <fieldset data-lan><legend>Audio over the network</legend>
+      <label>Receive rate<select id="sRx" data-num><option value="8000">8 kHz</option><option value="16000">16 kHz</option><option value="24000">24 kHz</option><option value="48000">48 kHz</option></select></label>
+      <label>Transmit rate<select id="sTx" data-num><option value="8000">8 kHz</option><option value="16000">16 kHz</option><option value="24000">24 kHz</option><option value="48000">48 kHz</option></select></label>
+      <p id="rateNote">The radio refuses rates above its own limits. Out of the box those are 16 kHz receive and 8 kHz transmit. Applies at the next connection.</p>
+    </fieldset>
+    <fieldset><legend>TCI server</legend>
+      <label class="check"><input type="checkbox" id="sTciOn"><span>Run the TCI server</span></label>
+      <label>Port<input id="sTciPort" inputmode="numeric"></label>
+      <label class="check"><input type="checkbox" id="sTciLan"><span>Accept other computers on the network</span></label>
+      <p>TCI has no password. With this on, anyone on your network can control the radio.</p>
+      <p id="tciErr" class="bad" hidden></p>
+    </fieldset>
+    <fieldset><legend>Transmit safety</legend>
+      <label>Stop after<select id="sLimit" data-num><option value="1">1 minute</option><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></label>
+      <label data-lan>Radio's own limit<select id="sTot"><option value="0">Off</option><option value="1">3 minutes</option><option value="2">5 minutes</option><option value="3">10 minutes</option><option value="4">20 minutes</option><option value="5">30 minutes</option></select></label>
+      <p data-lan>The radio's own limit still works if the network drops while you are transmitting.</p>
+      <label class="check"><input type="checkbox" id="sSpace"><span>Hold the space bar to transmit</span></label>
+    </fieldset>
+    <fieldset class="wide" data-lan><legend>Power amplifier temperature</legend>
+      <p>Icom lists no command for this; it shows on the radio's own TEMP meter. Checking asks the radio for unlisted readings and changes nothing.</p>
+      <div class="probe"><button type="button" id="probe" class="key">Check this radio</button><output id="probeOut"></output></div>
+    </fieldset>
+    <footer><p class="legal">RigDeck <span id="ver"></span>, free under the GPL, version 3. A KV9O project.<br>No warranty and no liability. Use at your own risk.</p><span class="gap"></span><button value="cancel" class="plain">Cancel</button><button value="save" class="solid">Save</button></footer>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

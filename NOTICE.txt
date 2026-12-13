@@ -1,0 +1,49 @@
+RigDeck, a KV9O project.
+
+NO WARRANTY AND NO LIABILITY
+
+RigDeck is free software, provided "as is", without warranty of any kind,
+express or implied, including the implied warranties of merchantability and
+fitness for a particular purpose. You use it entirely at your own risk.
+
+To the extent permitted by law, the authors, copyright holders and contributors
+are not liable for any claim, damage or loss arising from this software or its
+use. That includes damage to radios, amplifiers, antennas, computers or other
+equipment, lost data, unintended or unlawful transmissions, interference, and
+any resulting fines, penalties or license action.
+
+This software can key a transmitter. The licensed operator is responsible at
+all times for the station, for staying in control of it, and for following the
+rules that apply.
+
+This notice adds to sections 15 and 16 of the GNU General Public License,
+version 3, as section 7(a) of that license allows. You may copy, change and
+share this software under version 3 of that license.
+
+Copies and modified versions must keep the credit "A KV9O project" in this
+notice and in the notices the program itself displays, as section 7(b) of that
+license allows. Modified versions must also be marked as changed, so that they
+are not mistaken for the original.
+
+SOURCE CODE
+
+The complete source code is in RigDeck-<version>-source.zip, which must be
+offered wherever the installers are offered, for the same version.
+
+CREDITS
+
+The Icom network connection follows wfview, https://gitlab.com/eliggett/wfview,
+licensed under the GNU GPL version 3. Copyright 2017-2026 Elliott H. Liggett
+(W6EL) and Phil Taylor (M0VSE).
+
+Radio commands and meter scales were taken from wfview and from Hamlib,
+https://github.com/Hamlib/Hamlib, licensed under the GNU LGPL version 2.1 or
+later. Copyright the Hamlib Group and contributors.
+
+RigDeck includes Electron, serialport, ws, debug, ms, node-addon-api and
+node-gyp-build under the MIT license. Their license texts are inside the app.
+Electron also includes Chromium and other projects, listed in
+LICENSES.chromium.html.
+
+RigDeck is not affiliated with Icom, Yaesu, Kenwood, Expert Electronics, wfview
+or Hamlib. Their names are used only to say what it works with.

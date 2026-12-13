@@ -1,0 +1,678 @@
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const R = window.radio;
+const rig = (name, ...a) => R.call('rig', name, ...a);
+
+const S = {};            // the radio, as the main process sees it
+let cfg = {};
+let M = null;            // the chosen radio: its bands, controls, gauges and scales
+const has = (k) => !!M.controls[k];
+const online = () => S.link === 'online';
+const freq = (v = S.vfo) => S['freq' + v];
+const mode = (v = S.vfo) => S['mode' + v];
+const other = () => (S.vfo === 'A' ? 'B' : 'A');
+
+// ---------- small control kit: each control knows its state key ----------
+let controls = [], building = false;     // `per` controls belong to the current radio
+function track(node, keys, draw) { controls.push({ node, keys, draw, per: building }); return node; }
+
+function slider(key, name, show = (v) => Math.round(v / 2.55) + '%', toggle) {
+  const r = el('input', { type: 'range', min: 0, max: 255 }), out = el('output');
+  r.setAttribute('aria-label', name);
+  const paint = () => { r.style.setProperty('--p', r.value / 2.55 + '%'); out.textContent = show(+r.value); };
+  r.oninput = () => { paint(); rig('set', key, +r.value); };
+  const label = toggle ? toggleKey(toggle, name, 'name') : el('span', { className: 'name', textContent: name });
+  const box = el('div', { className: 'ctl' }, label, el('div', { className: 'slide' }, r, out));
+  return track(box, [key], () => { if (document.activeElement !== r || !r.matches(':active')) r.value = S[key] ?? 0; paint(); });
+}
+function toggleKey(key, name, cls = '') {
+  const b = el('button', { className: cls, textContent: name });
+  b.onclick = () => rig('set', key, !S[key]);
+  return track(b, [key], () => { b.classList.toggle('on', !!S[key]); b.setAttribute('aria-pressed', !!S[key]); });
+}
+function choice(key, name, options, set = (v) => rig('set', key, v)) {
+  const bs = options.map(([t, v]) => { const b = el('button', { textContent: t }); b.onclick = () => set(v); return [b, v]; });
+  const g = el('div', { className: 'keys' }, ...bs.map((x) => x[0]));
+  g.setAttribute('role', 'group'); g.setAttribute('aria-label', name);
+  return track(el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: name }), g), [key], () => bs.forEach(([b, v]) => { b.classList.toggle('on', S[key] === v); b.setAttribute('aria-pressed', S[key] === v); }));
+}
+function toggles(name, list) {
+  return el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: name }), el('div', { className: 'keys' }, ...list.map(([k, t]) => toggleKey(k, t))));
+}
+const h3 = (t) => el('h3', { textContent: t });
+
+// ---------- right-hand pages ----------
+const widthHz = () => (S.filterWidth === undefined || mode() === 'FM' ? null : mode() === 'AM' ? 200 * (S.filterWidth + 1) : S.filterWidth < 10 ? 50 * (S.filterWidth + 1) : 600 + (S.filterWidth - 10) * 100);
+const hzText = (h) => (h === null ? '' : h >= 1000 ? (h / 1000).toFixed(1) + ' kHz' : h + ' Hz');
+const signed = (v) => { const p = Math.round((v - 128) / 1.28); return p > 0 ? '+' + p : String(p); };
+
+function widthControl() {
+  const r = el('input', { type: 'range', min: 0 }), out = el('output');
+  r.setAttribute('aria-label', 'Filter width');
+  r.oninput = () => rig('set', 'filterWidth', +r.value);
+  return track(el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: 'Width' }), el('div', { className: 'slide' }, r, out)), ['filterWidth', 'modeA', 'modeB', 'vfo'], () => {
+    r.max = mode() === 'AM' ? 49 : mode()?.startsWith('RTTY') ? 31 : 40;
+    if (!r.matches(':active')) r.value = S.filterWidth ?? 0;
+    r.style.setProperty('--p', (r.value / r.max) * 100 + '%');
+    r.disabled = mode() === 'FM';
+    out.textContent = hzText(widthHz());
+  });
+}
+function passband() {
+  const c = el('canvas', { id: 'pass', title: 'Drag to shift the passband. Double-click to centre it.' });
+  let from = null;
+  c.onpointerdown = (e) => { c.setPointerCapture(e.pointerId); from = [e.clientX, S.pbtIn ?? 128, S.pbtOut ?? 128]; };
+  c.onpointermove = (e) => { if (!from) return; const d = (e.clientX - from[0]) * 0.9; rig('set', 'pbtIn', clamp(from[1] + d, 0, 255)); rig('set', 'pbtOut', clamp(from[2] + d, 0, 255)); };
+  c.onpointerup = c.onpointercancel = () => { from = null; };
+  c.ondblclick = () => { rig('set', 'pbtIn', 128); rig('set', 'pbtOut', 128); };
+  return track(c, ['pbtIn', 'pbtOut', 'filterWidth', 'filterShape', 'manualNotch', 'notchPos'], () => {
+    const [g, w, h] = fit(c); if (!w) return;
+    g.clearRect(0, 0, w, h);
+    const max = mode() === 'AM' ? 10000 : 3600, half = clamp((widthHz() ?? max) / max, 0.04, 1) * w * 0.3, slope = S.filterShape ? 16 : 7;
+    const shape = (x0, x1) => { g.beginPath(); g.moveTo(x0 - slope, h); g.lineTo(x0, 14); g.lineTo(x1, 14); g.lineTo(x1 + slope, h); };
+    const a = w / 2 + ((S.pbtIn ?? 128) - 128) / 128 * half, b = w / 2 + ((S.pbtOut ?? 128) - 128) / 128 * half;
+    const lo = Math.max(a, b) - half, hi = Math.min(a, b) + half;
+    g.strokeStyle = '#5b5f60'; g.lineWidth = 1;
+    shape(a - half, a + half); g.stroke(); shape(b - half, b + half); g.stroke();
+    if (hi > lo) { shape(lo, hi); g.fillStyle = '#93c9ba'; g.globalAlpha = 0.85; g.fill(); g.globalAlpha = 1; }
+    if (S.manualNotch) { const x = w * (0.2 + 0.6 * (S.notchPos ?? 128) / 255); g.fillStyle = '#0f1011'; g.beginPath(); g.moveTo(x - 7, 13); g.lineTo(x, h); g.lineTo(x + 7, 13); g.fill(); }
+    g.strokeStyle = '#ebe9e2'; g.beginPath(); g.moveTo(w / 2 + .5, 0); g.lineTo(w / 2 + .5, 8); g.stroke();
+  });
+}
+// Only what this radio has; a heading goes when everything under it does.
+const part = (title, ...kids) => { const k = kids.filter(Boolean); return k.length ? [title && h3(title), ...k].filter(Boolean) : []; };
+const opts = (key, name, fallback, act) => has(key) && choice(key, name, Array.isArray(M.controls[key]) ? M.controls[key] : fallback, act);
+const knob = (key, name, show, toggle) => has(key) && slider(key, name, show, toggle && has(toggle) ? toggle : undefined);
+// A level with its own switch, or just the switch where there is no level.
+const pairOf = (key, name, sw, show) => knob(key, name, show, sw) || (Array.isArray(M.controls[sw]) ? opts(sw, name) : has(sw) && choice(sw, name, [['Off', false], ['On', true]]));
+const some = (name, list) => { const l = list.filter(([k]) => has(k)); return l.length > 0 && toggles(name, l); };
+const watts = (v) => Math.round(v / 255 * M.watts) + ' W';
+
+function buildPages() {
+$('tab-rx').replaceChildren(
+  ...part('', knob('afGain', 'AF gain'), knob('rfGain', 'RF gain'), knob('squelch', 'Squelch'),
+    opts('preamp', 'Preamp'), opts('att', 'Attenuator'), opts('agc', 'AGC'), opts('ant', 'Antenna', null, (v) => rig('setAntenna', v, S.rxAnt))),
+  ...part('Filter', has('pbtIn') && passband(), opts('filter', 'Filter', [['1', 1], ['2', 2], ['3', 3]], (v) => rig('setMode', mode(), v)),
+    has('filterWidth') && widthControl(), knob('pbtIn', 'Inner PBT', signed), knob('pbtOut', 'Outer PBT', signed),
+    opts('roofing', 'Roofing'), opts('filterShape', 'Shape', [['Sharp', 0], ['Soft', 1]])),
+  ...part('Noise and notch', pairOf('nbLevel', 'Blanker', 'nb'), pairOf('nrLevel', 'Reduction', 'nr'), pairOf('notchPos', 'Notch', 'manualNotch'), pairOf('digiSelPos', 'DIGI-SEL', 'digiSel', signed),
+    some('Extra', [['autoNotch', 'Auto notch'], ['twinPeak', 'Twin peak']])),
+  ...part('RIT', has('ritOffset') && ritControl(), some('Apply to', [['rit', 'Receive'], ['xit', 'Transmit']]))
+);
+const usb = M.link === 'usb', hint = (t) => el('p', { textContent: t });
+$('tab-tx').replaceChildren(
+  ...part('', knob('rfPower', 'RF power', M.family === 'civ' ? undefined : watts), knob('micGain', 'Mic gain'), knob('drive', 'Drive'),
+    has('tuner') && choice('tuner', 'Tuner', [['Off', 0], ['On', 1]]), opts('txWidth', 'Bandwidth', [['Wide', 0], ['Mid', 1], ['Narrow', 2]])),
+  ...part('Processing', pairOf('compLevel', 'Compressor', 'comp'), pairOf('moniGain', 'Monitor', 'monitor'), pairOf('voxGain', 'VOX', 'vox'), knob('antiVox', 'Anti-VOX')),
+  ...part('Audio from', opts('modOff', 'Voice'), opts('modData1', 'Data mode'), knob('lanModLevel', 'Net level'), knob('usbModLevel', 'USB level'),
+    M.family === 'yaesu' ? hint('Data sends this computer\'s audio. In plain voice modes the radio uses its own microphone unless its menu says otherwise.')
+      : M.family === 'kenwood' ? hint('With Microphone on, the radio sends this computer\'s sound. With it off, the radio sends its own microphone.')
+        : hint(usb ? 'These change the radio\'s own menu and stay set. USB is this computer or a TCI program. Choose Mic to go back to the microphone on the radio.'
+          : 'These change the radio\'s own menu and stay set. Net is this computer or a TCI program. S/P is the digital audio input, and Both is Mic plus ACC. Choose Mic to go back to the microphone on the radio.'))
+);
+buildCw();
+}
+function ritControl() {
+  const r = el('input', { type: 'range', min: -9999, max: 9999, step: 10 }), out = el('output');
+  r.setAttribute('aria-label', 'RIT offset');
+  r.oninput = () => { paint(); rig('set', 'ritOffset', +r.value); };
+  const paint = () => { out.textContent = (r.value > 0 ? '+' : '') + (r.value / 1000).toFixed(2); r.style.setProperty('--p', (+r.value + 9999) / 199.98 + '%'); };
+  r.ondblclick = () => rig('set', 'ritOffset', 0);
+  r.title = 'Double-click to clear';
+  return track(el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: 'Offset kHz' }), el('div', { className: 'slide' }, r, out)), ['ritOffset'], () => { if (!r.matches(':active')) r.value = S.ritOffset ?? 0; paint(); });
+}
+function buildCw() {
+  const text = el('textarea', { placeholder: 'Type a message to send', maxLength: 300 });
+  text.setAttribute('aria-label', 'CW message');
+  const go = el('button', { className: 'solid', textContent: 'Send' }), stop = el('button', { className: 'plain', textContent: 'Stop' });
+  go.onclick = () => {
+    if (!text.value.trim()) return;
+    if (!mode()?.startsWith('CW')) return notice('Switch to CW first.');
+    if (has('breakIn') && !S.breakIn) return notice('Turn break-in on, or the radio only plays the sidetone.');
+    rig('sendCw', text.value.trim()); text.value = '';
+  };
+  stop.onclick = () => rig('stopCw');
+  $('tab-cw').replaceChildren(...part('',
+    knob('keySpeed', 'Speed', (v) => Math.round(6 + v / 255 * 42) + ' wpm'), knob('cwPitch', 'Pitch', (v) => Math.round((300 + v / 255 * 600) / 5) * 5 + ' Hz'),
+    opts('breakIn', 'Break-in', [['Off', 0], ['Semi', 1], ['Full', 2]]), knob('breakDelay', 'Delay'),
+    opts('apf', 'Peak filter', [['Off', 0], ['Wide', 1], ['Mid', 2], ['Narrow', 3]]), knob('apfPos', 'Peak pitch', signed)),
+    h3('Send'), text, el('div', { className: 'go' }, go, stop), ...(M.cwNote ? [el('p', { textContent: M.cwNote })] : []));
+}
+document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => {
+  document.querySelectorAll('[data-tab]').forEach((x) => { x.setAttribute('aria-selected', x === b); $('tab-' + x.dataset.tab).hidden = x !== b; });
+  drawAll();
+}; });
+
+// ---------- frequency ----------
+function digits(box, v) {
+  const places = [...(M.fmax >= 1e9 ? [1e9] : []), ...(M.fmax >= 1e8 ? [1e8] : []), 1e7, 1e6, 0, 1e5, 1e4, 1e3, 0, 100, 10, 1];
+  const spans = places.map((p) => { const s = el('span', { className: p ? '' : 'dot', textContent: p ? '0' : '.' }); s.dataset.p = p; return s; });
+  box.replaceChildren(...spans);
+  box.classList.toggle('long', M.fmax >= 1e8);
+  const name = () => (v === 'main' ? S.vfo : other());
+  box.onwheel = (e) => { e.preventDefault(); const p = +e.target.dataset?.p; if (p) nudge(p * wheel(e), name()); };
+  box.onclick = (e) => { if (v === 'main') openEntry(); else rig('selectVfo', name()); };
+  box.title = v === 'main' ? 'Scroll over a digit to tune. Click to type a frequency.' : 'Scroll over a digit to tune. Click to use this VFO.';
+  return () => {
+    const f = freq(name()) ?? 0;
+    let lead = true;
+    spans.forEach((s) => { const p = +s.dataset.p; if (!p) { s.classList.toggle('lead', lead); return; } const d = Math.floor(f / p) % 10; if (d || p === 1e6) lead = false; s.textContent = d; s.classList.toggle('lead', lead); });
+  };
+}
+let wheelSum = 0;
+function wheel(e) { wheelSum += e.deltaMode ? e.deltaY * 30 : e.deltaY; const n = Math.trunc(wheelSum / 30); wheelSum -= n * 30; return -n; }
+function nudge(hz, v = S.vfo) {
+  if (!hz || !online() || S.dialLock || !freq(v)) return;
+  const f = clamp(freq(v) + hz, M.fmin, M.fmax);
+  S['freq' + v] = f;
+  rig('setFreq', f, v);
+  dirty.add('freq' + v); queueDraw();
+}
+let drawMain, drawSub;
+const vkeys = ['vfo', 'freqA', 'freqB', 'modeA', 'modeB', 'split', 'ptt', 'data', 'filter', 'dialLock'];
+track($('digA'), vkeys, () => {
+  drawMain(); drawSub();
+  const tag = (v, isMain) => {
+    const t = [el('b', { textContent: 'VFO ' + v }), el('span', { textContent: (mode(v) || '') + (isMain && S.data ? ' data' : '') })];
+    if (isMain && S.dialLock) t.push(el('span', { textContent: 'Locked' }));
+    if (S.ptt ? isMain !== !!S.split : S.split && !isMain) t.push(el('em', { textContent: 'TX' }));
+    return t;
+  };
+  $('tagA').replaceChildren(...tag(S.vfo || 'A', true)); $('tagB').replaceChildren(...tag(other(), false));
+  document.querySelector('.vfo.main').classList.toggle('hot', !S.split); document.querySelector('.vfo.sub').classList.toggle('hot', !!S.split);
+  $('split').classList.toggle('on', !!S.split);
+});
+document.querySelector('.vfobtns').onclick = (e) => { const a = e.target.dataset.act; if (a === 'swap') rig('swapVfos'); if (a === 'equal') rig('equalVfos'); if (a === 'split') rig('set', 'split', !S.split); };
+function openEntry(first = '') { if (!online()) return; const i = $('entryHz'); i.value = first || (freq() / 1e6).toFixed(6).replace(/0{1,3}$/, ''); $('entry').showModal(); if (!first) i.select(); }
+$('entry').onclose = () => {
+  if ($('entry').returnValue === 'x') return;
+  const n = parseFloat($('entryHz').value.replace(',', '.'));
+  if (!Number.isFinite(n)) return;
+  const top = M.fmax / 1e6 + 1, hz = Math.round(n < top ? n * 1e6 : n < top * 1000 ? n * 1e3 : n);   // MHz, kHz or Hz
+  if (hz < M.fmin || hz > M.fmax) return notice(`The ${M.name} tunes from ${M.fmin / 1e6} to ${M.fmax / 1e6} MHz.`);
+  rig('setFreq', hz, S.vfo);
+};
+$('entry').addEventListener('cancel', () => { $('entry').returnValue = 'x'; });
+$('entry').querySelector('form').onsubmit = () => { $('entry').returnValue = ''; };
+
+// ---------- bands and modes ----------
+function buildKeys() {
+const bandBtns = M.bands.map(({ id, name, lo, hi }) => { const b = el('button', { textContent: name }); b.onclick = () => rig('selectBand', id); return [b, lo, hi]; });
+$('bands').replaceChildren(...bandBtns.map((x) => x[0]));
+track($('bands'), ['freqA', 'freqB', 'vfo'], () => bandBtns.forEach(([b, lo, hi]) => b.classList.toggle('on', freq() >= lo && freq() <= hi)));
+const modeBtns = M.modes.map((m) => { const b = el('button', { textContent: m }); b.onclick = () => rig('setMode', m, S.filter || 1); return [b, m]; });
+const dataBtn = el('button', { textContent: 'Data' }); dataBtn.onclick = () => rig('setData', S.data ? 0 : 1);
+const lockBtn = el('button', { textContent: 'Lock' }); lockBtn.onclick = () => rig('set', 'dialLock', !S.dialLock);
+lockBtn.hidden = !has('dialLock'); $('tune').hidden = !has('tuner');
+$('modes').replaceChildren(...modeBtns.map((x) => x[0]), dataBtn, lockBtn);
+track($('modes'), ['modeA', 'modeB', 'vfo', 'data', 'dialLock'], () => { modeBtns.forEach(([b, m]) => b.classList.toggle('on', mode() === m)); dataBtn.classList.toggle('on', !!S.data); dataBtn.disabled = !['LSB', 'USB', 'AM', 'FM'].includes(mode()); lockBtn.classList.toggle('on', !!S.dialLock); });
+}
+
+// ---------- meters (each radio brings its own scales) ----------
+const cal = (t, x) => { const c = M.cal[t]; for (let i = 1; i < c.length; i++) if (x <= c[i][0] || i === c.length - 1) { const [a, b] = c[i - 1], [d, e] = c[i]; return b + (x - a) * (e - b) / (d - a); } };
+const raw = (t, v) => { const c = M.cal[t]; for (let i = 1; i < c.length; i++) if (v <= c[i][1] || i === c.length - 1) { const [a, b] = c[i - 1], [d, e] = c[i]; return a + (v - b) * (d - a) / (e - b); } };
+const full = (t) => M.cal[t].at(-1)[0];
+function scale() {
+  const svg = $('scale'), w = svg.clientWidth, tx = S.ptt;
+  const marks = tx ? M.poTicks.map((v, i) => [raw('po', v) / full('po'), v + (i === M.poTicks.length - 1 ? ' W' : ''), v > M.watts])
+    : [...[1, 3, 5, 7, 9].map((n) => [raw('s', (n - 9) * 6) / full('s'), n === 1 ? 'S1' : String(n), false]), ...[20, 40, 60].map((d) => [raw('s', d) / full('s'), '+' + d, true])];
+  const minor = tx ? M.poTicks.slice(2).map((v, i) => (v + M.poTicks[i + 1]) / 2) : [2, 4, 6, 8].map((n) => (n - 9) * 6).concat([10, 30, 50]);
+  const ns = 'http://www.w3.org/2000/svg', out = [];
+  const add = (t, a, text) => { const n = document.createElementNS(ns, t); for (const k in a) n.setAttribute(k, a[k]); if (text) n.textContent = text; out.push(n); };
+  for (const v of minor) { const x = raw(tx ? 'po' : 's', v) / full(tx ? 'po' : 's') * w; add('line', { x1: x, x2: x, y1: 16, y2: 20 }); }
+  for (const [p, t, over] of marks) { const x = p * w; add('line', { x1: x, x2: x, y1: 13, y2: 20, class: over ? 'over' : '' }); add('text', { x, y: 9, 'text-anchor': p > 0.97 ? 'end' : p < 0.02 ? 'start' : 'middle', class: over ? 'over' : '' }, t); }
+  svg.replaceChildren(...out);
+}
+track($('scale'), ['ptt'], scale);
+let peak = 0, peakAt = 0;
+track($('meterText'), ['sMeter', 'poMeter', 'ptt'], () => {
+  const tx = S.ptt, p = clamp((tx ? S.poMeter : S.sMeter) / full(tx ? 'po' : 's') || 0, 0, 1);
+  if (p > peak || performance.now() - peakAt > 1200) { peak = p; peakAt = performance.now(); }
+  $('barFill').style.transform = `scaleX(${p})`; $('barPeak').style.left = `calc(${peak * 100}% - 2px)`;
+  if (tx) $('meterText').textContent = cal('po', S.poMeter ?? 0).toFixed(M.watts <= 10 ? 1 : 0) + ' W';
+  else { const db = cal('s', S.sMeter ?? 0); $('meterText').textContent = db > 0.5 ? 'S9+' + Math.round(db) : 'S' + clamp(Math.round(9 + db / 6), 0, 9); }
+});
+// Small gauges. `at` turns a raw reading into 0..1 along the bar, `ticks` are
+// [position, label], `red` is where the bar enters the part to stay out of.
+let gaugeTimers = [];
+function buildGauges() {
+gaugeTimers.forEach(clearInterval); gaugeTimers = []; $('gauges').replaceChildren();
+const gauges = M.gauges.map((g) => {
+  const top = raw(g.cal, g.to);
+  const place = (v) => (g.lin ? (v - g.from) / (g.to - g.from) : raw(g.cal, v) / top);
+  return { ...g, at: (r) => (g.lin ? place(cal(g.cal, r)) : r / top), text: (r) => cal(g.cal, r).toFixed(g.dp || 0) + g.unit, ticks: g.ticks.map((v) => [place(v), String(v)]), red: g.red === undefined ? 0 : place(g.red) };
+});
+for (const g of gauges) {
+  const out = el('output'), fill = el('i'), mark = el('b'), track_ = el('div', { className: 'track' }, fill, mark);
+  const scale_ = el('div', { className: 'ticks' }, ...g.ticks.map(([p, t]) => { const s = el('span', { textContent: t }); s.style.left = p * 100 + '%'; if (p === 0) s.className = 'lo'; if (p === 1) s.className = 'hi'; return s; }));
+  if (g.red) track_.style.setProperty('--red', g.red * 100 + '%'); else track_.classList.add('plainbar');
+  if (g.needle) track_.classList.add('needle');
+  const box = el('div', { className: 'gauge' }, el('div', { className: 'gtop' }, el('span', { textContent: g.name }), out), track_, scale_);
+  $('gauges').append(box);
+  let top = 0, topAt = 0;
+  const draw = () => {
+    // The radio answers 0 V until its transmitter is running.
+    const live = (g.rx ? online() : !!S.ptt) && S[g.key] !== undefined && !(g.needle && !S[g.key]), v = live ? S[g.key] : 0;
+    const p = live ? clamp(g.at(v), 0, 1) : 0;
+    if (p >= top || !live || performance.now() - topAt > 1500) { top = p; topAt = performance.now(); }
+    out.textContent = live ? g.text(v) : '–';
+    box.classList.toggle('idle', !live);
+    box.classList.toggle('hot', !!g.red && p > g.red);
+    fill.style.clipPath = `inset(0 ${100 - p * 100}% 0 0)`;
+    mark.hidden = !live || !(g.needle || g.hold);
+    mark.style.left = `calc(${(g.needle ? p : top) * 100}% - ${g.needle ? 1.5 : 2}px)`;
+  };
+  track(box, ['ptt', 'link', g.key], draw);
+  if (g.hold) gaugeTimers.push(setInterval(() => { if (S.ptt) draw(); }, 500));   // lets a held peak fall when the reading is steady
+}
+}
+
+// ---------- spectrum and waterfall of what the receiver hears ----------
+const N = 4096;
+let hist = new Float32Array(N), avg = new Float32Array(N / 2).fill(-110), rate = 16000, span = 4000, fresh = 0, floorSet = 0;
+const win = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+const rev = Uint16Array.from({ length: N }, (_, i) => { let r = 0; for (let b = 0; b < 12; b++) r |= ((i >> b) & 1) << (11 - b); return r; });
+const cosT = Float32Array.from({ length: N / 2 }, (_, i) => Math.cos(2 * Math.PI * i / N)), sinT = Float32Array.from({ length: N / 2 }, (_, i) => -Math.sin(2 * Math.PI * i / N));
+function fft() {
+  const re = new Float32Array(N), im = new Float32Array(N);
+  for (let i = 0; i < N; i++) re[rev[i]] = hist[i] * win[i];
+  for (let s = 2; s <= N; s <<= 1) for (let i = 0, h = s >> 1, st = N / s; i < N; i += s) for (let j = 0; j < h; j++) {
+    const a = i + j, b = a + h, c = cosT[j * st], d = sinT[j * st], x = re[b] * c - im[b] * d, y = re[b] * d + im[b] * c;
+    re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y;
+  }
+  const out = new Float32Array(N / 2);
+  for (let i = 0; i < N / 2; i++) out[i] = 10 * Math.log10((re[i] * re[i] + im[i] * im[i]) / (N * N / 16) + 1e-13);
+  return out;
+}
+const STOPS = [[0, 15, 16, 17], [.22, 24, 42, 47], [.48, 58, 112, 111], [.74, 161, 201, 176], [1, 250, 246, 226]];
+const LUT = Array.from({ length: 256 }, (_, i) => { const t = i / 255; let k = 1; while (STOPS[k][0] < t) k++; const [a, b] = [STOPS[k - 1], STOPS[k]], u = (t - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((c) => a[c] + (b[c] - a[c]) * u); });
+function fit(c) { const d = devicePixelRatio, w = c.clientWidth, h = c.clientHeight, W = Math.round(w * d), H = Math.round(h * d); const g = c.getContext('2d'); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } g.setTransform(d, 0, 0, d, 0, 0); return [g, w, h]; }
+
+// Where audio sits on the band: f = base + dir * audio. null when one audio
+// frequency doesn't map to one radio frequency (AM, FM) or we can't be sure.
+function mapping() {
+  const m = mode(), f = freq();
+  if (!f) return null;
+  if (m === 'USB') return { base: f, dir: 1 };
+  if (m === 'LSB') return { base: f, dir: -1 };
+  if ((m === 'CW' || m === 'CW-R') && S.cwSide !== undefined) { const dir = (S.cwSide === 1) === (m === 'CW') ? 1 : -1, pitch = 300 + (S.cwPitch ?? 128) / 255 * 600; return { base: f - dir * pitch, dir, pitch }; }
+  return null;
+}
+// The band itself, on radios that send their scope; otherwise what the receiver hears.
+let pan = null, wantBand = true;
+const onBand = () => !!M.scope && wantBand;
+const limit = () => Math.min(span, rate / 2);
+const flip = () => mapping()?.dir === -1;
+const xOf = (af, w) => (flip() ? 1 - af / limit() : af / limit()) * w;
+const afOf = (x, w) => (flip() ? 1 - x / w : x / w) * limit();
+let floor = -95, seen = null;
+// Slide old lines with the dial so a signal keeps its place on the frequency axis.
+function follow() {
+  const c = $('fall'), g = c.getContext('2d'), m = mapping(), now = onBand() ? pan && { base: pan.lo, dir: 1, span: pan.hi - pan.lo } : m && { ...m, span: limit() };
+  if (seen && now && now.dir === seen.dir && now.span === seen.span) {
+    const dx = Math.round((seen.base - now.base) / now.span * c.width);
+    if (dx) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      if (Math.abs(dx) < c.width) { g.globalCompositeOperation = 'copy'; g.drawImage(c, dx, 0); g.globalCompositeOperation = 'source-over'; }
+      else g.clearRect(0, 0, c.width, c.height);
+      seen = now;
+    }
+    return;
+  }
+  if (JSON.stringify(seen) !== JSON.stringify(now)) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); }
+  seen = now;
+}
+// `level(x0, x1, w)` is how strong the picture is between two columns, 0..1.
+const strongest = (line, a, b) => { let m = -200; for (let i = Math.max(0, Math.floor(Math.min(a, b))); i <= Math.max(a, b) && i < line.length; i++) m = Math.max(m, line[i]); return m; };
+const audioAt = (line, low, range) => (x, w) => { const bins = line.length / (rate / 2); return (strongest(line, afOf(x, w) * bins, afOf(x + 1, w) * bins) - floor - low) / range; };
+const bandAt = (line, max) => (x, w) => strongest(line, x / w * line.length, (x + 1) / w * line.length - 1e-6) / max;
+function drawScope(level) {
+  const [g, w, h] = fit($('spec')); if (!w) return;
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = '#232627'; g.lineWidth = 1; g.beginPath();
+  for (let d = 10; d < 62; d += 10) { const y = Math.round(h * d / 62) + .5; g.moveTo(0, y); g.lineTo(w, y); }
+  g.stroke();
+  g.beginPath();
+  for (let x = 0; x < w; x++) { const y = h - 3 - clamp(level(x, w), 0, 1) * (h - 8); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.strokeStyle = '#ebe9e2'; g.lineWidth = 1.25; g.stroke();
+  g.lineTo(w, h); g.lineTo(0, h); g.fillStyle = '#93c9ba26'; g.fill();
+  const at = onBand() ? pan && (freq() - pan.lo) / (pan.hi - pan.lo) * w : mapping()?.pitch && xOf(mapping().pitch, w);
+  if (at > 0 && at < w) { const x = Math.round(at) + .5; g.strokeStyle = '#93c9ba'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+}
+function drawFall(level) {
+  const c = $('fall'), [g] = fit(c), W = c.width, H = c.height; if (!W || !H) return;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const step = Math.max(1, Math.round(devicePixelRatio));
+  g.drawImage(c, 0, step);
+  const img = g.createImageData(W, step);
+  for (let x = 0; x < W; x++) {
+    const q = LUT[clamp(Math.round(level(x, W) * 255), 0, 255)];
+    for (let y = 0; y < step; y++) { const o = (y * W + x) * 4; img.data[o] = q[0]; img.data[o + 1] = q[1]; img.data[o + 2] = q[2]; img.data[o + 3] = 255; }
+  }
+  g.putImageData(img, 0, 0);
+}
+function drawAxis() {
+  const [g, w, h] = fit($('axis')); if (!w) return;
+  g.clearRect(0, 0, w, h); g.fillStyle = '#8b8d89'; g.font = '11px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'center';
+  if (onBand()) {
+    if (!pan) return;
+    const wide = pan.hi - pan.lo, n = [1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5].find((x) => wide / x <= 12) || 5e5;
+    for (let f = Math.ceil(pan.lo / n) * n; f <= pan.hi; f += n) tickAt((f - pan.lo) / wide * w, (f / 1e6).toFixed(3));
+    return;
+  }
+  const m = mapping(), n = limit() > 4000 ? 2000 : limit() > 2000 ? 500 : 250;
+  if (m) { const lo = Math.min(m.base, m.base + m.dir * limit()); for (let f = Math.ceil(lo / n) * n; f <= lo + limit(); f += n) tickAt((f - lo) / limit() * w, (f / 1e6).toFixed(n < 1000 ? 5 : 3)); }
+  else for (let f = n; f < limit(); f += n) tickAt(f / limit() * w, f + ' Hz');
+  function tickAt(x, t) { g.fillRect(Math.round(x), 0, 1, 4); if (x > 34 && x < w - 34) g.fillText(t, x, 16); }
+}
+track($('axis'), ['freqA', 'freqB', 'modeA', 'modeB', 'vfo', 'cwSide', 'cwPitch'], () => { drawAxis(); follow(); document.querySelector('.scope').classList.toggle('tunable', onBand() || !!mapping()); });
+for (const c of [$('spec'), $('fall')]) {
+  c.addEventListener('wheel', (e) => { e.preventDefault(); nudge(wheel(e) * cfg.step); }, { passive: false });
+  c.onmousemove = (e) => { const r = c.getBoundingClientRect(); if (onBand()) { $('cursor').textContent = pan ? ((pan.lo + (pan.hi - pan.lo) * (e.clientX - r.left) / r.width) / 1e6).toFixed(5) + ' MHz' : ''; return; } const af = afOf(e.clientX - r.left, r.width), m = mapping(); $('cursor').textContent = m ? ((m.base + m.dir * af) / 1e6).toFixed(5) + ' MHz' : Math.round(af) + ' Hz'; };
+  c.onmouseleave = () => { $('cursor').textContent = ''; };
+  c.onclick = (e) => {
+    if (S.dialLock) return;
+    if (onBand()) { if (!pan) return; const b = c.getBoundingClientRect(), f = pan.lo + (pan.hi - pan.lo) * (e.clientX - b.left) / b.width, st = Math.max(10, Math.min(cfg.step, 1000)); return void rig('setFreq', Math.round(f / st) * st, S.vfo); }
+    const m = mapping(); if (!m) return;
+    const r = c.getBoundingClientRect(), f = m.base + m.dir * afOf(e.clientX - r.left, r.width);
+    rig('setFreq', Math.round(f / 10) * 10, S.vfo);   // CW lands on the pitch; SSB puts the carrier there
+  };
+}
+function pick(box, opts, get, set) { const bs = opts.map(([t, v]) => { const b = el('button', { textContent: t }); b.onclick = () => { set(v); paint(); }; return [b, v]; }); const paint = () => bs.forEach(([b, v]) => b.classList.toggle('on', get() === v)); box.replaceChildren(...bs.map((x) => x[0])); return paint; }
+const paintSteps = pick($('steps'), [['10 Hz', 10], ['100 Hz', 100], ['1 kHz', 1000], ['5 kHz', 5000]], () => cfg.step, (v) => { cfg.step = v; R.call('save', { step: v }); });
+const restart = () => { seen = null; const c = $('fall'), g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); $('spec').getContext('2d').clearRect(0, 0, 1e5, 1e5); drawAxis(); follow(); };
+let half = 25000;
+function buildScope() {
+  $('views').hidden = !M.scope; $('scopeTitle').hidden = !!M.scope;
+  document.querySelector('.scope').classList.toggle('tunable', onBand() || !!mapping());
+  if (M.scope) pick($('views'), [['Band', true], ['Audio', false]], () => wantBand, (v) => { wantBand = v; buildScope(); restart(); })();
+  if (onBand()) pick($('spans'), [['±5 k', 5000], ['±25 k', 25000], ['±100 k', 100000], ['±250 k', 250000]], () => half, (v) => { half = v; rig('setScopeSpan', v); })();
+  else pick($('spans'), [['2 kHz', 2000], ['4 kHz', 4000], ['8 kHz', 8000]], () => span, (v) => { span = v; drawAxis(); seen = null; follow(); })();
+}
+R.onScope(({ lo, hi, max, data }) => {
+  if (!M?.scope || !online() || hi <= lo) return;
+  const moved = !pan || pan.lo !== lo || pan.hi !== hi;
+  pan = { lo, hi };
+  if (!onBand() || document.hidden) return;
+  if (moved) { const near = [5000, 25000, 100000, 250000].find((x) => Math.abs((hi - lo) / 2 - x) < 1); if (near && near !== half) { half = near; buildScope(); } follow(); drawAxis(); }
+  drawScope(bandAt(data, max)); drawFall(bandAt(data, max * 0.75));
+});
+
+R.onAudio((b) => {
+  const n = b.byteLength >> 1, dv = new DataView(b.buffer, b.byteOffset, b.byteLength), f = new Float32Array(n);
+  for (let i = 0; i < n; i++) f[i] = dv.getInt16(i * 2, true) / 32768;
+  if (S.rxRate) rate = S.rxRate;
+  hist.copyWithin(0, n); hist.set(f, N - n); fresh += n;
+  player?.port.postMessage(f);
+  if (fresh < rate / 20) return;
+  fresh = 0;
+  const line = fft(); let low = Array.from(line.subarray(40, Math.floor(limit() / rate * N))).sort((a, c) => a - c);
+  if (floorSet < 6) { floor = low[low.length >> 2] - 8; if (hist[0]) floorSet++; }
+  else if (!S.ptt) floor += ((low[low.length >> 2] - 8) - floor) * 0.05;
+  for (let i = 0; i < avg.length; i++) avg[i] += (line[i] - avg[i]) * (line[i] > avg[i] ? 0.6 : 0.25);
+  if (!document.hidden && !onBand()) { drawScope(audioAt(avg, 0, 62)); drawFall(audioAt(line, 6, 46)); }
+});
+
+// ---------- sound ----------
+let out, player, gain, mic, retries = 0;
+async function openSpeaker() {
+  if (out?.sampleRate === S.rxRate) return;
+  await out?.close();
+  out = new AudioContext({ sampleRate: S.rxRate, latencyHint: 'interactive' });
+  await out.audioWorklet.addModule('worklets.js');
+  player = new AudioWorkletNode(out, 'player', { numberOfInputs: 0, outputChannelCount: [2] });
+  gain = new GainNode(out, { gain: cfg.volume ** 2 });
+  player.connect(gain).connect(out.destination);
+  if (cfg.speaker) await out.setSinkId(cfg.speaker).catch(() => notice('That speaker is gone, so using the default one.'));
+  const mine = out;
+  // Devices come and go; reopen a few times before troubling the operator.
+  mine.onerror = () => {
+    if (out !== mine || !online()) return;
+    out = player = null;
+    mine.close().catch(() => {});
+    if (retries++ < 4) setTimeout(() => { if (online() && !out) openSpeaker().catch(() => {}); }, 800);
+    else notice('The speaker stopped working. Choose another in Settings.');
+  };
+  mine.resume();
+}
+async function closeSpeaker() { const o = out; out = player = null; await o?.close(); }
+async function openMic() {
+  if (mic) return true;
+  if (!await R.call('micAccess')) { notice('This computer is blocking the microphone. Allow it in your system privacy settings.'); return false; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: cfg.mic ? { exact: cfg.mic } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+    const ctx = new AudioContext({ sampleRate: S.txRate });
+    await ctx.audioWorklet.addModule('worklets.js');
+    const node = new AudioWorkletNode(ctx, 'mic', { numberOfOutputs: 0 });
+    node.port.onmessage = ({ data }) => { if (S.ptt && S.pttOwner === 'app') R.mic(data); };
+    ctx.createMediaStreamSource(stream).connect(node);
+    mic = { stream, ctx };
+    return true;
+  } catch { notice('Could not open the microphone. Choose one in Settings.'); return false; }
+}
+// A USB radio is also a sound card: listen to one side, speak into the other.
+let ear, mouth;
+const raw1 = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
+async function openRadioSound() {
+  await closeRadioSound();
+  if (M.link !== 'usb' || S.simulated || !online()) return;
+  const r = cfg.rigs[M.id] || {}, mine = S.epoch, gone = () => S.epoch !== mine || !online();
+  if (r.from) {
+    if (!await R.call('micAccess')) return notice('This computer is blocking sound input, so the radio can\'t be heard. Allow the microphone for RigDeck in your system privacy settings.');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: r.from }, ...raw1 } });
+      const ctx = new AudioContext({ sampleRate: S.rxRate });
+      await ctx.audioWorklet.addModule('worklets.js');
+      const node = new AudioWorkletNode(ctx, 'mic', { numberOfOutputs: 0 });
+      node.port.onmessage = ({ data }) => R.heard(data);
+      ctx.createMediaStreamSource(stream).connect(node);
+      stream.getAudioTracks()[0].onended = () => { if (!gone()) notice('The radio\'s sound device stopped. Check the cable, then connect again.'); };
+      ear = { stream, ctx };
+      if (gone()) return closeRadioSound();
+    } catch { if (!gone()) notice('Could not open the sound from the radio. Choose its sound device on the connection page.'); }
+  } else notice('Connected without sound. Choose the radio\'s sound devices on the connection page to hear it.');
+  if (r.to && !gone()) {
+    try {
+      const ctx = new AudioContext({ sampleRate: S.txRate, latencyHint: 'interactive' });
+      // Point it at the radio before any sound can reach the default speaker.
+      await ctx.setSinkId(r.to);
+      await ctx.audioWorklet.addModule('worklets.js');
+      const node = new AudioWorkletNode(ctx, 'player', { numberOfInputs: 0, outputChannelCount: [2] });
+      node.connect(ctx.destination);
+      mouth = { ctx, node };
+      if (gone()) return closeRadioSound();
+      ctx.resume();
+    } catch { if (!gone()) notice('Could not open the sound to the radio, so it would transmit silence. Choose its sound device on the connection page.'); }
+  }
+}
+async function closeRadioSound() { const e = ear, m = mouth; ear = mouth = null; e?.stream.getTracks().forEach((t) => t.stop()); await Promise.allSettled([e?.ctx.close(), m?.ctx.close()]); }
+R.onTxAudio((b) => {
+  if (!mouth) return;
+  const n = b.byteLength >> 1, dv = new DataView(b.buffer, b.byteOffset, b.byteLength), f = new Float32Array(n);
+  for (let i = 0; i < n; i++) f[i] = dv.getInt16(i * 2, true) / 32768;
+  mouth.node.port.postMessage(f);
+});
+function closeMic() { mic?.stream.getTracks().forEach((t) => t.stop()); mic?.ctx.close(); mic = null; }
+
+// ---------- transmit ----------
+let want = false;
+const voice = () => ['LSB', 'USB', 'AM', 'FM'].includes(mode());
+async function key(on) {
+  if (!online()) return;
+  want = on;
+  if (!on) { await R.call('ptt', false); closeMic(); return; }
+  const useMic = cfg.useMic && voice();
+  // No microphone, no carrier: openMic has already said why.
+  if (useMic && !await openMic()) { want = false; return; }
+  if (want) await R.call('ptt', true, useMic); else closeMic();
+}
+$('ptt').onclick = () => key(!S.ptt);
+$('tune').onclick = () => rig('set', 'tuner', 2);
+track($('ptt'), ['ptt', 'pttOwner', 'tuner', 'modeA', 'modeB', 'vfo'], () => {
+  document.body.classList.toggle('tx', !!S.ptt);
+  $('ptt').textContent = S.ptt ? 'Stop transmitting' : 'Transmit';
+  $('tune').textContent = S.tuner === 2 ? 'Tuning' : 'Tune antenna'; $('tune').classList.toggle('on', S.tuner === 2);
+  $('micOn').disabled = !voice();
+  if (!S.ptt && mic && !want) closeMic();
+  if (!S.ptt && S.pttOwner !== 'app') want = false;
+});
+$('micOn').onclick = async () => { cfg.useMic = !cfg.useMic; paintCfg(); await R.call('save', { useMic: cfg.useMic }); };
+$('tciTx').onchange = (e) => R.call('save', { tciTx: e.target.checked }).then((c) => { cfg = c; });
+$('volume').oninput = (e) => { cfg.volume = +e.target.value; if (gain) gain.gain.value = cfg.volume ** 2; e.target.style.setProperty('--p', cfg.volume * 100 + '%'); };
+$('volume').onchange = () => R.call('save', { volume: cfg.volume });
+function paintCfg() { $('micOn').classList.toggle('on', cfg.useMic); $('micOn').setAttribute('aria-pressed', cfg.useMic); $('tciTx').checked = cfg.tciTx; $('call').textContent = cfg.call; $('call').hidden = !cfg.call; $('volume').value = cfg.volume; $('volume').style.setProperty('--p', cfg.volume * 100 + '%'); paintSteps(); }
+
+const typing = () => document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+addEventListener('keydown', (e) => {
+  if (!online() || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space') { if (cfg.spaceTalk) { e.preventDefault(); if (!e.repeat) { spaceHeld = true; key(true); } } return; }
+  const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+  if (d) { e.preventDefault(); nudge(d * cfg.step); }
+  else if (/^[0-9.]$/.test(e.key)) { e.preventDefault(); openEntry(e.key); }
+  else if (e.key === 'Escape' && S.ptt) key(false);
+});
+let spaceHeld = false;
+const letGo = () => { if (spaceHeld) { spaceHeld = false; key(false); } };
+addEventListener('keyup', (e) => { if (e.code === 'Space') letGo(); });
+addEventListener('blur', letGo);
+
+// ---------- connection, settings, notices ----------
+const num = (id) => parseInt($(id).value, 10);
+const picked = () => models.find((m) => m.id === $('cModel').value) || models[0];
+$('connect').onsubmit = (e) => {
+  e.preventDefault();
+  const m = picked();
+  const form = m.link === 'usb' ? { path: $('cPath').value, baud: num('cBaud'), from: $('cFrom').value, to: $('cTo').value }
+    : { host: $('cHost').value, port: num('cPort') || 50001, username: $('cUser').value, password: $('cPass').value, remember: $('cRemember').checked };
+  // The answer arrives before the radio does, so its sound devices are known in time.
+  if (m.link === 'usb') cfg.rigs = { ...cfg.rigs, [m.id]: form };
+  R.call('connect', { model: m.id, ...form }).then((c) => { if (c) cfg = c; $('cPass').value = ''; });
+};
+$('cSim').onclick = () => R.call('simulate', picked().id);
+$('cModel').onchange = () => paintForm();
+async function paintForm() {
+  const m = picked(), usb = m.link === 'usb', r = cfg.rigs[m.id] || {};
+  $('cUsb').hidden = !usb; $('cLan').hidden = usb; $('cHost').required = !usb; $('cHint').textContent = m.setup;
+  if (!usb) return;
+  $('cBaud').value = r.baud || m.baud;
+  const [ports, devs] = await Promise.all([R.call('ports'), navigator.mediaDevices.enumerateDevices().catch(() => [])]);
+  if (picked() !== m) return;
+  const was = $('cPath').value || r.path;
+  $('cPath').replaceChildren(el('option', { value: '', textContent: ports.length ? 'Choose the radio\'s port' : 'No ports found' }), ...ports.map((p) => el('option', { value: p.path, textContent: p.path.replace('/dev/cu.', '') + (p.name && !p.path.includes(p.name) ? ', ' + p.name : '') })));
+  // Headsets and other gadgets are serial ports too, so only guess at a real USB one.
+  const cable = ports.filter((p) => p.usb);
+  $('cPath').value = ports.some((p) => p.path === was) ? was : cable.length === 1 || /enhanced/i.test(cable[0]?.name) ? cable[0].path : '';
+  // Radios show up as a plain USB sound card. Offer the likeliest, never the computer's own.
+  const radioLike = /usb audio|codec|icom|yaesu|kenwood|\b(ic|ft|ftdx|ts)-?\d/i;
+  for (const [id, kind, saved] of [['cFrom', 'audioinput', r.from], ['cTo', 'audiooutput', r.to]]) {
+    const list = devs.filter((d) => d.kind === kind && d.deviceId && !['default', 'communications'].includes(d.deviceId)), now = $(id).value || saved, like = list.filter((d) => radioLike.test(d.label));
+    $(id).replaceChildren(el('option', { value: '', textContent: 'No sound' }), ...list.map((d, i) => el('option', { value: d.deviceId, textContent: d.label || `Device ${i + 1}` })));
+    $(id).value = list.some((d) => d.deviceId === now) ? now : like.length === 1 ? like[0].deviceId : '';
+  }
+}
+navigator.mediaDevices.addEventListener('devicechange', () => { if (!online()) setTimeout(paintForm, 600); });
+addEventListener('focus', () => { if (!online()) paintForm(); });
+$('disconnect').onclick = () => R.call('disconnect');
+track($('link'), ['link', 'linkText', 'rtt', 'lost', 'simulated', 'radioName', 'linkCode'], () => {
+  const on = online();
+  document.body.classList.toggle('offline', !on);
+  $('radioName').textContent = on ? S.radioName : 'RigDeck';
+  $('link').textContent = on ? (S.simulated ? 'Simulated radio, nothing is on the air' : `Connected${S.rtt != null ? ', ' + S.rtt + ' ms' : ''}${S.lost ? ', ' + S.lost + ' packets resent' : ''}`) : S.link === 'connecting' ? S.linkText : 'Not connected';
+  const bad = S.link === 'failed';
+  $('why').hidden = !bad; $('why').textContent = bad ? S.linkText : '';
+  $('cGo').disabled = $('cSim').disabled = S.link === 'connecting'; $('cGo').textContent = S.link === 'connecting' ? 'Connecting' : 'Connect';
+});
+let wasOn = false;
+function linkChanged() { if (online() === wasOn) return; wasOn = online(); if (wasOn) { pan = null; openSpeaker().catch(() => notice('Could not open the speaker.')); openRadioSound(); requestAnimationFrame(drawAll); } else { closeSpeaker(); closeRadioSound(); closeMic(); want = false; paintForm(); } }
+
+let noticeTimer;
+function notice(t) { $('notice').textContent = t; $('notice').hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { $('notice').hidden = true; }, 6000); }
+$('notice').onclick = () => { $('notice').hidden = true; };
+R.onNotice(notice);
+let tciInfo = {};
+function paintTci(t) { tciInfo = t; const n = t.clients.length; $('tciStat').textContent = t.error ? 'TCI off' : t.running ? `TCI port ${t.port}, ${n === 0 ? 'no programs' : n === 1 ? '1 program' : n + ' programs'}` : 'TCI off'; $('tciStat').title = t.error || ''; $('tciErr').hidden = !t.error; $('tciErr').textContent = t.error || ''; }
+R.onTci(paintTci);
+
+async function listDevices() {
+  const devs = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  for (const [id, kind, cur] of [['sSpeaker', 'audiooutput', cfg.speaker], ['sMic', 'audioinput', cfg.mic]]) {
+    const list = devs.filter((d) => d.kind === kind && d.deviceId && d.deviceId !== 'default');
+    $(id).replaceChildren(el('option', { value: '', textContent: 'System default' }), ...list.map((d, i) => el('option', { value: d.deviceId, textContent: d.label || `Device ${i + 1}` })));
+    $(id).value = list.some((d) => d.deviceId === cur) ? cur : '';
+  }
+}
+let firstProbe = null;
+$('probe').onclick = async () => {
+  $('probe').disabled = true; $('probeOut').textContent = 'Checking…';
+  const r = await R.call('probeMeters').catch(() => ({ error: 'The check failed.' }));
+  $('probe').disabled = false;
+  const part = r.silent?.length ? ` No reply to ${r.silent.join(', ')}.` : '';
+  if (r.error) $('probeOut').textContent = r.error;
+  else if (!r.found.length) $('probeOut').textContent = (part ? 'Nothing found so far.' : 'The radio refused them all. No temperature reading among its meters.') + part;
+  else {
+    const was = firstProbe && Object.fromEntries(firstProbe.map((x) => [x.id, x.data]));
+    $('probeOut').textContent = 'The radio answered: ' + r.found.map((x) => `15 ${x.id} = ${x.data || 'empty'}` + (was && was[x.id] !== x.data ? ` (was ${was[x.id] ?? 'absent'})` : '')).join(', ') + '.' + part + (firstProbe ? '' : ' Transmit for a minute, then check again to see which one rises.');
+    firstProbe ||= r.found;
+  }
+};
+$('openReport').onclick = () => { $('rOut').textContent = ''; $('report').showModal(); };
+$('rSave').onclick = async () => {
+  $('rSave').disabled = true;
+  const r = await R.call('report', $('rNote').value).catch(() => ({ error: 'The report could not be made.' }));
+  $('rSave').disabled = false;
+  $('rOut').textContent = !r ? '' : r.error || `Saved as ${r.saved}.`;
+};
+$('openSettings').onclick = () => {
+  document.querySelectorAll('#settings [data-lan]').forEach((n) => { n.hidden = (online() ? M : picked()).link !== 'lan'; });
+  for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
+  listDevices();
+  $('sCall').value = cfg.call;
+  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk;
+  $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
+  if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
+  $('settings').returnValue = ''; $('settings').showModal();
+};
+$('settings').onclose = async () => {
+  if ($('settings').returnValue !== 'save') return;
+  const old = cfg;
+  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked });
+  if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
+  if (old.speaker !== cfg.speaker) out?.setSinkId(cfg.speaker).catch(() => notice('Could not switch to that speaker.'));
+  paintCfg();
+};
+
+// ---------- drawing ----------
+const dirty = new Set(); let queued = false;
+function queueDraw() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; const d = new Set(dirty); dirty.clear(); for (const c of controls) if (c.keys.some((k) => d.has(k))) c.draw(); if (d.has('unsupported')) paintNa(); }); }
+function paintNa() { const no = new Set(S.unsupported); for (const c of controls) if (c.node.classList.contains('ctl')) c.node.classList.toggle('na', c.keys.length === 1 && no.has(c.keys[0])); }
+function drawAll() { controls.forEach((c) => c.draw()); paintNa(); }
+// Build everything that depends on which radio it is.
+function build() {
+  M = S.model;
+  controls = controls.filter((c) => !c.per);
+  building = true;
+  buildPages(); drawMain = digits($('digA'), 'main'); drawSub = digits($('digB'), 'sub'); buildKeys(); buildGauges(); buildScope();
+  building = false;
+  scale();
+}
+R.onState((c) => {
+  // A fresh connection: nothing known about the last radio applies any more.
+  if (c.epoch !== undefined && c.epoch !== S.epoch) { for (const k in S) { delete S[k]; dirty.add(k); } Object.assign(S, c); if (M?.id !== S.model.id) build(); dirty.add('unsupported'); }
+  Object.assign(S, c); for (const k in c) dirty.add(k); if ('link' in c) linkChanged(); queueDraw(); });
+new ResizeObserver(() => { scale(); drawAxis(); controls.find((c) => c.node.id === 'pass')?.draw(); }).observe(document.querySelector('main'));
+const clock = () => { $('utc').textContent = new Date().toISOString().slice(11, 19) + ' UTC'; }; clock(); setInterval(clock, 1000);
+
+const h = await R.call('hello');
+Object.assign(S, h.state); cfg = h.settings;
+const models = h.models;
+for (const brand of ['Icom', 'Yaesu', 'Kenwood']) { const g = el('optgroup', { label: brand }, ...models.filter((m) => m.brand === brand).map((m) => el('option', { value: m.id, textContent: `${brand} ${m.name}${m.link === 'lan' ? ' (network)' : ''}` }))); $('cModel').append(g); }
+$('cModel').value = cfg.model;
+$('ver').textContent = h.version;
+build();
+setTimeout(listDevices, 1500);
+document.body.classList.add(h.platform === 'darwin' ? 'mac' : 'win');
+$('cHost').value = cfg.host; $('cPort').value = cfg.port; $('cUser').value = cfg.username; $('cRemember').checked = cfg.remember;
+if (cfg.hasPassword) $('cPass').placeholder = 'Saved';
+if (h.problem) notice(h.problem);
+paintForm(); paintCfg(); paintTci(h.tci); linkChanged(); drawAll();

@@ -1,0 +1,198 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const WebSocket = require('ws');
+const C = require('../src/radio/civ');
+const { LIST, MODELS, profile } = require('../src/radio/models');
+const { Station } = require('../src/radio/station');
+const { simUsb } = require('../src/sim/usb');
+const { TciServer } = require('../src/tci/server');
+const { Settings } = require('../src/settings');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, what, ms = 6000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (fn()) return; await sleep(10); }
+  assert.fail('timed out waiting for ' + what);
+}
+async function plug(t, id, simId = id) {
+  const sim = simUsb(MODELS[simId]), st = new Station();
+  t.after(async () => { st.disconnect(); await sleep(150); sim.stop(); });
+  sim.onAudio = (p) => st.lan?.pushAudio?.(p);
+  st.connect(id, { path: 'sim', Port: sim.Port });
+  if (simId === id) await until(() => st.online && st.state.freqA && st.state.freqB && st.state.modeA && st.state.rfPower !== undefined && !st.rig.busyVfo, id + ' sync', 9000);
+  return { sim, st };
+}
+const simMode = (sim) => (sim.model.family === 'civ' ? [C.MODE_NAMES[sim.vfos[sim.vfo].m], sim.vfos[sim.vfo].data] : sim.model.modeCodes[sim.vfos[sim.vfo].m]);
+
+test('every profile is complete and its scales only climb', () => {
+  for (const m of LIST) {
+    const p = profile(m);
+    assert.ok(m.bands.every((b) => b.lo >= 0 && b.home >= b.lo && b.home <= b.hi), m.name);
+    for (const g of p.gauges) {
+      assert.ok(p.cal[g.cal], `${m.name} ${g.name} scale`);
+      assert.ok((m.params || m.cat)[g.key] || Object.values(m.rm || {}).includes(g.key), `${m.name} reads ${g.key}`);
+    }
+    for (const [k, t] of Object.entries(p.cal)) for (let i = 1; i < t.length; i++) assert.ok(t[i][0] > t[i - 1][0] && t[i][1] >= t[i - 1][1], `${m.name} ${k}`);
+    if (m.modeCodes) for (const x of m.modes) assert.ok(Object.values(m.modeCodes).some(([n, d]) => n === x && !d), `${m.name} ${x}`);
+  }
+});
+
+// What TCI needs from a radio, on every USB model.
+for (const m of LIST.filter((x) => x.link === 'usb')) test(`${m.name}: tune, mode, data, split, transmit, meters, CW, audio`, async (t) => {
+  const { sim, st } = await plug(t, m.id);
+  const vhf = m.fmin > 1e8, f1 = vhf ? 144300120 : 21234560, f2 = vhf ? 144400120 : 18101000;
+  let heard = 0; st.on('audio', (p) => { heard += p.length; });
+  const home = sim.vfo, sub = st.state.vfo === 'A' ? 'B' : 'A';
+  st.setFreq(f1); await until(() => sim.vfos[home].f === f1, 'frequency');
+  st.setFreq(f2, sub); await until(() => sim.vfos[1 - home].f === f2, 'other VFO');
+  assert.equal(sim.vfo, home);
+  await st.setMode('LSB', 1); await until(() => simMode(sim)[0] === 'LSB', 'LSB');
+  await st.setMode('USB', 1); await st.setData(1);
+  await until(() => (m.om || m.family !== 'kenwood' ? simMode(sim)[1] : sim.data) === 1, 'data mode');
+  await sleep(1400); assert.equal(st.state.data, 1); assert.equal(st.state['mode' + st.state.vfo], 'USB');
+  assert.equal(st.state['freq' + sub], f2);
+  st.set('split', true);
+  await until(() => (m.family === 'civ' ? sim.reg.split.value : sim.split), 'split');
+  st.set('split', false); st.set('rfPower', 255);
+  await until(() => (m.family === 'civ' ? sim.reg.rfPower.value === 255 : +sim.val.PC === m.watts), 'full power');
+  assert.equal(await st.setPtt(true, 'app', true), true); assert.ok(sim.keyed);
+  if (m.family === 'kenwood') assert.equal(sim.tx, 2, 'USB audio is the transmit source');
+  await until(() => C.calibrate('po', st.state.poMeter ?? 0, m.cal) > m.watts * 0.3, 'power reading');
+  for (const g of m.gauges) await until(() => st.state[g.key] > 0, g.name);
+  assert.equal(await st.setPtt(false, 'app'), true); assert.ok(!sim.keyed);
+  if (m.id !== 'ic7200') { st.sendCw('cq de k1abc'); await until(() => sim.cw.includes('CQ DE K1ABC'), 'CW'); }
+  assert.ok(heard > 24000, 'audio');
+});
+
+test('the wrong radio, or none, is explained and nothing is keyed', async (t) => {
+  const a = await plug(t, 'ftdx10', 'ft710');
+  await until(() => a.st.state.link === 'failed', 'wrong radio');
+  assert.match(a.st.state.linkText, /different radio/);
+  const b = await plug(t, 'ic7300', 'ft710');
+  await until(() => b.st.state.link === 'failed', 'silence');
+  assert.match(b.st.state.linkText, /94h/);
+  assert.ok(!a.sim.keyed && !b.sim.keyed);
+});
+
+test('closing while transmitting lets go of the key first', async (t) => {
+  for (const id of ['ic7300', 'ftdx10', 'ts890s']) {
+    const { sim, st } = await plug(t, id);
+    await st.setPtt(true, 'app'); assert.ok(sim.keyed, id);
+    st.disconnect(); await sleep(200);
+    assert.ok(!sim.keyed, id); assert.equal(sim.port.isOpen, false);
+  }
+});
+
+test('a pulled cable is reported', async (t) => {
+  const { sim, st } = await plug(t, 'ft710');
+  sim.port.isOpen = false; sim.port.emit('close');
+  await until(() => st.state.link === 'failed', 'loss');
+  assert.match(st.state.linkText, /connection was lost/);
+});
+
+test('band scope sweeps arrive whole and centred on the dial', async (t) => {
+  for (const [id, n] of [['ic7300', 475], ['ic7610', 689]]) {
+    const { st } = await plug(t, id);
+    let got; st.on('scope', (s) => { got = s; });
+    await until(() => got, 'a sweep');
+    assert.equal(got.data.length, n);
+    assert.equal((got.lo + got.hi) / 2, 14074000); assert.equal(got.hi - got.lo, 50000);
+    st.setScopeSpan(100000); await until(() => got.hi - got.lo === 200000, 'new span');
+  }
+});
+
+test('TCI follows a change of radio and speaks for the one connected', async (t) => {
+  const st = new Station(), tci = new TciServer(st);
+  const { port } = await tci.start({ port: 0, allowTx: true });
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`), got = [];
+  let audio = 0;
+  ws.on('message', (d, bin) => { if (bin) { if (d.readUInt32LE(24) === 1) audio++; } else got.push(...d.toString().split(';').filter(Boolean)); });
+  t.after(async () => { ws.close(); st.disconnect(); await sleep(150); await tci.stop(); });
+  await new Promise((r) => ws.on('open', r));
+  ws.send('audio_start:0;');
+  for (const [id, limit, modes] of [['ic705', '30000,470000000', 'RTTY'], ['ftdx101d', '30000,60000000', 'PSK'], ['ts890s', '30000,60000000', 'PSKR']]) {
+    const sim = simUsb(MODELS[id]); sim.onAudio = (p) => st.lan?.pushAudio(p);
+    got.length = 0; audio = 0;
+    st.connect(id, { path: 'sim', Port: sim.Port });
+    await until(() => got.includes('device:' + MODELS[id].name) && got.includes('start'), 'greeting');
+    assert.ok(got.includes('vfo_limits:' + limit)); assert.match(got.find((x) => x.startsWith('modulations_list')), new RegExp(modes + '\\b'));
+    await until(() => st.state.freqB && st.state.modeA, 'sync');
+    ws.send('vfo:0,0,7074000;modulation:0,digu;');
+    await until(() => sim.vfos[sim.vfo].f === 7074000 && simMode(sim)[1] === 1, 'TCI tuning');
+    ws.send('trx:0,true,tci;'); await until(() => sim.keyed, 'TCI transmit');
+    if (id === 'ts890s') assert.equal(sim.tx, 2);
+    ws.send('trx:0,false;'); await until(() => !sim.keyed, 'TCI receive');
+    await until(() => audio > 5, 'TCI audio');
+    st.disconnect(); await sleep(150);
+  }
+});
+
+test('settings: old app carried over without its password, bad radio entries dropped', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tci-')), old = path.join(dir, 'old'), now = path.join(dir, 'new');
+  fs.mkdirSync(old);
+  fs.writeFileSync(path.join(old, 'settings.json'), JSON.stringify({ host: '10.0.0.5', username: 'me', secret: 'abc' }));
+  const s = new Settings(now, { isEncryptionAvailable: () => false }, [path.join(dir, 'none'), old]);
+  assert.equal(s.data.host, '10.0.0.5'); assert.equal(s.data.model, 'ic7700'); assert.equal(s.forUi().hasPassword, false);
+  s.save({ call: 'KV9O/P' }); s.save({ call: '<b>' }); assert.equal(s.data.call, 'KV9O/P');
+  s.save({ model: 'nope', rigs: { ic7300: { path: 'COM3', baud: 7 }, __proto__x: {}, bogus: { path: 'x' } } });
+  assert.equal(s.data.model, 'ic7700'); assert.deepEqual(s.data.rigs, { ic7300: { path: 'COM3', baud: 115200, from: '', to: '' } });
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('a program that freezes while transmitting loses the key; a slow but living one keeps it', async (t) => {
+  const { sim, st } = await plug(t, 'ft710');
+  const tci = new TciServer(st); let frozen = 0; tci.on('frozen', () => frozen++);
+  const { port } = await tci.start({ port: 0, allowTx: true });
+  const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+  t.after(async () => { ws.terminate(); await tci.stop(); });
+  await new Promise((r) => ws.on('open', r));
+  ws.send('trx:0,true;'); await until(() => sim.keyed, 'key');
+  await sleep(7000); assert.ok(sim.keyed, 'a quiet program that still answers may go on'); assert.equal(frozen, 0);
+  ws._socket.pause();
+  await until(() => !sim.keyed, 'unkey after the freeze', 8000); assert.equal(frozen, 1);
+});
+
+test('TCI refuses pages from other local web servers, and a flood of programs', async (t) => {
+  const tci = new TciServer(new Station()); const { port } = await tci.start({ port: 0 });
+  t.after(() => tci.stop());
+  const open = (origin) => new Promise((r) => { const w = new WebSocket(`ws://localhost:${port}`, { origin, family: 4 }); w.on('open', () => r(w)); w.on('error', () => r(null)); });
+  assert.equal(await open('http://localhost:3000'), null);
+  assert.ok(await open(`http://localhost:${port}/`));      // how MacLoggerDX calls
+  for (let i = 0; i < 30; i++) await open();
+  assert.equal(tci.clients.size, 16);
+});
+
+test('settings: a damaged file is kept aside and reported; a failed save is too', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-')), safe = { isEncryptionAvailable: () => false };
+  fs.writeFileSync(path.join(dir, 'settings.json'), '{"host": "10.');
+  const s = new Settings(dir, safe); assert.match(s.problem, /reset/); assert.ok(fs.existsSync(path.join(dir, 'settings.damaged.json')));
+  s.save({ host: 'b' }); assert.equal(new Settings(dir, safe).data.host, 'b'); assert.equal(new Settings(dir, safe).problem, undefined);
+  let said; s.onProblem = (m) => { said = m; };
+  s.file = path.join(dir, 'settings.json', 'nowhere', 'x.json'); s.save({ host: 'c' }); assert.match(said, /not be saved/);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('a problem report shows the trouble and leaves out what is private', async (t) => {
+  const { Recorder } = require('../src/diag');
+  for (const id of ['ic7300', 'ftdx10', 'ts890s']) {
+    const sim = simUsb(MODELS[id]), st = new Station(), rec = new Recorder(st);
+    t.after(async () => { st.disconnect(); await sleep(150); sim.stop(); });
+    // This radio refuses one command and ignores another.
+    if (sim._yaesu) { const was = sim.model.family === 'yaesu' ? '_yaesu' : '_kenwood', f = sim[was].bind(sim); sim[was] = (c) => (c === 'PC' ? false : c === 'MG' ? true : f(c)); }
+    else { const f = sim._answer.bind(sim); sim._answer = (to, from, b) => { if (b[0] === 0x14 && b[1] === 0x0b && b.length === 2) return; if (b[0] === 0x14 && b[1] === 0x0a && b.length === 2) return sim._sendCiv(C.frame(from, to, [0xfa])); f(to, from, b); }; }
+    rec.begin(id); st.connect(id, { path: '/dev/cu.usbserial-SN12345', Port: sim.Port });
+    await until(() => st.online && st.state.sMeter !== undefined, 'online', 9000); await sleep(2500);
+    st.sendCw('W1AW DE K1SECRET'); await sleep(500);
+    st.emit('notice', 'The radio is in use by SHACK-PC (192.168.7.9)');
+    const settings = { data: { host: 'myradio.example', username: 'opername', call: 'K1SECRET', rigs: { [id]: { path: '/dev/cu.usbserial-SN12345', baud: 38400 } } } };
+    const text = rec.report({ station: st, settings, tci: { running: true, clients: [], allowTx: false }, version: 'x', note: 'Power reads low. 73 K1NOTE' });
+    for (const bad of ['K1SECRET', 'W1AW', 'SN12345', 'myradio', 'opername', 'SHACK-PC', '192.168.7.9', os.hostname(), os.userInfo().username]) assert.ok(!text.includes(bad), `${id} leaks ${bad}`);
+    if (id === 'ic7300') assert.ok(!text.includes('57 31 41 57'), 'CW in hex');
+    assert.match(text, /K1NOTE/); assert.match(text, /S meter: \d+ = -?\d/); assert.match(text, /text removed/);
+    assert.match(text, id === 'ic7300' ? /! 14 0A +\d+ \/ 0 \/ [1-9]/ : /! PC +\d+ \/ 0 \/ [1-9]/);
+    assert.match(text, id === 'ic7300' ? /! 14 0B +\d+ \/ 0 \/ 0 \/ [1-9]/ : /! MG +\d+ \/ 0 \/ 0 \/ [1-9]/);
+    if (process.env.SHOW === id) require('node:fs').writeFileSync(process.env.OUT, text);
+  }
+});
