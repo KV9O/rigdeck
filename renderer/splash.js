@@ -35,7 +35,7 @@ function draw(ms) {
   g.fillStyle = '#17181a'; g.fillRect(0, 0, W, H);
   g.imageSmoothingEnabled = true; g.drawImage(fall, 0, 0, N, 130, 0, mid, W, H - mid);
   const fade = g.createLinearGradient(0, mid, 0, H); fade.addColorStop(0, '#17181a00'); fade.addColorStop(1, '#17181a'); g.fillStyle = fade; g.fillRect(0, mid, W, H - mid);
-  const tall = H * .27; g.beginPath(); g.moveTo(0, mid);
+  const tall = H * .22; g.beginPath(); g.moveTo(0, mid);
   for (let i = 0; i < N; i++) g.lineTo(i / (N - 1) * W, mid - v[i] * tall);
   g.lineTo(W, mid); const glow = g.createLinearGradient(0, mid - tall, 0, mid); glow.addColorStop(0, '#93c9ba66'); glow.addColorStop(1, '#93c9ba08'); g.fillStyle = glow; g.fill();
   g.beginPath(); for (let i = 0; i < N; i++) g.lineTo(i / (N - 1) * W, mid - v[i] * tall);

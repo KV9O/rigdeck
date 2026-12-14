@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="offline">
-<div id="splash"><canvas aria-hidden="true"></canvas><div><strong>RigDeck</strong><span>A KV9O project</span></div></div>
+<div id="splash"><canvas aria-hidden="true"></canvas><div><strong>RigDeck</strong><span>KV9O</span></div></div>
 <header>
   <strong id="radioName">RigDeck</strong>
   <span id="call" class="call" hidden></span>
@@ -53,6 +53,7 @@
     </div>
     <div id="rade" class="rade" hidden aria-label="RADE signal"></div>
     <canvas id="spec"></canvas>
+    <div id="cwTags" aria-label="CW signals"></div>
     <canvas id="fall"></canvas>
     <canvas id="axis"></canvas>
   </section>
@@ -68,7 +69,7 @@
 
   <form id="connect" class="connect" autocomplete="off">
     <h1 id="cTitle">Connect to your radio</h1>
-    <p class="tagline">Remote control and TCI server for Icom, Yaesu and Kenwood radios</p>
+    <p class="tagline">Run your radio from your computer, with a CW reader, digital voice, AI noise reduction, recording and TCI</p>
     <p id="why" hidden></p>
     <div id="cList" class="stack" hidden>
       <div id="cards" class="cards" role="radiogroup" aria-label="Your radios"></div>
@@ -104,6 +105,7 @@
     <button role="tab" data-tab="tx" aria-selected="false">Transmit</button>
     <button role="tab" data-tab="cw" aria-selected="false">CW</button>
     <button role="tab" data-tab="rec" aria-selected="false">Record</button>
+    <button role="tab" data-tab="fdv" aria-selected="false">FreeDV</button>
   </nav>
   <div id="tab-rx" class="tab" role="tabpanel"></div>
   <div id="tab-tx" class="tab" role="tabpanel" hidden></div>
@@ -116,6 +118,21 @@
     <div id="recList"></div>
     <button id="recShow" class="plain left">Show in folder</button>
   </div>
+  <div id="tab-fdv" class="tab" role="tabpanel" hidden>
+    <h3>On the air with RADE</h3>
+    <p id="fdvSay" role="status"></p>
+    <button id="fdvRetry" class="key" hidden>Try now</button>
+    <div id="fdvList"></div>
+    <p id="fdvMore"></p>
+    <h3>Usual frequencies</h3>
+    <div class="keys" id="fdvSpots" role="group" aria-label="Usual frequencies"></div>
+    <p>These work without the internet. Clicking one, or a station above, only tunes the radio. It never transmits.</p>
+    <h3>Show me on FreeDV Reporter</h3>
+    <label class="check"><input type="checkbox" id="fdvShow"><span>List my station while RADE is on</span></label>
+    <label id="fdvGridRow" class="grid" hidden>Grid square<input id="fdvGrid" maxlength="6" spellcheck="false" autocomplete="off" placeholder="EN53"></label>
+    <p id="fdvShowSay" role="status"></p>
+    <p>The list comes from qso.freedv.org.</p>
+  </div>
 </aside>
 
 <div id="notice" role="alert" hidden></div>
@@ -127,7 +144,9 @@
   <p>Useful even if everything works. Connect, try these on your radio, then save the report before you disconnect.</p>
   <div id="rChecks"></div>
   <label>Anything wrong, or anything to add?<textarea id="rNote" maxlength="4000" placeholder="For example: the power meter shows 40 W, but the radio shows 100 W."></textarea></label>
-  <p>The file includes your radio model, frequency, settings and system version. It leaves out your password, call sign, network addresses, port name and typed CW. RigDeck does not send it: read it, then send it to whoever gave you RigDeck.</p>
+  <p>The file includes your radio model, frequency, settings and system version. It leaves out your password, call sign, network addresses, port name and typed CW. RigDeck does not send it: read it, then drag it into the GitHub form, or send it to whoever gave you RigDeck.</p>
+  <div class="keys ghub"><button type="button" id="ghProblem">Report a problem</button><button type="button" id="ghFeature">Suggest a feature</button></div>
+  <p>Opens a GitHub form in your browser with your version, radio and system filled in. You need a GitHub account that can see RigDeck. Nothing is sent until you submit it.</p>
   <p id="rOut" role="status"></p>
   <footer><button value="cancel" class="plain">Close</button><button type="button" id="rSave" class="solid">Save report</button></footer>
 </form></dialog>
@@ -187,7 +206,7 @@
       <p>Icom lists no command for this; it shows on the radio's own TEMP meter. Checking asks the radio for unlisted readings and changes nothing.</p>
       <div class="probe"><button type="button" id="probe" class="key">Check this radio</button><output id="probeOut"></output></div>
     </fieldset>
-    <footer><p class="legal">RigDeck <span id="ver"></span>, free under the GPL, version 3. A KV9O project.<br>No warranty and no liability. Use at your own risk.</p><span class="gap"></span><button value="cancel" class="plain">Cancel</button><button value="save" class="solid">Save</button></footer>
+    <footer><p class="legal">RigDeck <span id="ver"></span>, free under the GPL, version 3. KV9O.<br>No warranty and no liability. Use at your own risk.</p><span class="gap"></span><button value="cancel" class="plain">Cancel</button><button value="save" class="solid">Save</button></footer>
   </form>
 </dialog>
 <script type="module" src="app.js"></script>

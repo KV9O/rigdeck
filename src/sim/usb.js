@@ -75,7 +75,7 @@ class SimCat {
     this.Port = portFor(this);
   }
   get keyed() { return this.tx > 0; }
-  plugged() { sound(this, (n, r) => { this.band.reg.ptt.value = this.keyed; return this.band.synth(n, r); }); }
+  plugged() { sound(this, (n, r) => { this.band.reg.ptt.value = this.keyed; this.band.vfo = 0; this.band.vfos[0].m = (this.model.modeCodes[this.vfos[this.vfo].m]?.[0] || '').startsWith('CW') ? 3 : 1; return this.band.synth(n, r); }); }
   stop() { clearInterval(this.audioTimer); }
   hear(b) {
     if (!this.lines?.rts) return;      // these radios wait for RTS

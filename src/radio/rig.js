@@ -1,4 +1,5 @@
 'use strict';
+const { sendMs, wpmOf } = require('../cw/morse');
 // Keeps a live model of the radio: one command in flight at a time, operator
 // changes first, meters next, everything else in a slow rotation.
 const { EventEmitter } = require('node:events');
@@ -461,9 +462,19 @@ class Rig extends EventEmitter {
     if (!this.online) return;
     if (this.model.noCw) return this.emit('notice', `The ${this.model.name} has no command for typed CW.`);
     const clean = String(text).toUpperCase().replace(/[^A-Z0-9/?., @^=+\-:'"()]/g, '');
-    for (let i = 0; i < clean.length; i += 30) this._ask([0x17, ...Buffer.from(clean.slice(i, i + 30), 'latin1')], 0);
+    const run = this.cwRun = (this.cwRun || 0) + 1, live = () => this.online && run >= (this.cwFrom || 0), nap = (ms) => new Promise((r) => setTimeout(r, ms));
+    // The radio holds 30 characters, so feed it at about the speed it sends, and ask again if it is full.
+    this.cwChain = (this.cwChain || Promise.resolve()).then(async () => {
+      for (let i = 0; i < clean.length && live(); i += 30) {
+        const part = clean.slice(i, i + 30);
+        for (let n = 0; n < 40 && live(); n++) { const r = await this._ask([0x17, ...Buffer.from(part, 'latin1')], 0); if (!r || r.ok !== false) break; await nap(250); }
+        const end = Date.now() + sendMs(part, wpmOf(this.state.keySpeed)) * 0.95;
+        while (Date.now() < end && live()) await nap(40);
+      }
+    });
   }
   stopCw() {
+    this.cwFrom = (this.cwRun || 0) + 1;
     this.queue = this.queue.filter((q) => { if (q.body[0] !== 0x17) return true; q.done(null); return false; });
     if (this.online) this._ask([0x17, 0xff], 0);
   }

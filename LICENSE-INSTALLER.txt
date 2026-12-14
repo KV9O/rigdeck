@@ -1,4 +1,4 @@
-RigDeck, a KV9O project.
+RigDeck, KV9O.
 
 NO WARRANTY AND NO LIABILITY
 
@@ -20,7 +20,7 @@ This notice adds to sections 15 and 16 of the GNU General Public License,
 version 3, as section 7(a) of that license allows. You may copy, change and
 share this software under version 3 of that license.
 
-Copies and modified versions must keep the credit "A KV9O project" in this
+Copies and modified versions must keep the credit "KV9O" in this
 notice and in the notices the program itself displays, as section 7(b) of that
 license allows. Modified versions must also be marked as changed, so that they
 are not mistaken for the original.

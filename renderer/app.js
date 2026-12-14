@@ -114,13 +114,13 @@ function paintDsp() {
   mine.forEach((f) => f());
   nrHint.textContent = !cfg.nr ? 'Trained on real shortwave noise, for voice and CW. TCI programs always get the original sound.'
     : D.rade ? 'Paused while RADE is on.' : !online() ? '' : D.nrOn ? (/^CW/.test(mode()) ? 'Using the CW filter.' : 'Using the voice filter.') : 'Paused: this mode carries data, which the filter would damage.';
-  radeHint.textContent = D.rade ? (S.canTx === false ? '' : cfg.useMic ? 'Press Transmit and talk. Keep ALC near zero, with compression off.' : 'Turn on Microphone to send your voice.') : 'Clear speech on weak signals, in a narrow channel. V2 is the new version; some stations still use V1.';
+  radeHint.textContent = D.rade ? (S.canTx === false ? '' : cfg.useMic ? 'Press Transmit and talk. Keep ALC near zero, with compression off.' : 'Turn on Microphone to send your voice.') : 'Clear speech on weak signals, in a narrow channel. Most stations use V1 today; V2 is new.';
   const was = $('rade').hidden;
   $('rade').hidden = !D.rade;
   document.querySelector('.scope').classList.toggle('digital', !!D.rade);
   if (was && D.rade) { snrs = []; paintStats({ sync: false }); }
 }
-R.onDsp((d) => { D = d; if (cfg.nr !== d.nr) cfg.nr = d.nr; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); });
+R.onDsp((d) => { D = d; if (cfg.nr !== d.nr) cfg.nr = d.nr; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); paintCw(); });
 track($('rade'), ['modeA', 'modeB', 'vfo', 'data', 'link', 'canTx'], paintDsp);
 let snrs = [], cells = null, wasSending = false;
 function buildStats() {
@@ -197,25 +197,111 @@ function ritControl() {
   r.title = 'Double-click to clear';
   return track(el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: 'Offset kHz' }), el('div', { className: 'slide' }, r, out)), ['ritOffset'], () => { if (!r.matches(':active')) r.value = S.ritOffset ?? 0; paint(); });
 }
+// ---------- CW: read, chat and match speed ----------
+const wpmNow = () => Math.round(6 + (S.keySpeed ?? 97) / 255 * 42);
+const CALL = /^(?:[A-Z0-9]{1,3}\/)?(?:[A-Z]{1,2}|[0-9][A-Z]|[A-Z][0-9])[0-9][A-Z]{1,4}(?:\/[A-Z0-9]{1,4})?$/;
+let cwList = [], cwState = 'off', cwBoxes = null, cwHeard = '', cwLast = 0, cwHis = '', cwWho = '';
 function buildCw() {
-  const text = el('textarea', { placeholder: 'Type a message to send', maxLength: 300 });
-  text.setAttribute('aria-label', 'CW message');
+  const log = el('div', { className: 'cwlog', tabIndex: 0 }), now = el('p', { className: 'cwnow' }), list = el('div', { className: 'cwlist' });
+  log.setAttribute('role', 'log'); log.setAttribute('aria-label', 'CW conversation');
+  const text = el('input', { placeholder: 'Enter sends', maxLength: 300, spellcheck: false, autocomplete: 'off' }), his = el('input', { placeholder: 'Their call', maxLength: 14, spellcheck: false, autocomplete: 'off', className: 'his', value: cwHis });
+  text.setAttribute('aria-label', 'CW message'); his.setAttribute('aria-label', 'Their call sign');
+  his.oninput = () => { his.value = his.value.toUpperCase(); cwHis = his.value; his.dataset.mine = cwHis ? '1' : ''; };
   const go = el('button', { className: 'solid', textContent: 'Send' }), stop = el('button', { className: 'plain', textContent: 'Stop' });
-  go.onclick = () => {
+  const send = () => {
     if (!text.value.trim()) return;
+    if (M.noCw || M.cwNote?.startsWith('This radio has no')) return notice(M.cwNote || 'This radio has no command for typed CW.');
     if (!mode()?.startsWith('CW')) return notice('Switch to CW first.');
-    if (has('breakIn') && !S.breakIn) return notice('Turn break-in on, or the radio only plays the sidetone.');
+    if (has('breakIn') && !S.breakIn) return notice('Turn break-in on below, or the radio only plays the sidetone.');
     rig('sendCw', text.value.trim()); text.value = '';
   };
-  stop.onclick = () => rig('stopCw');
-  $('tab-cw').replaceChildren(...part('',
-    knob('keySpeed', 'Speed', (v) => Math.round(6 + v / 255 * 42) + ' wpm'), knob('cwPitch', 'Pitch', (v) => Math.round((300 + v / 255 * 600) / 5) * 5 + ' Hz'),
-    opts('breakIn', 'Break-in', [['Off', 0], ['Semi', 1], ['Full', 2]]), knob('breakDelay', 'Delay'),
-    opts('apf', 'Peak filter', [['Off', 0], ['Wide', 1], ['Mid', 2], ['Narrow', 3]]), knob('apfPos', 'Peak pitch', signed)),
-    h3('Send'), text, el('div', { className: 'go' }, go, stop), ...(M.cwNote ? [el('p', { textContent: M.cwNote })] : []));
+  go.onclick = send; stop.onclick = () => rig('stopCw');
+  text.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } else if (e.key === 'Escape') rig('stopCw'); };
+  // These only fill in the box. Nothing is sent until Enter.
+  const ready = (name, make) => el('button', { type: 'button', textContent: name, onclick: () => {
+    if (!cfg.call) return notice('Type your call sign in Settings first.');
+    if (/\bHIS\b/.test(make) && !cwHis) return notice('Fill in their call sign first, or double-click it in the text.');
+    text.value = make.replace(/\bHIS\b/g, cwHis).replace(/\bMY\b/g, cfg.call); text.focus();
+  } });
+  const auto = el('button', { className: 'key', type: 'button', textContent: 'Auto', title: 'Set my sending speed to match the station I am reading' });
+  auto.onclick = async () => { cfg = await R.call('save', { cwAuto: !cfg.cwAuto }); paintAuto(); };
+  const paintAuto = () => { auto.classList.toggle('on', cfg.cwAuto); auto.setAttribute('aria-pressed', cfg.cwAuto); };
+  const reader = el('input', { type: 'checkbox', checked: cfg.cwRead }); reader.onchange = async () => { cfg = await R.call('save', { cwRead: reader.checked }); paintCw(); };
+  const clear = el('button', { className: 'plain left', type: 'button', textContent: 'Clear', onclick: () => { log.replaceChildren(); cwWho = ''; } });
+  log.ondblclick = () => { const w = String(getSelection()).trim().toUpperCase(); if (CALL.test(w)) { cwHis = his.value = w; his.dataset.mine = '1'; } };
+  cwBoxes = { log, now, list, his, reader };
+  $('tab-cw').replaceChildren(
+    el('div', { className: 'cwtop' }, now, el('label', { className: 'check' }, reader, el('span', { textContent: 'Read' })), clear), log,
+    el('div', { className: 'cwsend' }, text, go, stop),
+    el('div', { className: 'keys cwready' }, ready('CQ', 'CQ CQ CQ DE MY MY K'), ready('Answer', 'HIS DE MY MY K'), ready('Report', 'HIS DE MY TNX UR RST 599 599 BK'), ready('73', 'HIS DE MY TNX QSO 73 TU')),
+    el('label', { className: 'grid' }, 'Their call sign', his),
+    el('div', { className: 'cwspeed' }, knob('keySpeed', 'Speed', (v) => Math.round(6 + v / 255 * 42) + ' wpm'), auto),
+    el('p', { id: 'cwTip' }), list,
+    ...part('Keying', opts('breakIn', 'Break-in', [['Off', 0], ['Semi', 1], ['Full', 2]]), knob('breakDelay', 'Delay'), knob('cwPitch', 'Pitch', (v) => Math.round((300 + v / 255 * 600) / 5) * 5 + ' Hz'),
+      opts('apf', 'Peak filter', [['Off', 0], ['Wide', 1], ['Mid', 2], ['Narrow', 3]]), knob('apfPos', 'Peak pitch', signed)),
+    ...(M.cwNote ? [el('p', { textContent: M.cwNote })] : []));
+  paintAuto(); paintCw();
 }
+// One line for each turn: what was heard, or what was sent.
+function cwLine(kind) {
+  const { log } = cwBoxes, low = log.scrollHeight - log.scrollTop - log.clientHeight < 30, n = el('div', { className: 'ln ' + kind });
+  if (kind === 'rx') n.append(el('span', { className: 'txt' }), el('span', { className: 'draft' })); log.append(n);
+  while (log.children.length > 300) log.firstChild.remove();
+  if (low) log.scrollTop = log.scrollHeight;
+  cwWho = kind; return n;
+}
+function cwHear(t) {
+  const { log, his } = cwBoxes, low = log.scrollHeight - log.scrollTop - log.clientHeight < 30, at = (o) => Date.now() - o.ago * 1000;
+  log.querySelectorAll('.draft').forEach((d) => { d.textContent = ''; });
+  if (t.start && t.fresh.length && cwLast) { const n = cwLine('mark'); n.textContent = `Now reading ${Math.round(t.f)} Hz`; cwHeard = ''; }
+  for (const o of t.fresh) {
+    if (cwWho !== 'rx' || at(o) - cwLast > Math.max(3000, 30000 / (t.wpm || 20) * 1.2)) { cwLine('rx'); cwHeard += ' '; }
+    const box = log.lastElementChild.querySelector('.txt');
+    box.append((o.space && box.textContent ? ' ' : '')); box.append(o.p < 0.75 ? el('i', { textContent: o.c, title: 'Not certain' }) : o.c);
+    cwHeard = (cwHeard + (o.space ? ' ' : '') + o.c).slice(-300); cwLast = at(o);
+  }
+  if (t.draft) { if (cwWho !== 'rx') cwLine('rx'); log.lastElementChild.querySelector('.draft').textContent = t.draft; }
+  // Their call sign follows DE. A finished word only, so half a call is never taken.
+  const m = [...cwHeard.matchAll(/\bDE ([A-Z0-9/]{3,12}) /g)].map((x) => x[1]).filter((c) => CALL.test(c) && c !== cfg.call).pop();
+  if (m && !his.dataset.mine && m !== cwHis) { cwHis = his.value = m; }
+  if (low) log.scrollTop = log.scrollHeight;
+}
+function paintCw() {
+  if (!cwBoxes) return;
+  const t = cwList.find((x) => x.chosen), { now, list, reader } = cwBoxes; reader.checked = cfg.cwRead;
+  now.textContent = !cfg.cwRead ? 'Reading is off' : D.rade ? 'Paused while RADE is on' : cwState === 'loading' ? 'Starting the reader…' : cwState !== 'on' ? 'Choose a CW mode to start reading' : t?.wpm ? `${Math.round(t.wpm)} wpm at ${Math.round(t.f)} Hz` : 'Listening for CW…';
+  const others = cwList.filter((x) => !x.chosen && x.tail);
+  $('cwTip').textContent = others.length ? 'Also heard. Click one to read it:' : cwState === 'on' && !onBand() ? 'Every CW signal you can hear is labelled on the spectrum. Click a label to read that one.' : '';
+  list.replaceChildren(...others.map((x) => el('button', { type: 'button', className: 'cwsig', onclick: () => cwPick(x) }, el('span', { textContent: `${Math.round(x.f)} Hz, ${Math.round(x.wpm)} wpm` }), el('b', { textContent: x.tail }))));
+  cwTags();
+}
+const cwPick = (x) => { cwBoxes.his.dataset.mine = ''; cwHis = cwBoxes.his.value = ''; R.call('cwChoose', x.f); };
+// Labels on the spectrum, above each signal.
+const tags = new Map();
+function cwTags() {
+  const box = $('cwTags'), w = box.clientWidth, m = mapping(), shown = cwState === 'on' ? cwList.filter((x) => x.tail) : [];
+  const rows = [-99, -99, -99], keep = new Set();
+  for (const [x, t] of shown.map((t) => [onBand() ? (pan && m ? (m.base + m.dir * t.f - pan.lo) / (pan.hi - pan.lo) * w : -1) : xOf(t.f, w), t]).sort((a, b) => a[0] - b[0])) {
+    if (!(x >= 0 && x <= w)) continue;
+    let b = tags.get(t.id);
+    if (!b) { b = el('button', { type: 'button', className: 'cwtag' }); b.onclick = () => cwPick(b.sig); tags.set(t.id, b); box.append(b); }
+    b.sig = t; keep.add(t.id); b.textContent = t.tail.slice(-12); b.title = `${Math.round(t.f)} Hz, ${Math.round(t.wpm)} wpm. Click to read this one.`;
+    const left = clamp(x - 50, 2, w - 102), row = rows.findIndex((e) => e <= left); if (row < 0) { b.hidden = true; continue; }
+    rows[row] = left + 104; b.hidden = false; b.style.left = left + 'px'; b.style.top = 3 + row * 21 + 'px'; b.classList.toggle('on', t.chosen);
+  }
+  for (const [id, b] of tags) if (!keep.has(id)) { b.remove(); tags.delete(id); }
+}
+R.onCw((m) => {
+  cwState = m.state; cwList = m.list; if (!cwBoxes) return;
+  const t = m.list.find((x) => x.chosen);
+  if (t) cwHear(t);
+  if (m.moved) { cwBoxes.log.querySelectorAll('.draft').forEach((d) => { d.textContent = ''; }); cwWho = ''; cwHeard = ''; cwLast = 0; if (!cwBoxes.his.dataset.mine) cwHis = cwBoxes.his.value = ''; }
+  paintCw();
+});
+R.onCwSent((text) => { if (cwBoxes) cwLine('tx').textContent = text; });
 document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach((x) => { x.setAttribute('aria-selected', x === b); $('tab-' + x.dataset.tab).hidden = x !== b; });
+  showStations(); R.call('cwPage', !$('tab-cw').hidden);
   drawAll();
 }; });
 
@@ -865,6 +951,65 @@ $('probe').onclick = async () => {
 };
 const CHECKS = [['tune', 'Frequency and mode match the radio'], ['sound', 'You can hear the radio'], ['tx', 'It transmits, then goes back to receive'], ['meters', 'The meters match the radio']];
 $('rChecks').replaceChildren(...CHECKS.map(([k, text]) => el('label', {}, el('span', { textContent: text }), el('select', { id: 'rc-' + k }, ...[['', 'Not tried'], ['yes', 'Works'], ['no', 'Problem']].map(([value, textContent]) => el('option', { value, textContent }))))));
+// ---------- who is on with FreeDV ----------
+let fdv = { state: 'off', list: [], others: 0, updated: 0, retryAt: 0 }, fdvOn = false;
+const fdvRows = new Map();
+function showStations() {
+  const on = online() && !$('tab-fdv').hidden;
+  if (on === fdvOn) return;
+  fdvOn = on;
+  R.call('stations', on).then((i) => { fdv = i; paintStations(); });
+}
+const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + (m < 2880 ? ' day ago' : ' days ago'); };
+function paintStations() {
+  if (!fdvOn) return;
+  paintShow();
+  const live = fdv.state === 'live', n = fdv.list.length, soon = Math.max(0, Math.round((fdv.retryAt - Date.now()) / 1000)), old = !live && n ? ` This list is from ${ago(fdv.updated)}.` : '';
+  const when = soon > 90 ? `in ${Math.round(soon / 60)} minutes` : soon > 2 ? `in ${soon} seconds` : 'now';
+  $('fdvSay').textContent = live ? (n ? 'Click a station to tune to it.' : 'Nobody is listed with RADE right now.')
+    : fdv.state === 'offline' ? 'This computer is not connected to the internet. The list comes back by itself when it is, and everything else works without it.' + old
+    : fdv.state === 'unreachable' ? `The FreeDV site is not answering. Trying again ${when}.` + old : 'Getting the list\u2026';
+  $('fdvRetry').hidden = live || fdv.state === 'connecting' || fdv.state === 'off';
+  $('fdvMore').textContent = fdv.others && n ? `${fdv.others} more ${fdv.others === 1 ? 'is' : 'are'} listed without RADE or a frequency.` : '';
+  $('fdvList').classList.toggle('old', !live);
+  const want = new Set(), here = S['freq' + S.vfo];
+  for (const s of fdv.list) {
+    want.add(s.id);
+    let r = fdvRows.get(s.id);
+    if (!r) { const b = el('button', { type: 'button', className: 'stn' }, el('b'), el('span'), el('em'), el('small')); r = { b, s }; b.onclick = () => R.call('tuneTo', r.s.freq, r.s.rade); fdvRows.set(s.id, r); }
+    r.s = s;
+    const [call, hz, how, last] = r.b.children;
+    call.textContent = s.call; hz.textContent = (s.freq / 1e6).toFixed(s.freq % 1000 ? 4 : 3); how.textContent = 'RADE V' + s.rade;
+    last.textContent = s.tx ? 'Transmitting' : s.listens ? 'Listening only' : s.last ? 'Sent ' + ago(s.last) : 'Listening';
+    r.b.title = [s.grid, s.note].filter(Boolean).join(', ');
+    r.b.classList.toggle('tx', s.tx); r.b.classList.toggle('here', Math.abs(s.freq - here) < 50);
+    r.b.disabled = !!S.ptt || s.freq < M.fmin || s.freq > M.fmax;
+  }
+  // Rows must not move or vanish under the pointer just before a click.
+  const held = $('fdvList').matches(':hover') || $('fdvList').contains(document.activeElement);
+  if (held && $('fdvList').children.length) { for (const [id, r] of fdvRows) if (!want.has(id)) r.b.disabled = true; for (const s of fdv.list) { const r = fdvRows.get(s.id); if (!r.b.isConnected) $('fdvList').append(r.b); } return; }
+  for (const id of [...fdvRows.keys()]) if (!want.has(id)) fdvRows.delete(id);
+  const rows = fdv.list.map((s) => fdvRows.get(s.id).b), now = $('fdvList').children;
+  if (rows.length !== now.length || rows.some((b, i) => b !== now[i])) $('fdvList').replaceChildren(...rows);
+}
+$('fdvList').onmouseleave = () => { if ($('fdvList').contains(document.activeElement)) document.activeElement.blur(); paintStations(); };
+$('fdvSpots').append(...[14.236, 7.177, 3.803, 18.118, 21.313, 28.33].map((f) => el('button', { type: 'button', textContent: f.toFixed(3), onclick: () => R.call('tuneTo', Math.round(f * 1e6), D.rade || 1) })));
+// Showing this station on the public list is the operator's choice, and off to begin with.
+function paintShow() {
+  $('fdvShow').checked = cfg.fdvShow; if (document.activeElement !== $('fdvGrid')) $('fdvGrid').value = cfg.grid;
+  $('fdvGridRow').hidden = !cfg.fdvShow;
+  const live = fdv.listed, ok = /^(?:[A-Z0-9]+\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?$/.test(cfg.call || '');
+  $('fdvShowSay').textContent = !cfg.fdvShow ? 'Off: RigDeck only looks at the list. On: anyone can see your call sign, grid square, frequency, RigDeck version and system, and when you transmit.'
+    : !ok ? 'Type your call sign in Settings first.' : !cfg.grid ? 'Type your grid square, such as EN53.' : S.simulated ? 'A simulated radio is never shown.' : live ? `Shown as ${cfg.call} in ${cfg.grid}.` : D.rade ? 'Connecting\u2026' : `You will be shown as ${cfg.call} while RADE is on.`;
+}
+$('fdvShow').onchange = async (e) => { cfg = await R.call('save', { fdvShow: e.target.checked }); paintShow(); if (cfg.fdvShow && !cfg.grid) $('fdvGrid').focus(); };
+$('fdvGrid').onchange = async (e) => { const v = e.target.value.trim().toUpperCase(); if (v && !/^[A-R]{2}\d\d([A-X]{2})?$/.test(v)) return notice('A grid square looks like EN53 or EN53AB.'); cfg = await R.call('save', { grid: v }); paintShow(); };
+$('fdvRetry').onclick = () => R.call('retryStations');
+R.onStations((i) => { fdv = i; paintStations(); });
+addEventListener('online', () => { if (fdvOn) R.call('retryStations'); });
+setInterval(() => { if (fdvOn && !document.hidden) paintStations(); }, 1000);
+track($('tab-fdv'), ['link', 'ptt', 'freqA', 'freqB', 'vfo'], () => { showStations(); paintStations(); });
+for (const [id, kind] of [['ghProblem', 'problem'], ['ghFeature', 'feature']]) $(id).onclick = async () => { $('rOut').textContent = await R.call('github', kind) ? 'The form is opening in your browser.' : 'The browser could not be opened.'; };
 $('openReport').onclick = () => { $('rOut').textContent = ''; $('report').showModal(); };
 $('rSave').onclick = async () => {
   $('rSave').disabled = true;

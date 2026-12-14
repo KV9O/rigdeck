@@ -1,28 +1,31 @@
 # RigDeck
 
-**Remote control and TCI server for Icom, Yaesu and Kenwood radios. A KV9O project.**
+**Run your Icom, Yaesu or Kenwood radio from your computer, with an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs.**
+
+KV9O
 
 ## Download the beta
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.4.0.exe](https://github.com/KV9O/rigdeck/releases/download/v0.4.0/RigDeck-Setup-0.4.0.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.4.0-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.4.0/RigDeck-0.4.0-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.4.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.4.0/RigDeck-0.4.0-x64.dmg) |
-| Source code | [RigDeck-0.4.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.4.0/RigDeck-0.4.0-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.5.0.exe](https://github.com/KV9O/rigdeck/releases/download/v0.5.0/RigDeck-Setup-0.5.0.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.5.0-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.5.0/RigDeck-0.5.0-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.5.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.5.0/RigDeck-0.5.0-x64.dmg) |
+| Source code | [RigDeck-0.5.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.5.0/RigDeck-0.5.0-source.zip) |
 
 Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
 ## What it does
 
-Gives your radio a TCI server, so logging and digital-mode programs can control it and share its audio through one connection. It also works as a control panel, with meters, controls and scales that match the radio you choose.
+RigDeck puts your radio on your computer screen, with the meters, controls and scales of the model you own. Listen, tune, talk and record from one window.
 
-It also has:
-
-- **Saved radios.** Keep several, each with its own name, connection and password, and pick one when RigDeck opens. One is connected at a time.
-- **AI noise reduction** for voice and CW.
+- **TCI server.** Logging and digital-mode programs can control the radio and share its audio through one connection.
+- **CW reader and chat.** Reads every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
 - **RADE digital voice,** receive and transmit, with live signal readings.
+- **FreeDV station list.** See who is on the air with RADE, and click a station to tune to it.
+- **AI noise reduction** for voice and CW.
 - **A recorder** for the radio or your own voice, with a level meter, and playback on the air.
+- **Saved radios.** Keep several, each with its own name, connection and password, and pick one when RigDeck opens. One is connected at a time.
 - **An ON AIR light** at the top of the window.
 
 ## Radios
@@ -52,9 +55,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.4.0.exe` |
-| Mac, Apple silicon | `RigDeck-0.4.0-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.4.0-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.5.0.exe` |
+| Mac, Apple silicon | `RigDeck-0.5.0-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.5.0-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -63,7 +66,7 @@ The installers are not signed with a paid developer certificate, so both systems
 
 RigDeck was called TCI Console, and IC-7700 Remote before that. It installs beside them and copies the newest settings it finds, except the radio password, which you type once more. Do not run two at once, because they use the same TCI port; you can delete the older ones.
 
-Type your call sign in Settings to show it at the top of the window. It is only a label and is never sent anywhere.
+Type your call sign in Settings to show it at the top of the window. RigDeck also uses it for CW messages. It is never sent to the internet unless you turn on "List my station" on the FreeDV page.
 
 ## Send feedback
 
@@ -72,7 +75,9 @@ Most of these radios have not been tested with RigDeck, so reports are valuable,
 1. Connect to the radio and try tuning, changing mode, listening, transmitting into a dummy load, and the meters. Note what the radio itself shows.
 2. Choose **Send feedback** at the top of the window, without disconnecting. If the radio will not connect, do it right after the failed attempt.
 3. Fill in the checklist, say what happened if something went wrong, then save the file.
-4. Read the file, then send it to whoever gave you RigDeck.
+4. Read the file. Then choose **Report a problem** in the same window and drag the file into the form, or send it to whoever gave you RigDeck.
+
+**Suggest a feature** opens a form for ideas. Both forms open on GitHub in your browser, with your RigDeck version, radio model and system filled in. You need a GitHub account that can see RigDeck, and nothing is sent until you submit the form.
 
 The report lists every command, how the radio answered, the raw meter readings and the recent conversation with the radio. It leaves out your password, call sign, network addresses, port name and typed CW. RigDeck never sends it anywhere. What you type in the box is saved as you wrote it.
 
@@ -89,7 +94,9 @@ RigDeck may have changed settings in the radio, such as where transmit audio com
 
 ## Privacy
 
-RigDeck has no accounts, tracking, advertising or update checks. It connects only to the radio you choose and to TCI programs that connect to it. Your settings stay on your computer. Network passwords are stored encrypted by Windows or the Mac keychain, and only if you choose to remember them.
+RigDeck has no accounts, tracking, advertising or update checks. It connects to the radio you choose and to TCI programs that connect to it. While the FreeDV page is open, and for up to a minute after, it also connects to qso.freedv.org to get the station list. It joins as an anonymous viewer and sends nothing about you or your radio, though that site can see your internet address, as any website can.
+
+Only if you turn on "List my station", RigDeck also sends that site your call sign, grid square, frequency, sideband, RADE version, RigDeck version, operating system, and when you transmit. Anyone can see them. It does so only while RADE is on, and never for a simulated radio. Your settings stay on your computer. Network passwords are stored encrypted by Windows or the Mac keychain, and only if you choose to remember them.
 
 Icom's network connection only scrambles the password and does not encrypt the audio, so anyone on the same network could read them. Use it on a network you trust.
 
@@ -146,13 +153,31 @@ It switches between its voice and CW filters by itself, and pauses for data mode
 
 It runs on the processor, so any supported computer can use it and no graphics card is needed.
 
+## Read and chat in CW
+
+1. Choose CW. Each signal you can hear gets a label on the spectrum showing what it is sending.
+2. Open the CW page. It reads the station on your CW pitch, or the strongest one. To read another, click its label or its line in the list.
+3. Type and press Enter to send. CQ, Answer, Report and 73 fill in the box for you to check first. Stop or Escape ends sending.
+
+**Auto** beside Speed sets your keyer to the speed of the station you are reading, from 6 to 48 words a minute. It never changes speed while you are sending.
+
+The other station's call sign is filled in when it sends DE and its call. You can also double-click a call in the text, or type it. Check it before you send.
+
+Gray text is still being worked out and may change. Yellow letters are uncertain. RigDeck cannot label signals that your filter removes: widen the filter to read more at once, or click the band scope to tune to one. Reading also works in voice modes while the CW page is open, but not while RADE is on.
+
+In tests with made-up signals it made almost no mistakes from 6 to 75 words a minute, even with noise, static and strong neighbors. Deep fading and very uneven hand sending cause errors. Codes such as AR and SK are not shown as such. It reads text; it does not guess or correct words.
+
 ## RADE digital voice
 
 RADE, from the FreeDV project, sends clear speech in a narrow channel and can be understood on weak signals. Both stations need it.
 
-1. Tune to a RADE signal. Activity is listed at [qso.freedv.org](https://qso.freedv.org).
-2. On the Receive page, set RADE to V2. If you hear nothing, try V1, which some stations still use. RigDeck sets the radio's mode for you, and puts it back when you turn RADE off.
+1. Open the FreeDV page and click a station, best one marked Transmitting. RigDeck tunes to it and turns on the right version of RADE. It never transmits by itself.
+2. To tune yourself, set RADE on the Receive page. Most stations use V1 today, so try that first, then V2. RigDeck sets the radio's mode for you, and puts it back when you turn RADE off.
 3. The strip above the spectrum shows whether it is locked, the signal to noise ratio, tuning error and more.
+
+The list comes from [qso.freedv.org](https://qso.freedv.org) and needs the internet. Without it, the page says so and reconnects by itself, the usual frequencies still work, and so does the rest of RigDeck.
+
+To be shown there yourself, turn on "List my station while RADE is on" at the bottom of the FreeDV page and type your grid square. It is off to begin with. RigDeck does not report which stations you hear.
 
 To transmit, turn on Microphone and press Transmit. Set the power so the ALC meter barely moves. RigDeck does not yet send or show call signs inside the RADE signal, so say yours.
 
@@ -213,6 +238,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.4.0-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.5.0-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
-Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), and the noise reduction from WDSP by Warren Pratt, NR0V. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.
+Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, and the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.

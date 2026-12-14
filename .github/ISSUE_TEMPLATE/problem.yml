@@ -1,0 +1,15 @@
+name: Report a problem
+description: Something in RigDeck does not work, or works differently from your radio.
+title: "Problem: "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "What did you do, what did you expect, and what happened instead?" }
+    validations: { required: true }
+  - type: textarea
+    id: report
+    attributes: { label: Report file, description: "In RigDeck, choose Send feedback and save the report. Read it, then drag the file into this box. It leaves out your password, call sign and network addresses." }
+  - { type: input, id: version, attributes: { label: RigDeck version }, validations: { required: true } }
+  - { type: input, id: radio, attributes: { label: Radio }, validations: { required: true } }
+  - { type: input, id: system, attributes: { label: System, placeholder: "Windows 11, or macOS 15" } }

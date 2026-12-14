@@ -1,10 +1,20 @@
 'use strict';
+const { CODE } = require('../cw/morse');
 // A pretend Icom: the IC-7700 on UDP (login, CI-V and audio), or any model on a
 // pretend USB cable (see usb.js). Used by the tests and "Try it without a radio". It never touches real hardware.
 const dgram = require('node:dgram');
 const { encodeCredential } = require('../radio/icom-lan');
 const C = require('../radio/civ');
 const { MODELS } = require('../radio/models');
+
+// Morse stations for the CW modes: a pitch, a speed and something to say, over and over.
+function station(f, wpm, a, text) {
+  const u = 1.2 / wpm, on = []; let n = 0;
+  for (const c of text) { if (c === ' ') { n += 4; continue; } for (const e of CODE[c]) { const d = e === '-' ? 3 : 1; on.push([n, n + d]); n += d + 1; } n += 2; }
+  const keyed = new Uint8Array(n + 60); for (const [x, y] of on) keyed.fill(1, x, y);
+  return { f, a, wpm, text, down: (t) => keyed[Math.floor(t / u) % keyed.length] };
+}
+const STATIONS = [station(600, 22, 0.05, 'CQ CQ CQ DE N0SIM N0SIM K'), station(940, 31, 0.03, 'W0SIM DE K0SIM TNX FER CALL UR RST 579 579 NAME IS SIM BK'), station(1330, 14, 0.02, 'VVV DE W9SIM/B')];
 
 class SimRadio {
   constructor({ user = 'demo', password = 'demo7700', drop = 0, host = '127.0.0.1', busy = false, model = MODELS.ic7700 } = {}) {
@@ -203,6 +213,7 @@ class SimRadio {
       }
     }
   }
+  get cwBand() { return [3, 7].includes(this.vfos[this.vfo].m); }
   synth(block, rate) {
     const b = Buffer.alloc(block * 2);
     for (let i = 0; i < block; i++) {
@@ -212,7 +223,9 @@ class SimRadio {
       this.hp = (this.hp || 0) * 0.94 + this.lp * 0.06;
       let a = (this.lp - this.hp) * 0.05;
       const slot = Math.floor(t / 15), on = t % 15 < 12.6;
-      if (!this.keyed) {
+      if (!this.keyed && this.cwBand) {
+        for (const s of STATIONS) if (s.down(t)) a += Math.sin(2 * Math.PI * s.f * t) * s.a;
+      } else if (!this.keyed) {
         for (let k = 0; k < 9; k++) {
           if (!on || (slot + k) % 2) continue;
           const base = 320 + ((k * 397 + 91) % 2250), step = Math.floor((t % 15) / 0.16);

@@ -14,6 +14,9 @@ const { SimRadio } = require('./sim/icom');
 const { simUsb } = require('./sim/usb');
 const { Settings } = require('./settings');
 const { Recorder } = require('./diag');
+const { Stations, goodCall } = require('./freedv');
+const { Cw } = require('./cw/cw');
+const { wpmOf, rawOf, sendMs } = require('./cw/morse');
 
 const UI = path.join(__dirname, '..', 'renderer');
 const MAC = process.platform === 'darwin';
@@ -22,6 +25,10 @@ const rig = new Station();
 const tci = new TciServer(rig);
 const diag = new Recorder(rig);
 const dsp = new Dsp();
+const stations = new Stations({ isOnline: () => net.isOnline() });
+const cw = new Cw();
+let cwPage = false, cwUntil = 0, cwFreq = 0, cwSpeeds = [];
+let leaving = null;           // the station list stays connected for a minute after the page is left
 let tape, rade = 0, before = null, radeAt = 0, over = null, ending = null, conv = new Map(), radeSeen = null;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -64,6 +71,7 @@ function nrSlot() {
 const dspInfo = () => ({ rade, nr: settings.data.nr, strength: settings.data.nrStrength, nrOn: dsp.c.slot >= 0, on: dsp.active });
 function plan() {
   if (!settings) return;
+  planCw(); planReport();
   const was = JSON.stringify(dspInfo());
   dsp.configure({ rxRate: rig.state.rxRate || 16000, txRate: rig.state.txRate || 8000, slot: nrSlot(), strength: settings.data.nrStrength, rade });
   if (JSON.stringify(dspInfo()) !== was || said !== was) send('dsp', dspInfo());
@@ -86,20 +94,53 @@ dsp.on('failed', (e) => {
   rade = 0; settings.save({ nr: 0 }); send('dsp', dspInfo());
   notice('The signal engine stopped, so RADE and AI noise reduction were turned off. You hear the plain radio now.');
 });
+// V2 is always upper sideband. V1 follows the voice custom, with 60 m the exception.
+const freqNow = () => rig.state['freq' + rig.state.vfo];
+const sideFor = (v, f) => (v === 1 && f < 1e7 && !(f > 5.2e6 && f < 5.5e6) ? 'LSB' : 'USB');
+let radeFreq = 0, reband = null;
 async function setRade(v) {
   if (rig.state.ptt || ending || !rig.online || v === rade) return;
-  const s = rig.state, f = s['freq' + s.vfo];
+  const s = rig.state, f = freqNow();
+  radeFreq = f; clearTimeout(reband);
   if (v && !before) before = { mode: modeNow(), data: s.data || 0, filter: s.filter };
   rade = v; radeAt = Date.now(); radeSeen = null;
   plan();
   if (v) {
-    // V2 is always upper sideband. V1 follows the voice custom, with 60 m the exception.
-    await rig.setMode(v === 1 && f < 1e7 && !(f > 5.2e6 && f < 5.5e6) ? 'LSB' : 'USB', 1);
+    await rig.setMode(sideFor(v, f), 1);
     await rig.setData(1);
   } else if (before) {
     const b = before; before = null;
     if (['LSB', 'USB'].includes(modeNow())) { await rig.setMode(b.mode, b.filter || null); if (VOICE.includes(b.mode)) await rig.setData(b.data); }
   }
+}
+
+// ---- reading and sending Morse ---------------------------------------------
+function planCw() { cw.pitch(Math.round(300 + (rig.state.cwPitch ?? 128) / 255 * 600)); if (settings) cw.turn(rig.online && settings.data.cwRead && !rade && (cwPage || /^CW/.test(modeNow() || ''))); }
+cw.on('state', (s) => send('cw', { state: s, list: [] }));
+cw.on('failed', (e) => { diag.error(e); settings.save({ cwRead: false }); notice('The CW reader stopped. You can turn it on again on the CW page.'); send('cw', { state: 'off', list: [] }); });
+cw.on('heard', (list) => {
+  send('cw', { state: 'on', list });
+  // Match the other station's speed once several readings agree, and never while sending.
+  const t = list.find((x) => x.chosen);
+  if (!t || !t.wpm || t.trust < 0.75 || t.quiet) { cwSpeeds = []; return; }
+  if (cwSpeeds.id !== t.id) { cwSpeeds = []; cwSpeeds.id = t.id; }
+  cwSpeeds.push(t.wpm); if (cwSpeeds.length > 5) cwSpeeds.shift();
+  if (!settings.data.cwAuto || cwSpeeds.length < 5 || rig.state.ptt || Date.now() < cwUntil || !/^CW/.test(modeNow() || '') || rig.state.keySpeed === undefined) return;
+  const lo = Math.min(...cwSpeeds), hi = Math.max(...cwSpeeds), want = Math.max(6, Math.min(48, Math.round((lo + hi) / 2)));
+  if (hi / lo < 1.1 && Math.abs(want - wpmOf(rig.state.keySpeed)) >= 0.8) { rig.set('keySpeed', rawOf(want)); cwSpeeds = []; cwSpeeds.id = t.id; }
+});
+// What this station sends is shown as sent, so the reader must not hear it too.
+const sendCw = rig.sendCw.bind(rig), stopCw = rig.stopCw.bind(rig);
+rig.sendCw = (text) => { if (rig.online && !rig.model.noCw) { cwUntil = Math.max(Date.now(), cwUntil) + sendMs(text, wpmOf(rig.state.keySpeed)) + 400; send('cw-sent', String(text).toUpperCase()); } return sendCw(text); };
+rig.stopCw = () => { cwUntil = Date.now() + 300; return stopCw(); };
+
+// ---- FreeDV Reporter ---------------------------------------------------------
+// Lists this station only if the user asked for it, and only while RADE is on with a real radio.
+function planReport() {
+  if (!settings) return;
+  const s = rig.state, d = settings.data, on = d.fdvShow && rade && rig.online && !s.simulated && goodCall(d.call) && d.grid;
+  const me = on ? { call: d.call, grid: d.grid, version: 'RigDeck ' + app.getVersion(), os: { darwin: 'macos', win32: 'windows' }[process.platform] || 'linux' } : null;
+  stations.report(me, on ? { freq: freqNow(), side: ['USB', 'LSB'].includes(modeNow()) ? modeNow() : '', mode: 'RADEV' + rade, tx: !!s.ptt } : null);
 }
 
 // ---- speaking: the microphone or a recording, plain or through RADE --------
@@ -177,9 +218,16 @@ async function onAir(name) {
 rig.on('change', (c) => {
   send('state', c);
   if (c.ptt === false && pacerFor) stopAudio(pacerFor);
-  if ('link' in c && c.link !== 'online') { rade = 0; before = null; if (tape?.on) endTape(); }
+  if ('link' in c && c.link !== 'online') { stations.close(); clearTimeout(reband); rade = 0; before = null; if (tape?.on) endTape(); }
   if (rade && Date.now() - radeAt > 3000 && !['LSB', 'USB'].includes(modeNow())) { rade = 0; before = null; notice('RADE turned off because the radio changed to another mode.'); }
+  // On another band the radio may recall another mode, and V1 may need the other sideband.
+  if (rade && freqNow() && Math.abs(freqNow() - radeFreq) > 5e5) {
+    radeFreq = freqNow(); radeAt = Date.now(); clearTimeout(reband);
+    reband = setTimeout(async () => { if (!rade || rig.state.ptt || !rig.online) return; await rig.setMode(sideFor(rade, freqNow()), 1); await rig.setData(1); }, 700);
+  }
   plan();
+  // Tuning moves every pitch, so start listening afresh.
+  if (Math.abs((freqNow() || 0) - cwFreq) > 15 || 'modeA' in c || 'modeB' in c || 'vfo' in c) { cwFreq = freqNow() || 0; if (cw.on_) { cw.reset(); send('cw', { state: cw.state, list: [], moved: true }); } }
   if ('link' in c) {
     if (c.link === 'online') awake ??= powerSaveBlocker.start('prevent-app-suspension');
     else if (awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
@@ -187,6 +235,7 @@ rig.on('change', (c) => {
 });
 rig.on('audio', (pcm) => {
   send('audio', pcm);
+  if (cw.on_) { const f = pcmToFloat(pcm); cw.audio(rig.state.ptt || Date.now() < cwUntil ? new Float32Array(f.length) : Float32Array.from(f), rig.state.rxRate || 16000); }
   if (!dsp.active && !(tape?.on && tape.source === 'radio')) return;
   const f = pcmToFloat(pcm);
   if (dsp.active) {
@@ -203,6 +252,7 @@ rig.on('tx-audio', (pcm) => { if (!rig.state.simulated) send('tx-audio', pcm); }
 rig.on('scope', (s) => send('scope', s));
 rig.on('notice', (t) => send('notice', t));
 let reach = '';
+stations.on('change', (s) => send('stations', s));
 tci.on('status', (s) => { reach = s.addresses.join(); send('tci', s); });
 // Changing Wi-Fi or plugging in a cable changes the address without telling us.
 setInterval(() => { const s = tci.status(); if (s.addresses.join() !== reach) { reach = s.addresses.join(); send('tci', s); } }, 5000).unref();
@@ -227,6 +277,28 @@ const api = {
     if (on) await keyUp(withMic ? 'mic' : null); else await keyDown();
   },
   rade: (v) => ([0, 1, 2].includes(v) ? setRade(v).then(() => undefined) : undefined),
+  // The FreeDV station list: on while its page is showing.
+  stations(on) {
+    clearTimeout(leaving);
+    if (on) stations.open(); else leaving = setTimeout(() => stations.leave(), 60000);
+    return stations.info();
+  },
+  retryStations: () => stations.retry(),
+  async tuneTo(hz, version) {
+    if (!rig.online || !Number.isFinite(hz)) return;
+    if (rig.state.ptt || ending) return notice('Stop transmitting first.');
+    if (hz < rig.model.fmin || hz > rig.model.fmax) return notice('This radio does not cover that frequency.');
+    await rig.setFreq(Math.round(hz), rig.state.vfo);
+    if ([1, 2].includes(version)) await setRade(version);
+  },
+  // Opens a ready-made form in the browser. Only the version, radio model and system are filled in.
+  github(kind) {
+    if (!['problem', 'feature'].includes(kind)) return;
+    const q = new URLSearchParams({ template: kind + '.yml', version: app.getVersion(), radio: `${rig.model.brand} ${rig.model.name}`, system: { darwin: 'macOS', win32: 'Windows' }[process.platform] || process.platform });
+    return shell.openExternal('https://github.com/KV9O/rigdeck/issues/new?' + q).then(() => true, () => false);
+  },
+  cwPage(on) { cwPage = !!on; planCw(); },
+  cwChoose: (f) => cw.choose(+f || 0),
   noise(nr, strength) { settings.save({ nr, nrStrength: strength }); plan(); return settings.forUi(); },
   record(source) {
     if (tape.on || (source === 'radio' && !rig.online) || !['radio', 'mic'].includes(source)) return;
@@ -302,6 +374,7 @@ const api = {
   async save(p) {
     const before = { ...settings.data };
     settings.save(p);
+    plan();
     const s = settings.data;
     rig.txLimitMs = s.txLimitMin * 60000;
     if (['tciOn', 'tciPort', 'tciLan'].some((k) => before[k] !== s[k])) await restartTci();
@@ -370,6 +443,8 @@ app.on('before-quit', (e) => {
   quitting = true;
   const live = !!rig.lan;
   endTape();
+  stations.close();
+  cw.stop();
   rig.disconnect();
   tci.stop();
   dsp.stop();

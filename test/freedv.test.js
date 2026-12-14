@@ -1,0 +1,57 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { WebSocketServer } = require('ws');
+const { Stations, goodCall } = require('../src/freedv');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (f, ms = 3000) => { for (const t = Date.now(); Date.now() - t < ms; await wait(10)) if (f()) return; assert.fail('did not happen: ' + f); };
+const person = (sid, callsign, freq, mode, transmitting, last_tx, more = {}) => [['new_connection', { sid, callsign, grid_square: 'EN53', rx_only: false, ...more }], ['freq_change', { sid, freq }], ['tx_report', { sid, mode, transmitting, last_tx }], ['message_update', { sid, message: more.note }]];
+async function site(t, list) {
+  const wss = new WebSocketServer({ port: 0, host: '127.0.0.1' }); await new Promise((r) => wss.on('listening', r));
+  const s = { wss, joins: [], got: [], say: (n, d) => { for (const c of wss.clients) c.send('42' + JSON.stringify([n, d])); } };
+  wss.on('connection', (c) => { s.joins.push(Date.now()); c.send('0{"sid":"x","pingInterval":5000}'); c.on('message', (m) => { m = String(m); s.got.push(m); if (m.startsWith('40')) { c.send('40{"sid":"y"}'); c.send('42' + JSON.stringify(['bulk_update', list])); c.send('42["connection_successful",{}]'); } }); });
+  t.after(() => { for (const c of wss.clients) c.terminate(); wss.close(); });
+  s.url = 'ws://127.0.0.1:' + wss.address().port; return s;
+}
+test('FreeDV list: shows RADE stations, transmitting first, and stays anonymous', async (t) => {
+  const s = await site(t, [...person('a', 'kv9o', 14236000, 'RADEV1', false, '2026-12-13T01:00:00+00:00'), ...person('b', 'W1AW', 7177000, 'RADEV2', true, null, { note: 'hi ‮<b>' }), ...person('c', 'K1ABC', 7177000, 'LSB', false, null), ...person('d', 'K2ABC', 0, 'RADEV1', false, null),
+    ...person('e', '<img src=x>', 7177000, 'RADEV1', true, null), ['new_connection', null], ['tx_report', { sid: 'nobody' }], 7, [], ['chat_message', { sid: 'a', message: 'x' }]]);
+  const f = new Stations({ url: s.url }); t.after(() => f.close());
+  f.open(); f.open(); await until(() => f.state === 'live');
+  assert.deepEqual(f.info().list.map((x) => [x.call, x.freq, x.rade, x.tx]), [['W1AW', 7177000, 2, true], ['KV9O', 14236000, 1, false]]); assert.equal(f.info().others, 2);
+  assert.equal(f.info().list[0].note, 'hi <b>');
+  assert.deepEqual(s.got, ['40{"role":"view","protocol_version":2}'], 'nothing about the user is sent');
+  for (const c of s.wss.clients) { c.send('2'); c.send('42{{{'); c.send('42["tx_report",5]'); } await until(() => s.got.includes('3'));
+  s.say('tx_report', { sid: 'a', mode: 'RADEV1', transmitting: true, last_tx: '2026-12-14T01:00:00Z' }); s.say('remove_connection', { sid: 'b' }); s.say('freq_change', { sid: 'a', freq: 'NaN' });
+  await until(() => !f.map.has('b')); assert.equal(f.map.get('a').freq, 0); assert.equal(f.state, 'live'); assert.equal(s.joins.length, 1);
+  f.close(); await until(() => s.wss.clients.size === 0); assert.equal(f.state, 'off'); await wait(100); assert.equal(s.joins.length, 1, 'it stays away once closed');
+});
+test('FreeDV list: no internet, no answer and a frozen site are all taken calmly', async (t) => {
+  let net = false; const s = await site(t, person('a', 'KV9O', 14236000, 'RADEV1', false, null));
+  const f = new Stations({ url: s.url, isOnline: () => net, first: 100, longest: 400, quiet: 250 }); t.after(() => f.close());
+  f.open(); assert.equal(f.state, 'offline'); assert.ok(f.info().retryAt > Date.now()); assert.equal(s.joins.length, 0, 'it does not even try');
+  net = true; f.retry(); await until(() => f.state === 'live');
+  await until(() => f.state !== 'live'); assert.equal(f.state, 'unreachable'); assert.equal(f.info().list.length, 1, 'the last list stays');
+  await until(() => f.state === 'live'); assert.equal(f.info().list.length, 1, 'and is not doubled');
+  f.close();
+  const g = new Stations({ url: 'ws://127.0.0.1:1', first: 20, longest: 100 }); t.after(() => g.close()); let n = 0; g.on('change', (i) => { if (i.state === 'connecting') n++; });
+  g.open(); await wait(900); assert.ok(n >= 5 && n < 20, 'it slows down: ' + n); g.close(); const was = n; await wait(200); assert.equal(n, was);
+});
+test('FreeDV Reporter: lists the station only when asked, with RigDeck as its version', async (t) => {
+  const s = await site(t, []), me = { call: 'KV9O', grid: 'EN53', version: 'RigDeck 0.5.0', os: 'macos' };
+  const f = new Stations({ url: s.url }); t.after(() => f.close());
+  f.report(null, null); await wait(50); assert.equal(s.joins.length, 0);
+  f.open(); await until(() => f.state === 'live'); assert.ok(!s.got.join().includes('KV9O'));
+  f.report(me, { freq: 7177000, side: 'LSB', mode: 'RADEV1', tx: false }); await until(() => f.info().listed);
+  const join = JSON.parse(s.got.filter((m) => m.startsWith('40')).pop().slice(2));
+  assert.deepEqual(join, { role: 'report', callsign: 'KV9O', grid_square: 'EN53', version: 'RigDeck 0.5.0', rx_only: false, os: 'macos', protocol_version: 2 });
+  const said = () => s.got.filter((m) => m.startsWith('42')).map((m) => JSON.parse(m.slice(2)));
+  await until(() => said().length === 2);
+  assert.deepEqual(said(), [['tx_report', { mode: 'RADEV1', transmitting: false }], ['freq_change', { freq: 7177000, sideband: 'LSB' }]]);
+  for (let i = 1; i <= 20; i++) f.report(me, { freq: 7177000 + i * 100, side: 'LSB', mode: 'RADEV1', tx: false });
+  f.report(me, { freq: 7179000, side: 'LSB', mode: 'RADEV1', tx: true }); await until(() => said().length === 4, 2500);
+  assert.deepEqual(said().slice(2), [['tx_report', { mode: 'RADEV1', transmitting: true }], ['freq_change', { freq: 7179000, sideband: 'LSB' }]], 'tuning is told once, when it settles');
+  f.leave(); await wait(50); assert.equal(f.state, 'live', 'still listed after the page is left');
+  f.report(null, null); await until(() => s.wss.clients.size === 0); assert.equal(f.state, 'off');
+});
+test('call signs the site would refuse are not sent', () => { for (const c of ['KV9O', 'W1AW/4', 'DL/KV9O', '9A1A', 'JA1XYZ']) assert.ok(goodCall(c), c); for (const c of ['', 'HELLO', '1234', 'KV9', null]) assert.ok(!goodCall(c), String(c)); });

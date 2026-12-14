@@ -10,6 +10,8 @@ const DEFAULTS = {
   host: '', port: 50001, username: '', remember: true,
   rxRate: 16000, txRate: 8000, volume: 0.6, speaker: '', mic: '', useMic: true,
   tciOn: true, tciPort: 50001, tciLan: false, tciTx: false,
+  cwRead: true, cwAuto: false,  // read Morse in CW mode; match the other station's speed
+  fdvShow: false, grid: '',     // show this station on FreeDV Reporter
   nr: 0, nrStrength: 50,        // AI noise reduction: off, standard, premium
   txLimitMin: 3, spaceTalk: false, step: 100,
   agreed: '', understood: {}     // when the warnings were accepted; `understood` is per radio
@@ -31,7 +33,7 @@ function cleanProfile(p) {
 }
 const CHECK = {
   agreed: (v) => v === '' || WHEN.test(v), understood: (v) => v !== null && !Array.isArray(v),
-  call: (v) => /^[A-Z0-9/]{0,12}$/.test(v),
+  call: (v) => /^[A-Z0-9/]{0,12}$/.test(v), grid: (v) => /^([A-R]{2}\d\d([A-X]{2})?)?$/.test(v),
   model: (v) => Object.hasOwn(MODELS, v), rigs: (v) => v !== null && !Array.isArray(v),
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
   rxRate: (v) => [8000, 16000, 24000, 48000].includes(v), txRate: (v) => [8000, 16000, 24000, 48000].includes(v),
