@@ -1,5 +1,5 @@
 'use strict';
-const { app, clipboard, dialog, BrowserWindow, ipcMain, protocol, net, safeStorage, session, systemPreferences, powerMonitor, powerSaveBlocker, Menu } = require('electron');
+const { app, clipboard, dialog, shell, BrowserWindow, ipcMain, protocol, net, safeStorage, session, systemPreferences, powerMonitor, powerSaveBlocker, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -7,7 +7,9 @@ const { Station } = require('./radio/station');
 const { MODELS, LIST, profile } = require('./radio/models');
 const { listPorts } = require('./radio/usb-link');
 const { TciServer } = require('./tci/server');
-const { TxPacer, floatToPcm } = require('./audio/resample');
+const { Resampler, TxPacer, pcmToFloat, floatToPcm } = require('./audio/resample');
+const { Dsp } = require('./dsp/dsp');
+const { Tape, levels } = require('./tape');
 const { SimRadio } = require('./sim/icom');
 const { simUsb } = require('./sim/usb');
 const { Settings } = require('./settings');
@@ -19,6 +21,8 @@ let win, settings, sim, pacer, pacerFor = null, awake = null, quitting = false;
 const rig = new Station();
 const tci = new TciServer(rig);
 const diag = new Recorder(rig);
+const dsp = new Dsp();
+let tape, rade = 0, before = null, radeAt = 0, over = null, ending = null, conv = new Map(), radeSeen = null;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -39,24 +43,162 @@ function checkSource() {
   if (src !== undefined && src !== want && label !== 'M+U') notice(`The radio is taking transmit audio from another input, not this computer. Set "Audio from" to ${m.link === 'lan' ? 'Net' : 'USB'} on the Transmit page.`);
 }
 let saidData = false;
-function startAudio(who) {
+function startAudio(who, prefill) {
   if (pacerFor) return;
   pacerFor = who;
   pacer = new TxPacer(rig.state.txRate, (pcm) => rig.sendAudio(pcm));
-  pacer.start();
+  pacer.start(prefill);
   checkSource();
 }
-function stopAudio(who) { if (pacerFor === who) { pacer.stop(); pacerFor = null; } }
+function stopAudio(who) { if (pacerFor === who) { pacer.stop(); pacerFor = null; } if (who === 'app') { const o = over; over = null; clearInterval(o?.timer); if (o?.rade) dsp.finish(); if (o?.name) send('tape', tapeInfo()); } }
+
+// ---- AI noise reduction and RADE digital voice -----------------------------
+const VOICE = ['LSB', 'USB', 'AM', 'FM'], modeNow = () => rig.state['mode' + rig.state.vfo];
+// The filter is trained on speech or on CW, and would wreck data signals, so the mode decides.
+function nrSlot() {
+  const n = settings.data.nr, s = rig.state;
+  if (!n || rade || !rig.online) return -1;
+  if (VOICE.includes(modeNow())) return s.data ? -1 : n - 1;
+  return /^CW/.test(modeNow() || '') ? n + 1 : -1;
+}
+const dspInfo = () => ({ rade, nr: settings.data.nr, strength: settings.data.nrStrength, nrOn: dsp.c.slot >= 0, on: dsp.active });
+function plan() {
+  if (!settings) return;
+  const was = JSON.stringify(dspInfo());
+  dsp.configure({ rxRate: rig.state.rxRate || 16000, txRate: rig.state.txRate || 8000, slot: nrSlot(), strength: settings.data.nrStrength, rade });
+  if (JSON.stringify(dspInfo()) !== was || said !== was) send('dsp', dspInfo());
+  said = JSON.stringify(dspInfo());
+}
+let said = '';
+let owed = 0;                 // received sound not yet heard as decoded speech
+dsp.on('voice', (f) => { if (!dsp.active) return; owed -= f.length; send('voice', f); if (!rig.state.ptt) keep(f, rig.state.rxRate); });
+dsp.on('air', (f) => { if (over?.rade && pacerFor === 'app') pacer.push(f); });
+dsp.on('stats', (s) => { if (!rade) return; if (s.sync) radeSeen = s; send('stats', { ...s, sending: !!over?.rade, queue: pacerFor === 'app' ? pacer.left / rig.state.txRate : 0 }); });
+dsp.on('slow', () => {
+  if (rade) return notice('This computer is falling behind, so RADE sound may break up. Close other programs.');
+  const down = settings.data.nr === 2 ? 1 : 0;
+  settings.save({ nr: down }); plan();
+  notice(down ? 'This computer is too slow for Premium noise reduction, so it was changed to Standard.' : 'This computer is too slow for AI noise reduction, so it was turned off.');
+});
+dsp.on('failed', (e) => {
+  diag.error(e);
+  if (over?.rade) rig.setPtt(false, 'app');
+  rade = 0; settings.save({ nr: 0 }); send('dsp', dspInfo());
+  notice('The signal engine stopped, so RADE and AI noise reduction were turned off. You hear the plain radio now.');
+});
+async function setRade(v) {
+  if (rig.state.ptt || ending || !rig.online || v === rade) return;
+  const s = rig.state, f = s['freq' + s.vfo];
+  if (v && !before) before = { mode: modeNow(), data: s.data || 0, filter: s.filter };
+  rade = v; radeAt = Date.now(); radeSeen = null;
+  plan();
+  if (v) {
+    // V2 is always upper sideband. V1 follows the voice custom, with 60 m the exception.
+    await rig.setMode(v === 1 && f < 1e7 && !(f > 5.2e6 && f < 5.5e6) ? 'LSB' : 'USB', 1);
+    await rig.setData(1);
+  } else if (before) {
+    const b = before; before = null;
+    if (['LSB', 'USB'].includes(modeNow())) { await rig.setMode(b.mode, b.filter || null); if (VOICE.includes(b.mode)) await rig.setData(b.data); }
+  }
+}
+
+// ---- speaking: the microphone or a recording, plain or through RADE --------
+function at(f, from, to, use) {
+  if (from === to) return f;
+  const k = `${use} ${from} ${to}`;
+  if (!conv.has(k)) conv.set(k, new Resampler(from, to));
+  return conv.get(k).process(f);
+}
+function speak(f, rate) {
+  if (pacerFor !== 'app' || !over || ending) return;
+  if (over.rade) dsp.tx(Float32Array.from(at(f, rate, 16000, 'rade'))); else pacer.push(at(f, rate, rig.state.txRate, 'plain'));
+  keep(f, rate);
+}
+async function keyUp(source) {
+  if (ending) await ending;
+  if (rade && !source) { notice('RADE sends your voice, so turn on Microphone first.'); return false; }
+  const ok = await rig.setPtt(true, 'app', !!source);
+  if (!ok || !source || !rig.state.ptt) return ok;
+  conv = new Map();
+  over = { rade: !!rade, source };
+  startAudio('app', over.rade ? (rade === 2 ? 140 : 260) : 60);
+  return true;
+}
+// Let the last words (and RADE's closing frame) out before letting go of the key.
+function keyDown() {
+  if (ending) return ending;
+  const o = over;
+  if (!o || pacerFor !== 'app' || !(o.rade || o.name)) return rig.setPtt(false, 'app');
+  clearInterval(o.timer);
+  return ending = (async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), limit = Date.now() + 1500;
+    try {
+      if (o.rade) { const f = await dsp.finish(); o.rade = false; if (f && pacerFor === 'app') pacer.push(f); }
+      while (pacerFor === 'app' && pacer.left > 0 && Date.now() < limit) await wait(10);
+      await wait(60);
+    } finally { ending = null; await rig.setPtt(false, 'app'); }
+  })();
+}
+
+// ---- recording and playing back ----------------------------------------------
+const tapeInfo = () => ({ on: !!tape?.on, source: tape?.source, name: tape?.name, air: over?.name || null });
+function keep(f, rate) { if (tape?.on && tape.source === 'radio') store(f, rate); }
+function store(f, rate) {
+  let r;
+  try { r = tape.write(f, rate); } catch (e) { endTape(); return notice(`Recording stopped: it could not be saved (${e.code || e.message}).`); }
+  if (!r) return;
+  send('vu', r);
+  if (r.full) { endTape(); notice('Recording stopped at 30 minutes.'); }
+}
+function endTape() { let name = null; try { name = tape?.stop(); } catch { /* the disk is full; what was written stays */ } send('tape', tapeInfo()); return name; }
+async function onAir(name) {
+  if (rig.state.ptt || ending || !rig.online) return;
+  if (!VOICE.includes(modeNow())) return notice('Choose a voice mode before you play a recording on the air.');
+  const x = tape.read(name, 16000);
+  if (!x?.length) return notice('That recording could not be opened.');
+  if (x.length / 16000 > settings.data.txLimitMin * 60) return notice('That recording is longer than your transmit time limit.');
+  const top = levels(x).peak, g = top > 0.001 ? Math.min(0.7 / top, 20) : 1;
+  if (!await keyUp('tape') || over?.source !== 'tape') return;
+  const o = over; o.name = name;
+  send('tape', tapeInfo());
+  const t0 = performance.now(); let i = 0;
+  o.timer = setInterval(() => {
+    if (over !== o) return clearInterval(o.timer);
+    // A little ahead of the clock, never far: the radio plays it in real time.
+    while (i < x.length && i / 16 < performance.now() - t0 + 60) {
+      const f = x.slice(i, i += 320).map((v) => v * g);
+      speak(f, 16000);
+      send('vu', { ...levels(f), seconds: i / 16000, of: x.length / 16000, air: true });
+    }
+    if (i >= x.length) { clearInterval(o.timer); keyDown(); }
+  }, 10);
+}
 
 rig.on('change', (c) => {
   send('state', c);
   if (c.ptt === false && pacerFor) stopAudio(pacerFor);
+  if ('link' in c && c.link !== 'online') { rade = 0; before = null; if (tape?.on) endTape(); }
+  if (rade && Date.now() - radeAt > 3000 && !['LSB', 'USB'].includes(modeNow())) { rade = 0; before = null; notice('RADE turned off because the radio changed to another mode.'); }
+  plan();
   if ('link' in c) {
     if (c.link === 'online') awake ??= powerSaveBlocker.start('prevent-app-suspension');
     else if (awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
   }
 });
-rig.on('audio', (pcm) => send('audio', pcm));
+rig.on('audio', (pcm) => {
+  send('audio', pcm);
+  if (!dsp.active && !(tape?.on && tape.source === 'radio')) return;
+  const f = pcmToFloat(pcm);
+  if (dsp.active) {
+    if (rade && rig.state.ptt) return;
+    dsp.rx(f);
+    if (!rade) return;
+    // Between overs RADE is silent. Record that silence, so a recording keeps true time.
+    owed = Math.max(0, owed + f.length);
+    const gap = Math.floor(owed - rig.state.rxRate * 0.5);
+    if (gap > 0) { owed -= gap; keep(new Float32Array(gap), rig.state.rxRate); }
+  } else if (!rig.state.ptt) keep(f, rig.state.rxRate);
+});
 rig.on('tx-audio', (pcm) => { if (!rig.state.simulated) send('tx-audio', pcm); });   // on to the radio's USB sound device
 rig.on('scope', (s) => send('scope', s));
 rig.on('notice', (t) => send('notice', t));
@@ -79,39 +221,48 @@ async function restartTci() {
 // ---- what the window may ask for -------------------------------------------
 const RIG = new Set(['set', 'setFreq', 'setMode', 'setData', 'setAntenna', 'selectVfo', 'swapVfos', 'equalVfos', 'selectBand', 'sendCw', 'stopCw', 'power', 'syncVfos', 'setScopeSpan']);
 const api = {
-  hello: () => ({ problem: settings.problem, models: LIST.map(profile), state: rig.state, settings: settings.forUi(), tci: tci.status(), platform: process.platform, version: app.getVersion() }),
+  hello: () => ({ problem: settings.problem, models: LIST.map(profile), state: rig.state, settings: settings.forUi(), tci: tci.status(), dsp: dspInfo(), tape: tapeInfo(), platform: process.platform, version: app.getVersion() }),
   rig: (name, ...args) => { if (RIG.has(name)) return Promise.resolve(rig[name](...args)).then(() => undefined); },
   async ptt(on, withMic) {
-    if (!on) { await rig.setPtt(false, 'app'); return; }
-    const ok = await rig.setPtt(true, 'app', !!withMic);
-    if (ok && withMic && rig.state.ptt) startAudio('app');
+    if (on) await keyUp(withMic ? 'mic' : null); else await keyDown();
   },
+  rade: (v) => ([0, 1, 2].includes(v) ? setRade(v).then(() => undefined) : undefined),
+  noise(nr, strength) { settings.save({ nr, nrStrength: strength }); plan(); return settings.forUi(); },
+  record(source) {
+    if (tape.on || (source === 'radio' && !rig.online) || !['radio', 'mic'].includes(source)) return;
+    const s = rig.state, label = source === 'mic' ? 'My voice' : `${(s['freq' + s.vfo] / 1e6).toFixed(3)} ${modeNow()}${rade ? ' RADE' : ''}`;
+    try { tape.start(source, label); } catch (e) { notice(`Could not start recording (${e.code || e.message}).`); }
+    send('tape', tapeInfo());
+  },
+  stopRecord: () => endTape(),
+  recordings: () => tape.list(),
+  // Handed over as plain sound, ready for the speaker.
+  listen: (name) => tape.read(name, 48000),
+  playOnAir: (name) => onAir(name),
+  async trashRecording(name) { const f = tape.file(name); if (f && over?.name !== name) await shell.trashItem(f).catch(() => notice('That recording could not be moved to the trash.')); return tape.list(); },
+  showRecordings() { fs.mkdirSync(tape.dir, { recursive: true }); shell.openPath(tape.dir); },
   agree: () => { settings.save({ agreed: new Date().toISOString() }); return settings.forUi(); },
   understand(id) { settings.save({ understood: { ...settings.data.understood, [id]: new Date().toISOString() } }); return settings.forUi(); },
   quit: () => app.quit(),
   ports: () => listPorts().catch(() => []),
+  // `form` is either the id of a saved radio, or a form to save first.
+  saveRadio: (form) => { settings.saveProfile(form); return settings.forUi(); },
+  chooseRadio: (id) => { settings.choose(id); return settings.forUi(); },
+  removeRadio: (id) => { if (!rig.online) settings.removeProfile(id); return settings.forUi(); },
   async connect(form) {
-    const model = MODELS[form.model];
+    if (rig.online) return;
+    const model = MODELS[typeof form === 'string' ? settings.profiles.find((p) => p.id === form)?.model : form.model];
     if (!model) return;
     // The window asks first; this makes sure a real radio is never opened without it.
     if (!settings.data.agreed || (!model.tested && !settings.data.understood[model.id])) return;
+    if (typeof form === 'string') settings.choose(form);
+    else if (!settings.saveProfile(form)) { notice('There is no room for another radio. Remove one first.'); return; }
+    const p = settings.profile, s = settings.data;
     saidData = false;
     diag.begin(model.name);
-    if (model.link === 'usb') {
-      settings.save({ model: model.id, rigs: { ...settings.data.rigs, [model.id]: { path: form.path, baud: form.baud, from: form.from, to: form.to } } });
-      const r = settings.data.rigs[model.id];
-      rig.txLimitMs = settings.data.txLimitMin * 60000;
-      rig.connect(model.id, { path: r.path, baud: r.baud });
-      return settings.forUi();
-    }
-    if (form.password) settings.setPassword(form.password);
-    const password = form.password || settings.getPassword();
-    if (!form.remember) settings.setPassword('');
-    settings.save({ model: model.id, host: form.host.trim(), port: form.port, username: form.username, remember: form.remember });
-    const s = settings.data;
-    if (!s.host) return;
     rig.txLimitMs = s.txLimitMin * 60000;
-    rig.connect(model.id, { host: s.host, port: s.port, username: s.username, password, rxRate: s.rxRate, txRate: s.txRate });
+    if (model.link === 'usb') rig.connect(model.id, { path: p.path, baud: p.baud });
+    else if (p.host) rig.connect(model.id, { host: p.host, port: p.port, username: p.username, password: form.password || settings.getPassword(), rxRate: s.rxRate, txRate: s.txRate });
     return settings.forUi();
   },
   async simulate(id) {
@@ -133,7 +284,7 @@ const api = {
     rig.patch({ simulated: true });
   },
   async report(note, checks) {
-    const text = diag.report({ checks, station: rig, settings, tci: tci.status(), version: app.getVersion(), note: String(note).slice(0, 4000) });
+    const text = diag.report({ checks, station: rig, settings, tci: tci.status(), dsp: { ...dspInfo(), load: dsp.load, seen: radeSeen }, version: app.getVersion(), note: String(note).slice(0, 4000) });
     const name = `RigDeck-report-${rig.model.id}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
     const { canceled, filePath } = await dialog.showSaveDialog(win, { title: 'Save the report', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Text', extensions: ['txt'] }] });
     if (canceled || !filePath) return null;
@@ -169,7 +320,12 @@ ipcMain.on('heard', (e, chunk) => {
   if (!(chunk instanceof Float32Array) || chunk.length > 48000 || !rig.lan?.usb || rig.state.simulated) return;
   rig.lan.pushAudio(floatToPcm(chunk));
 });
-ipcMain.on('mic', (e, chunk) => { if (pacerFor === 'app' && chunk instanceof Float32Array) pacer.push(chunk); });
+ipcMain.on('mic', (e, chunk) => {
+  if (!(chunk instanceof Float32Array) || !chunk.length || chunk.length > 4800) return;
+  const rate = chunk.length * 50;                       // the window always sends 20 ms
+  if (over?.source === 'mic') speak(chunk, rate);
+  else if (tape?.on && tape.source === 'mic' && !rig.state.ptt) store(chunk, rate);
+});
 
 function createWindow() {
   win = new BrowserWindow({
@@ -190,6 +346,7 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   settings = new Settings(app.getPath('userData'), safeStorage, ['TCI Console', 'IC-7700 Remote'].map((n) => path.join(app.getPath('appData'), n)));
+  tape = new Tape(path.join(app.getPath('userData'), 'Recordings'));
   rig.select(settings.data.model);
   protocol.handle('app', (req) => {
     const file = path.normalize(path.join(UI, decodeURIComponent(new URL(req.url).pathname)));
@@ -212,8 +369,10 @@ app.on('before-quit', (e) => {
   if (quitting) return;
   quitting = true;
   const live = !!rig.lan;
+  endTape();
   rig.disconnect();
   tci.stop();
+  dsp.stop();
   // Leave time for the goodbye packets, or the radio may stay "busy".
   if (live) { e.preventDefault(); setTimeout(() => app.quit(), 900); }
 });

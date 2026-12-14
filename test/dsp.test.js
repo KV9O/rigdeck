@@ -1,0 +1,101 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { load } = require('../src/dsp/engine');
+const { Dsp, floorDb } = require('../src/dsp/dsp');
+const { Tape, levels } = require('../src/tape');
+const { Settings } = require('../src/settings');
+const { TxPacer } = require('../src/audio/resample');
+
+const engine = load();
+const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+// Something voice-like: a buzzing source whose pitch and loudness wander.
+const voice = (n, rate) => { let ph = 0; return Float32Array.from({ length: n }, (_, i) => { const t = i / rate; ph += (120 + 25 * Math.sin(5 * t)) / rate; let v = 0; for (let h = 1; h < 20; h++) v += Math.sin(2 * Math.PI * h * ph) / h; return 0.12 * v * (0.55 + 0.45 * Math.sin(9 * t)); }); };
+const join = (l) => { const o = new Float32Array(l.reduce((a, b) => a + b.length, 0)); let at = 0; for (const b of l) { o.set(b, at); at += b.length; } return o; };
+// A real voice (from the BSD-licensed RADE test set), because RADE is only trained to carry speech.
+const speech = () => { const b = fs.readFileSync(path.join(__dirname, 'speech.wav')).subarray(44); return Float32Array.from({ length: b.length >> 1 }, (_, i) => b.readInt16LE(i * 2) / 32768); };
+const modulate = (r) => { const x = speech(), out = []; for (let i = 0; i + 160 <= x.length; i += 160) { const m = r.send(x.subarray(i, i + 160)); if (m) out.push(m); } out.push(r.finish()); return join(out); };
+
+for (const v2 of [true, false]) test(`RADE ${v2 ? 'V2' : 'V1'}: an over goes out and comes back, through noise`, () => {
+  const tx = engine.rade(v2), rx = engine.rade(v2), m = modulate(tx);
+  assert.ok(levels(m).peak > 0.3 && levels(m).peak <= 0.75, 'level ' + levels(m).peak);
+  const p = levels(m).rms, hiss = Float32Array.from({ length: 24000 + m.length }, (_, i) => gauss() * p * 0.4 + (i >= 8000 && i < 8000 + m.length ? m[i - 8000] : 0));
+  let frames = 0, ended = 0, said = 0, snr = 0;
+  for (let i = 0; i < hiss.length; i += 173) rx.receive(hiss.subarray(i, i + 173), (s, st) => { if (st.valid) { frames++; snr = st.snr; } if (st.ended) ended++; if (s) said += s.length; });
+  assert.ok(said > 16000 * 4, 'speech ' + said / 16000);
+  assert.ok(snr > 0 && frames > 20); assert.equal(ended, 1);
+  tx.free(); rx.free();
+});
+test('RADE: noise alone is not mistaken for speech', () => {
+  const rx = engine.rade(true); let said = 0;
+  rx.receive(Float32Array.from({ length: 8000 * 20 }, () => gauss() * 0.1), (s) => { if (s) said += s.length; });
+  assert.ok(said < 16000, 'false speech ' + said / 16000); rx.free();
+});
+for (const rate of [16000, 48000]) test(`AI filter at ${rate}: removes hiss, keeps speech, spares a CW tone`, () => {
+  const nr = engine.noise(rate), run = (x) => { const o = []; for (let i = 0; i + nr.size <= x.length; i += nr.size) o.push(nr.run(x.subarray(i, i + nr.size))); return join(o).subarray(rate); };
+  nr.set(0, -25);
+  assert.ok(nr.delayMs < 60);
+  const hiss = run(Float32Array.from({ length: rate * 4 }, () => gauss() * 0.05)); assert.ok(levels(hiss).rms < 0.05 * 0.15, 'hiss ' + levels(hiss).rms);
+  nr.flush(); const v = voice(rate * 4, rate), out = run(v); assert.ok(levels(out).rms > levels(v).rms * 0.4, 'voice ' + levels(out).rms / levels(v).rms);
+  const tone = Float32Array.from({ length: rate * 4 }, (_, i) => (Math.floor(i / rate / 0.06) % 2 ? 0 : 0.2 * Math.sin(2 * Math.PI * 600 * i / rate)) + gauss() * 0.02);
+  assert.equal(nr.set(2, -25), 2); nr.flush(); assert.ok(levels(run(tone)).rms > levels(tone).rms * 0.5, 'CW');
+});
+test('the engine thread: turns on and off, closes an over, and says so if it dies', async () => {
+  const d = new Dsp(), seen = { voice: 0, air: 0, failed: 0 };
+  d.on('voice', (f) => { seen.voice += f.length; }); d.on('air', (f) => { seen.air += f.length; }); d.on('failed', () => { seen.failed++; });
+  const base = { rxRate: 48000, txRate: 48000, strength: 50 }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  d.configure({ ...base, slot: -1 }); assert.equal(d.worker, undefined, 'nothing runs until it is needed');
+  d.configure({ ...base, slot: 0 }); for (let i = 0; i < 20; i++) d.rx(new Float32Array(960));
+  for (let i = 0; i < 100 && seen.voice < 9600; i++) await wait(30);
+  assert.ok(seen.voice >= 9600 && seen.voice <= 19200, 'voice ' + seen.voice);
+  d.configure({ ...base, slot: 0, rade: 2 }); assert.equal(d.c.slot, -1);
+  const x = voice(16000, 16000); for (let i = 0; i < x.length; i += 320) d.tx(x.slice(i, i + 320));
+  const last = await d.finish(5000); assert.ok(last.length >= 0.12 * 48000, 'closing frame'); assert.ok(seen.air > 48000 * 0.9, 'air ' + seen.air / 48000);
+  const pending = d.finish(5000); d.worker.terminate(); const r = await pending;
+  await wait(100); assert.ok(r === null || r.length); assert.equal(seen.failed, 1); assert.equal(d.active, false); assert.equal(await d.finish(), null);
+  assert.deepEqual([0, 50, 100].map(floorDb), [-10, -25, -50]);
+});
+test('recordings: true length and level, readable by others, and only our own folder', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tape')); t.after(() => fs.rmSync(dir, { recursive: true }));
+  const tape = new Tape(path.join(dir, 'Recordings'));
+  assert.deepEqual(tape.list(), []);
+  const name = tape.start('radio', '14.236 USB'), tone = (r) => Float32Array.from({ length: r / 50 }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 500 * i / r));
+  let v; for (let i = 0; i < 100; i++) v = tape.write(tone(48000), 48000);
+  for (let i = 0; i < 50; i++) tape.write(tone(8000), 8000);
+  assert.ok(Math.abs(v.peak - 0.5) < 0.01 && Math.abs(v.rms - 0.354) < 0.01); assert.equal(tape.list().length, 0);
+  assert.equal(tape.stop(), name); const [one] = tape.list(); assert.ok(Math.abs(one.seconds - 3) < 0.02, one.seconds);
+  const x = tape.read(name, 8000); assert.ok(Math.abs(x.length - 24000) < 160); assert.ok(Math.abs(levels(x.subarray(800, 8000)).rms - 0.354) < 0.02);
+  fs.writeFileSync(path.join(dir, 'secret.wav'), fs.readFileSync(path.join(tape.dir, name)));
+  for (const bad of ['../secret.wav', path.join(dir, 'secret.wav'), '', null, {}, 'none.wav']) assert.equal(tape.file(bad), null);
+  fs.writeFileSync(path.join(tape.dir, 'junk.wav'), 'RIFF'); fs.writeFileSync(path.join(tape.dir, 'lies.wav'), Buffer.concat([fs.readFileSync(path.join(tape.dir, name)).subarray(0, 40), Buffer.from([255, 255, 255, 127]), Buffer.alloc(32000)]));
+  assert.equal(tape.list().length, 2); assert.equal(tape.list().find((r) => r.name === 'lies.wav').seconds, 1); assert.equal(tape.read('junk.wav', 8000), null);
+  tape.start('mic', 'My voice'); assert.equal(tape.stop(), null); assert.equal(tape.list().length, 2, 'an empty recording leaves nothing behind');
+});
+test('settings keep the AI filter choice and refuse nonsense', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nr')); t.after(() => fs.rmSync(dir, { recursive: true }));
+  const s = new Settings(dir, { isEncryptionAvailable: () => false }); s.save({ nr: 2, nrStrength: 70 }); s.save({ nr: 9, nrStrength: -4 });
+  const again = new Settings(dir, { isEncryptionAvailable: () => false }).data; assert.equal(again.nr, 2); assert.equal(again.nrStrength, 70);
+  const p = new TxPacer(8000, () => {}); p.push(new Float32Array(50)); assert.equal(p.left, 50);
+});
+
+test('saved radios: carried over, added, changed, removed, each with its own password', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pf')); t.after(() => fs.rmSync(dir, { recursive: true }));
+  const safe = { isEncryptionAvailable: () => true, encryptString: (x) => Buffer.from('#' + x), decryptString: (b) => b.toString().slice(1) }, open = () => new Settings(dir, safe);
+  assert.deepEqual(open().forUi().profiles, [], 'a new user starts with none');
+  // The way version 0.3.3 wrote it.
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ model: 'ic7700', host: '10.0.0.5', port: 50001, username: 'me', remember: true, secret: Buffer.from('#old').toString('base64'), rigs: { ic7300: { path: 'COM3', baud: 115200, from: 'a', to: 'b' }, ts890s: { path: '' } } }));
+  let s = open(); assert.deepEqual(s.profiles.map((p) => p.name), ['IC-7700', 'IC-7300']); assert.equal(s.profile.model, 'ic7700'); assert.equal(s.getPassword(), 'old');
+  const first = s.profile.id, b = s.saveProfile({ model: 'ic7700', name: 'Cabin', host: '10.0.0.9', port: 50001, username: 'me', password: 'new', remember: true });
+  assert.equal(s.getPassword(), 'new'); s.choose(first); assert.equal(s.getPassword(), 'old'); assert.equal(s.data.host, '10.0.0.5');
+  assert.ok(!JSON.stringify(s.forUi()).includes('secret'), 'the window never sees a password');
+  s = open(); assert.equal(s.chosen, first); assert.equal(s.profiles.length, 3);
+  s.saveProfile({ ...s.profiles[2], id: b.id, name: 'Lake', password: '' }); assert.equal(s.profiles.length, 3); assert.equal(s.getPassword(), 'new'); assert.equal(s.profile.name, 'Lake');
+  s.saveProfile({ ...s.profile, host: '10.9.9.9', secret: undefined }); assert.equal(s.getPassword(), '', 'a password is not sent to a new address');
+  s.choose(first); s.saveProfile({ ...s.profile, remember: false, password: 'x' }); assert.equal(s.getPassword(), '');
+  s.save({ profiles: [], profile: 'zzz' }); assert.equal(s.profiles.length, 3, 'the settings page cannot touch them');
+  for (const p of [...s.profiles]) s.removeProfile(p.id);
+  s = open(); assert.deepEqual(s.profiles, []); assert.equal(s.data.rigs.ic7300, undefined); assert.equal(s.data.host, ''); assert.ok(!fs.readFileSync(s.file, 'utf8').includes('secret'));
+  assert.equal(s.saveProfile({ model: 'nope' }), null); for (let i = 0; i < 45; i++) s.saveProfile({ model: 'ic7300', path: 'COM' + i }); assert.equal(s.profiles.length, 40);
+  fs.writeFileSync(s.file, JSON.stringify({ profiles: [null, 5, { model: 'x' }, { id: '../<b>', model: 'ic7300', baud: 'q', name: 7 }], profile: 'none' })); s = open(); assert.equal(s.profiles.length, 1); assert.match(s.profile.id, /^[\w-]+$/); assert.equal(s.profile.baud, 115200);
+});

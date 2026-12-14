@@ -1,3 +1,4 @@
+import { splashDone, finish } from './splash.js';
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -89,9 +90,83 @@ const pairOf = (key, name, sw, show) => knob(key, name, show, sw) || (Array.isAr
 const some = (name, list) => { const l = list.filter(([k]) => has(k)); return l.length > 0 && toggles(name, l); };
 const watts = (v) => Math.round(v / 255 * M.watts) + ' W';
 
+// ---------- AI noise reduction and RADE ----------
+// These belong to RigDeck, not to the radio, so they repaint from D and cfg.
+let D = { rade: 0, nr: 0, strength: 50, nrOn: false, on: false }, mine = [];
+const nrHint = el('p'), radeHint = el('p');
+function choiceOf(name, options, get, set) {
+  const bs = options.map(([t, v]) => { const b = el('button', { textContent: t }); b.onclick = () => set(v); return [b, v]; });
+  const g = el('div', { className: 'keys' }, ...bs.map((x) => x[0]));
+  g.setAttribute('role', 'group'); g.setAttribute('aria-label', name);
+  mine.push(() => bs.forEach(([b, v]) => { b.classList.toggle('on', get() === v); b.setAttribute('aria-pressed', get() === v); }));
+  return el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: name }), g);
+}
+function strengthControl() {
+  const r = el('input', { type: 'range', min: 0, max: 100 }), out = el('output');
+  r.setAttribute('aria-label', 'AI filter strength');
+  const paint = () => { r.style.setProperty('--p', r.value + '%'); out.textContent = r.value + '%'; };
+  r.oninput = () => { paint(); setNoise(cfg.nr, +r.value); };
+  mine.push(() => { if (!r.matches(':active')) r.value = cfg.nrStrength; paint(); });
+  return el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: 'Strength' }), el('div', { className: 'slide' }, r, out));
+}
+async function setNoise(nr, strength) { cfg.nr = nr; cfg.nrStrength = strength; paintDsp(); const c = await R.call('noise', nr, strength); cfg = c; paintDsp(); }
+function paintDsp() {
+  mine.forEach((f) => f());
+  nrHint.textContent = !cfg.nr ? 'Trained on real shortwave noise, for voice and CW. TCI programs always get the original sound.'
+    : D.rade ? 'Paused while RADE is on.' : !online() ? '' : D.nrOn ? (/^CW/.test(mode()) ? 'Using the CW filter.' : 'Using the voice filter.') : 'Paused: this mode carries data, which the filter would damage.';
+  radeHint.textContent = D.rade ? (S.canTx === false ? '' : cfg.useMic ? 'Press Transmit and talk. Keep ALC near zero, with compression off.' : 'Turn on Microphone to send your voice.') : 'Clear speech on weak signals, in a narrow channel. V2 is the new version; some stations still use V1.';
+  const was = $('rade').hidden;
+  $('rade').hidden = !D.rade;
+  document.querySelector('.scope').classList.toggle('digital', !!D.rade);
+  if (was && D.rade) { snrs = []; paintStats({ sync: false }); }
+}
+R.onDsp((d) => { D = d; if (cfg.nr !== d.nr) cfg.nr = d.nr; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); });
+track($('rade'), ['modeA', 'modeB', 'vfo', 'data', 'link', 'canTx'], paintDsp);
+let snrs = [], cells = null, wasSending = false;
+function buildStats() {
+  cells = {};
+  const cell = (k, name, line) => { const o = el('output'), n = el('span', { textContent: name }), box = el('div', {}, n, o); cells[k] = { o, n }; if (line) { box.className = 'withline'; box.append(cells.line = el('canvas')); } return box; };
+  $('rade').replaceChildren(cell('a', 'RADE'), cell('b', 'Signal to noise', true), cell('c', 'Tuning'), cell('d', 'Clock error'), cell('e', 'Timing'), cell('f', 'Auto gain'), cell('g', 'Engine'));
+}
+const put = (k, name, text, cls = '') => { cells[k].n.textContent = name; cells[k].o.textContent = text; cells[k].o.className = cls; };
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const dB = (v) => (v > 0.00001 ? Math.max(-99, 20 * Math.log10(v)) : -99);
+function paintStats(s) {
+  if (!cells) buildStats();
+  if (wasSending !== !!s.sending) { wasSending = !!s.sending; snrs = []; }
+  const name = 'RADE ' + (D.rade === 1 ? 'V1' : 'V2'), load = s.load === undefined ? '–' : Math.round(s.load * 100) + '%';
+  if (s.sending) {
+    const v = dB(s.speech);
+    put('a', name, 'Sending', 'hot'); put('b', 'Your voice', v < -70 ? 'Silent' : v.toFixed(0) + ' dB', v < -35 ? 'bad' : v > -1 ? 'bad' : 'good');
+    put('c', 'Time', mmss(s.sent)); put('d', 'Frames sent', String(s.frames)); put('e', 'Ready to send', Math.round(s.queue * 1000) + ' ms', s.queue < 0.02 ? 'bad' : '');
+    const alc = M.gauges.find((x) => x.name === 'ALC'), a = alc && S[alc.key] !== undefined ? cal(alc.cal, S[alc.key]) : null;
+    put('f', 'ALC', a === null ? '–' : Math.round(a) + '%', a > 100 ? 'bad' : ''); put('g', 'Engine', load, s.load > 0.8 ? 'bad' : '');
+    snrs.push((clamp(v, -60, 0) + 60) / 60 * 30 - 5);
+  } else {
+    put('a', name, s.sync ? 'Locked ' + mmss(s.locked || 0) : s.mistune ? 'Off frequency' : 'Listening', s.sync ? 'good' : s.mistune ? 'bad' : '');
+    put('b', 'Signal to noise', s.sync ? s.snr.toFixed(1) + ' dB' : '–', s.sync ? 'good' : '');
+    // Positive means the signal sits above us in the audio, so on upper sideband tune up.
+    put('c', 'Tuning', s.sync ? (s.offset > 0 ? '+' : '') + s.offset.toFixed(1) + ' Hz' : s.mistune ? ((s.mistune > 0) === (mode() !== 'LSB') ? 'Tune up ▲' : 'Tune down ▼') : '–', s.mistune && !s.sync ? 'bad' : '');
+    const v2 = D.rade === 2 && s.sync;
+    put('d', 'Clock error', v2 ? (s.ppm > 0 ? '+' : '') + s.ppm.toFixed(0) + ' ppm' : '–', v2 && Math.abs(s.ppm) > 125 ? 'bad' : '');
+    put('e', 'Timing', v2 ? (s.timing / 8).toFixed(1) + ' ms' : '–'); put('f', 'Auto gain', v2 && s.gain > 0 ? dB(s.gain).toFixed(0) + ' dB' : '–'); put('g', 'Engine', load, s.load > 0.8 ? 'bad' : '');
+    snrs.push(s.sync ? s.snr : null);
+  }
+  if (snrs.length > 150) snrs.shift();
+  const [g, w, hh] = fit(cells.line); if (!w) return;
+  g.clearRect(0, 0, w, hh); g.lineWidth = 1.5; g.strokeStyle = s.sending ? '#e4523b' : '#93c9ba'; g.beginPath();
+  let pen = false;
+  snrs.forEach((v, i) => { if (v === null) { pen = false; return; } const x = i / 149 * w, y = hh - 1 - clamp((v + 5) / 30, 0, 1) * (hh - 2); if (pen) g.lineTo(x, y); else g.moveTo(x, y); pen = true; });
+  g.stroke();
+}
+R.onStats((s) => { if (D.rade && !document.hidden) paintStats(s); });
+
 function buildPages() {
+mine = [];
 $('tab-rx').replaceChildren(
-  ...part('', knob('afGain', 'AF gain'), knob('rfGain', 'RF gain'), knob('squelch', 'Squelch'),
+  ...part('AI noise reduction', choiceOf('AI filter', [['Off', 0], ['Standard', 1], ['Premium', 2]], () => cfg.nr, (v) => setNoise(v, cfg.nrStrength)), strengthControl(), nrHint),
+  ...part('RADE digital voice', choiceOf('RADE', [['Off', 0], ['V2', 2], ['V1', 1]], () => D.rade, (v) => { if (S.ptt) return notice('Stop transmitting first.'); R.call('rade', v); }), radeHint),
+  ...part('Receiver', knob('afGain', 'AF gain'), knob('rfGain', 'RF gain'), knob('squelch', 'Squelch'),
     opts('preamp', 'Preamp'), opts('att', 'Attenuator'), opts('agc', 'AGC'), opts('ant', 'Antenna', null, (v) => rig('setAntenna', v, S.rxAnt))),
   ...part('Filter', has('pbtIn') && passband(), opts('filter', 'Filter', [['1', 1], ['2', 2], ['3', 3]], (v) => rig('setMode', mode(), v)),
     has('filterWidth') && widthControl(), knob('pbtIn', 'Inner PBT', signed), knob('pbtOut', 'Outer PBT', signed),
@@ -111,7 +186,7 @@ $('tab-tx').replaceChildren(
         : hint(usb ? 'These change the radio\'s own menu and stay set. USB is this computer or a TCI program. Choose Mic to go back to the microphone on the radio.'
           : 'These change the radio\'s own menu and stay set. Net is this computer or a TCI program. S/P is the digital audio input, and Both is Mic plus ACC. Choose Mic to go back to the microphone on the radio.'))
 );
-buildCw();
+buildCw(); paintDsp();
 }
 function ritControl() {
   const r = el('input', { type: 'range', min: -9999, max: 9999, step: 10 }), out = el('output');
@@ -404,7 +479,7 @@ R.onAudio((b) => {
   for (let i = 0; i < n; i++) f[i] = dv.getInt16(i * 2, true) / 32768;
   if (S.rxRate) rate = S.rxRate;
   hist.copyWithin(0, n); hist.set(f, N - n); fresh += n;
-  player?.port.postMessage(f);
+  if (!D.on) player?.port.postMessage(f);
   if (fresh < rate / 20) return;
   fresh = 0;
   const line = fft(); let low = Array.from(line.subarray(40, Math.floor(limit() / rate * N))).sort((a, c) => a - c);
@@ -413,6 +488,9 @@ R.onAudio((b) => {
   for (let i = 0; i < avg.length; i++) avg[i] += (line[i] - avg[i]) * (line[i] > avg[i] ? 0.6 : 0.25);
   if (!document.hidden && !onBand()) { drawScope(audioAt(avg, 0, 62)); drawFall(audioAt(line, 6, 46)); }
 });
+
+// With RADE or the AI filter on, this is what you hear; the spectrum still shows the plain signal.
+R.onVoice((f) => { if (D.on) player?.port.postMessage(f); });
 
 // ---------- sound ----------
 let out, player, gain, mic, retries = 0;
@@ -424,6 +502,7 @@ async function openSpeaker() {
   player = new AudioWorkletNode(out, 'player', { numberOfInputs: 0, outputChannelCount: [2] });
   gain = new GainNode(out, { gain: cfg.volume ** 2 });
   player.connect(gain).connect(out.destination);
+  if (D.rade) player.port.postMessage({ lead: D.rade === 1 ? 0.2 : 0.12 });
   if (cfg.speaker) await out.setSinkId(cfg.speaker).catch(() => notice('That speaker is gone, so using the default one.'));
   const mine = out;
   // Devices come and go; reopen a few times before troubling the operator.
@@ -438,16 +517,19 @@ async function openSpeaker() {
 }
 async function closeSpeaker() { const o = out; out = player = null; await o?.close(); }
 async function openMic() {
-  if (mic) return true;
+  // RADE and recordings want the full voice; a plain transmission only needs what the radio takes.
+  const want16 = !!D.rade || T.source === 'mic' || recMic, hz = want16 ? 16000 : S.txRate || 16000;
+  if (mic?.hz === hz) return true;
+  closeMic();
   if (!await R.call('micAccess')) { notice('This computer is blocking the microphone. Allow it in your system privacy settings.'); return false; }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: cfg.mic ? { exact: cfg.mic } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
-    const ctx = new AudioContext({ sampleRate: S.txRate });
+    const ctx = new AudioContext({ sampleRate: hz });
     await ctx.audioWorklet.addModule('worklets.js');
     const node = new AudioWorkletNode(ctx, 'mic', { numberOfOutputs: 0 });
-    node.port.onmessage = ({ data }) => { if (S.ptt && S.pttOwner === 'app') R.mic(data); };
+    node.port.onmessage = ({ data }) => { if ((S.ptt && S.pttOwner === 'app') || (T.on && T.source === 'mic')) R.mic(data); };
     ctx.createMediaStreamSource(stream).connect(node);
-    mic = { stream, ctx };
+    mic = { stream, ctx, hz };
     return true;
   } catch { notice('Could not open the microphone. Choose one in Settings.'); return false; }
 }
@@ -501,7 +583,8 @@ const voice = () => ['LSB', 'USB', 'AM', 'FM'].includes(mode());
 async function key(on) {
   if (!online()) return;
   want = on;
-  if (!on) { await R.call('ptt', false); closeMic(); return; }
+  if (!on) { await R.call('ptt', false); if (T.source !== 'mic') closeMic(); return; }
+  if (listening) stopListening();
   const useMic = cfg.useMic && voice();
   // No microphone, no carrier: openMic has already said why.
   if (useMic && !await openMic()) { want = false; return; }
@@ -514,14 +597,89 @@ track($('ptt'), ['ptt', 'pttOwner', 'tuner', 'modeA', 'modeB', 'vfo'], () => {
   $('ptt').textContent = S.ptt ? 'Stop transmitting' : 'Transmit';
   $('tune').textContent = S.tuner === 2 ? 'Tuning' : 'Tune antenna'; $('tune').classList.toggle('on', S.tuner === 2);
   $('micOn').disabled = !voice();
-  if (!S.ptt && mic && !want) closeMic();
+  if (!S.ptt && mic && !want && !recMic && !(T.on && T.source === 'mic')) closeMic();
+  $('onAir').setAttribute('aria-label', S.ptt ? 'On the air' : 'Receiving');
+  if (S.ptt) stopListening(); paintRecs();
   if (!S.ptt && S.pttOwner !== 'app') want = false;
 });
-$('micOn').onclick = async () => { cfg.useMic = !cfg.useMic; paintCfg(); await R.call('save', { useMic: cfg.useMic }); };
+$('micOn').onclick = async () => { cfg.useMic = !cfg.useMic; paintCfg(); paintDsp(); await R.call('save', { useMic: cfg.useMic }); };
 $('tciTx').onchange = (e) => R.call('save', { tciTx: e.target.checked }).then((c) => { cfg = c; });
-$('volume').oninput = (e) => { cfg.volume = +e.target.value; if (gain) gain.gain.value = cfg.volume ** 2; e.target.style.setProperty('--p', cfg.volume * 100 + '%'); };
+$('volume').oninput = (e) => { cfg.volume = +e.target.value; if (gain && !listening) gain.gain.value = cfg.volume ** 2; if (listening?.gain) listening.gain.gain.value = cfg.volume ** 2; e.target.style.setProperty('--p', cfg.volume * 100 + '%'); };
 $('volume').onchange = () => R.call('save', { volume: cfg.volume });
 function paintCfg() { $('micOn').classList.toggle('on', cfg.useMic); $('micOn').setAttribute('aria-pressed', cfg.useMic); $('tciTx').checked = cfg.tciTx; $('call').textContent = cfg.call; $('call').hidden = !cfg.call; $('volume').value = cfg.volume; $('volume').style.setProperty('--p', cfg.volume * 100 + '%'); paintSteps(); }
+
+// ---------- recording ----------
+let T = { on: false, source: null, air: null }, recMic = false, recs = [], listening = null, vuNow = 0, vuTop = 0, vuAt = 0, recSecs = 0, airSecs = 0;
+const vuPos = (v) => clamp((dB(v) + 60) / 60, 0, 1);
+R.onVu((v) => { vuNow = Math.max(vuNow, vuPos(v.peak)); recSecs = v.seconds; if (v.of) airSecs = v.of; vuGo(); });
+// The meter falls at a steady 24 dB a second, as a real one does, and holds its peak briefly.
+let vuRun = false, vuLast = 0;
+function vuGo() { if (!vuRun) { vuRun = true; vuLast = performance.now(); requestAnimationFrame(vuDraw); } }
+function vuDraw(t) {
+  const dt = Math.max(0, t - vuLast) / 1000; vuLast = t;
+  if (vuNow >= vuTop) { vuTop = vuNow; vuAt = t; } else if (t - vuAt > 900) vuTop = Math.max(vuNow, vuTop - dt * 0.5);
+  $('vuFill').style.clipPath = `inset(0 ${(1 - vuNow) * 100}% 0 0)`;
+  $('vuPeak').style.left = `calc(${vuTop * 100}% - ${vuTop > 0.01 ? 2 : 0}px)`;
+  const c = $('recNow').querySelector('canvas'), g = c.getContext('2d');
+  g.clearRect(0, 0, 52, 10);
+  for (let i = 0; i < 13; i++) { g.fillStyle = i / 13 < vuNow ? (i > 11 ? '#e4523b' : i > 9 ? '#e3c27a' : '#93c9ba') : '#34383a'; g.fillRect(i * 4, 0, 3, 10); }
+  $('recNow').querySelector('time').textContent = mmss(recSecs);
+  const say = T.on ? `Recording ${T.source === 'mic' ? 'your voice' : 'the radio'}, ${mmss(recSecs)}` : T.air ? `Playing on the air, ${mmss(recSecs)} of ${mmss(airSecs)}` : listening ? `Playing, ${mmss(recSecs)} of ${mmss(listening.seconds)}` : '';
+  if ($('recSay').textContent !== say) $('recSay').textContent = say;
+  vuNow = Math.max(0, vuNow - dt * 0.4);
+  if (T.on || T.air || listening || vuTop > 0) requestAnimationFrame(vuDraw); else vuRun = false;
+}
+function paintTape(t) {
+  const was = T; T = t;
+  $('recNow').hidden = !t.on; document.body.classList.toggle('taping', t.on); $('recRadio').hidden = $('recMic').hidden = t.on; $('recStop').hidden = !t.on;
+  if (t.on && !was.on) { recSecs = 0; stopListening(); }
+  if (!t.on && was.on) { if (was.source === 'mic') { recMic = false; if (!S.ptt) closeMic(); } loadRecs(); }
+  if (t.on !== was.on || t.air !== was.air) vuGo();
+  paintRecs();
+}
+R.onTape(paintTape);
+async function loadRecs() { recs = await R.call('recordings'); paintRecs(); }
+function paintRecs() {
+  const title = (n) => { const m = /^(\d{4}-\d\d-\d\d) (\d\d)(\d\d)\d\dZ (.+)\.wav$/i.exec(n); return m ? [m[4].replace(/^(\d+\.\d+)/, '$1 MHz'), `${m[1]} ${m[2]}:${m[3]} UTC`] : [n.replace(/\.wav$/i, ''), '']; };
+  const busy = T.on || !!T.air || S.ptt;
+  $('recList').replaceChildren(...recs.map(({ name, seconds }) => {
+    const [head, when] = title(name), live = T.air === name, here = listening?.name === name;
+    const b = (text, fn, o = {}) => el('button', { textContent: text, onclick: fn, ...o });
+    return el('div', { className: 'rec' + (live ? ' now live' : here ? ' now' : '') },
+      el('div', {}, el('b', { textContent: head, title: name }), el('small', { textContent: when })), el('time', { textContent: mmss(seconds) }),
+      el('div', { className: 'keys' }, here ? b('Stop', () => stopListening()) : b('Listen', () => listen(name, seconds), { disabled: !!busy }),
+        live ? b('Stop sending', () => key(false), { className: 'air' }) : b('Play on air', () => { stopListening(); R.call('playOnAir', name); }, { className: 'air', disabled: busy || !online() }),
+        b('Delete', async () => { if (here) stopListening(); recs = await R.call('trashRecording', name); paintRecs(); }, { disabled: live, title: 'Move to the trash' })));
+  }), ...(recs.length ? [] : [el('p', { textContent: 'Nothing recorded yet. "Record the radio" keeps what you hear, and your own side when you transmit.' })]));
+}
+async function listen(name, seconds) {
+  stopListening();
+  const x = await R.call('listen', name);
+  if (!x?.length) return notice('That recording could not be opened.');
+  const ctx = new AudioContext({ sampleRate: 48000 }), mine = listening = { name, seconds, ctx };
+  if (cfg.speaker) await ctx.setSinkId(cfg.speaker).catch(() => {});
+  if (listening !== mine) return;
+  const b = ctx.createBuffer(1, x.length, 48000); b.copyToChannel(x, 0);
+  const src = new AudioBufferSourceNode(ctx, { buffer: b }), meter = new AnalyserNode(ctx, { fftSize: 2048 }), g = new GainNode(ctx, { gain: cfg.volume ** 2 }), w = new Float32Array(2048);
+  src.connect(meter); src.connect(g).connect(ctx.destination);
+  src.onended = () => { if (listening === mine) stopListening(); };
+  if (gain) gain.gain.value = 0;                          // the radio is quiet meanwhile
+  mine.gain = g; src.start(); const t0 = ctx.currentTime;
+  mine.timer = setInterval(() => { meter.getFloatTimeDomainData(w); let p = 0; for (const v of w) p = Math.max(p, Math.abs(v)); vuNow = Math.max(vuNow, vuPos(p)); recSecs = ctx.currentTime - t0; vuGo(); }, 40);
+  paintRecs();
+}
+function stopListening() {
+  if (!listening) return;
+  const l = listening; listening = null;
+  clearInterval(l.timer); l.ctx.close();
+  if (gain) gain.gain.value = cfg.volume ** 2;
+  paintRecs();
+}
+$('recRadio').onclick = () => (online() ? R.call('record', 'radio') : undefined);
+$('recMic').onclick = async () => { if (S.ptt) return; recMic = true; if (await openMic()) R.call('record', 'mic'); else recMic = false; };
+$('recStop').onclick = () => R.call('stopRecord');
+$('recNow').onclick = () => document.querySelector('[data-tab=rec]').click();
+$('recShow').onclick = () => R.call('showRecordings');
 
 const typing = () => document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
 addEventListener('keydown', (e) => {
@@ -539,42 +697,90 @@ addEventListener('blur', letGo);
 
 // ---------- connection, settings, notices ----------
 const num = (id) => parseInt($(id).value, 10);
-const picked = () => models.find((m) => m.id === $('cModel').value) || models[0];
-$('connect').onsubmit = (e) => {
-  e.preventDefault();
-  const m = picked();
+// The opening screen shows either the saved radios, or the form for one of them.
+let editing = null, blank = true, waiting = null;      // editing: null = the list, '' = a new radio, else its id
+const chosen = () => cfg.profiles.find((p) => p.id === cfg.profile) || cfg.profiles[0];
+const picked = () => models.find((m) => m.id === (editing === null ? chosen()?.model : $('cModel').value)) || models[0];
+const formValues = () => {
+  const m = picked(), base = { id: editing || undefined, model: m.id, name: $('cName').value };
+  return m.link === 'usb' ? { ...base, path: $('cPath').value, baud: num('cBaud'), from: $('cFrom').value, to: $('cTo').value }
+    : { ...base, host: $('cHost').value, port: num('cPort') || 50001, username: $('cUser').value, password: $('cPass').value, remember: $('cRemember').checked };
+};
+function edit(id, why) {
+  const p = cfg.profiles.find((x) => x.id === id) || {};
+  editing = p.id || ''; blank = true;
+  $('cModel').value = p.model || cfg.model; $('cName').value = p.name || '';
+  $('cHost').value = p.host || ''; $('cPort').value = p.port || 50001; $('cUser').value = p.username || ''; $('cRemember').checked = p.remember !== false;
+  $('cPass').value = ''; $('cPass').placeholder = p.hasPassword ? 'Saved' : '';
+  paintForm();
+  if (why) { $('cPass').placeholder = why; $('cPass').focus(); } else if (cfg.profiles.length) $('cModel').focus();
+}
+function showList() { editing = cfg.profiles.length ? null : ''; if (editing === '') edit(''); else paintForm(); }
+function connectTo(form, model) {
+  const m = models.find((x) => x.id === model);
   if (!m.tested && !cfg.understood[m.id]) {
+    waiting = () => connectTo(form, model);
     $('uTitle').textContent = `The ${m.name} has not been tested with RigDeck`;
     $('uOk').checked = false; $('uGo').disabled = true;
     $('caution').showModal();
     return;
   }
-  const form = m.link === 'usb' ? { path: $('cPath').value, baud: num('cBaud'), from: $('cFrom').value, to: $('cTo').value }
-    : { host: $('cHost').value, port: num('cPort') || 50001, username: $('cUser').value, password: $('cPass').value, remember: $('cRemember').checked };
   // The answer arrives before the radio does, so its sound devices are known in time.
-  if (m.link === 'usb') cfg.rigs = { ...cfg.rigs, [m.id]: form };
-  R.call('connect', { model: m.id, ...form }).then((c) => { if (c) cfg = c; $('cPass').value = ''; });
+  R.call('connect', form).then((c) => { if (c) { cfg = c; showList(); } });
+}
+$('connect').onsubmit = (e) => {
+  e.preventDefault();
+  if (S.link === 'connecting') return;
+  if (editing !== null) return connectTo(formValues(), $('cModel').value);
+  const p = chosen();
+  if (p.username && !p.hasPassword) return edit(p.id, 'Type it to connect');
+  connectTo(p.id, p.model);
 };
+$('cSave').onclick = async () => { if (!$('connect').reportValidity()) return; cfg = await R.call('saveRadio', formValues()); showList(); };
+$('cCancel').onclick = () => { if (S.link === 'connecting') R.call('disconnect'); else showList(); };
+$('cAdd').onclick = () => edit('');
+$('cEdit').onclick = () => edit(chosen().id);
+$('cRemove').onclick = () => { $('fTitle').textContent = `Remove ${chosen().name}?`; $('forget').showModal(); };
+$('fGo').onclick = async () => { cfg = await R.call('removeRadio', chosen().id); $('forget').close(); showList(); };
+function paintCards(ports = []) {
+  const inCard = $('cards').contains(document.activeElement);
+  $('cards').replaceChildren(...cfg.profiles.map((p) => {
+    const m = models.find((x) => x.id === p.model), usb = m.link === 'usb';
+    const where = !usb ? p.host : !p.path ? 'no USB port chosen' : p.path.replace('/dev/cu.', '') + (ports.some((x) => x.path === p.path) ? '' : ', not plugged in');
+    const pick = el('input', { type: 'radio', name: 'card', value: p.id, checked: p.id === chosen().id });
+    pick.onchange = async () => { cfg = await R.call('chooseRadio', p.id); paintForm(); };
+    const card = el('label', { className: 'card' }, pick, el('b', { textContent: p.name }), el('span', { textContent: `${m.brand} ${m.name}` }), el('em', { textContent: where }));
+    card.ondblclick = () => $('connect').requestSubmit();
+    return card;
+  }));
+  const on = $('cards').querySelector('input:checked');
+  if (inCard) on?.focus(); on?.parentNode.scrollIntoView({ block: 'nearest' });
+}
 $('cSim').onclick = () => R.call('simulate', picked().id);
 $('uOk').onchange = () => { $('uGo').disabled = !$('uOk').checked; };
-$('uGo').onclick = async () => { cfg = await R.call('understand', picked().id); $('caution').close(); $('connect').requestSubmit(); };
+$('uGo').onclick = async () => { cfg = await R.call('understand', picked().id); $('caution').close(); waiting?.(); };
 $('wOk').onchange = () => { $('wGo').disabled = !$('wOk').checked; };
 $('wGo').onclick = async () => { cfg = await R.call('agree'); $('welcome').close(); };
 $('wQuit').onclick = () => R.call('quit');
 // Escape must not be a way around it.
 $('welcome').oncancel = (e) => e.preventDefault();
 $('welcome').onclose = () => { if (!cfg.agreed) $('welcome').showModal(); };
-$('cModel').onchange = () => paintForm();
+$('cModel').onchange = () => { blank = true; paintForm(); };
 async function paintForm() {
-  const m = picked(), usb = m.link === 'usb', r = cfg.rigs[m.id] || {};
-  $('cUsb').hidden = !usb; $('cLan').hidden = usb; $('cHost').required = !usb; $('cHint').textContent = m.setup;
+  const list = editing === null, m = picked(), usb = m.link === 'usb', first = !cfg.profiles.length, r = cfg.profiles.find((p) => p.id === editing && p.model === m.id) || {};
+  $('cList').hidden = !list; $('cForm').hidden = list; $('cSim').hidden = !list && !first; $('cSave').hidden = list || first; $('cCancel').hidden = (list || first) && S.link !== 'connecting';
+  $('cTitle').textContent = list ? 'Choose your radio' : first ? 'Connect to your radio' : editing ? 'Edit radio' : 'Add a radio';
+  $('cGo').textContent = S.link === 'connecting' ? 'Connecting' : list || first ? 'Connect' : 'Save and connect';
+  $('cName').placeholder = m.name;
+  $('cUsb').hidden = !usb; $('cLan').hidden = usb; $('cHost').required = !usb && !list; $('cHint').textContent = m.setup;
   $('cTested').hidden = m.tested === 'all';
   $('cTested').textContent = m.tested === 'receive' ? 'Receiving has been tested on this radio. Transmitting has not: start with a dummy load and low power.'
     : 'Nobody has tested RigDeck on this radio yet. Start with a dummy load and low power, and please send feedback.';
+  if (list) { $('cHint').textContent = ''; paintCards(await R.call('ports')); return; }
   if (!usb) return;
-  $('cBaud').value = r.baud || m.baud;
+  if (blank) { blank = false; $('cBaud').value = r.baud || m.baud; for (const id of ['cPath', 'cFrom', 'cTo']) $(id).replaceChildren(); }
   const [ports, devs] = await Promise.all([R.call('ports'), navigator.mediaDevices.enumerateDevices().catch(() => [])]);
-  if (picked() !== m) return;
+  if (picked() !== m || editing === null) return;
   const was = $('cPath').value || r.path;
   $('cPath').replaceChildren(el('option', { value: '', textContent: ports.length ? 'Choose the radio\'s port' : 'No ports found' }), ...ports.map((p) => el('option', { value: p.path, textContent: p.path.replace('/dev/cu.', '') + (p.name && !p.path.includes(p.name) ? ', ' + p.name : '') })));
   // Headsets and other gadgets are serial ports too, so only guess at a real USB one.
@@ -589,7 +795,7 @@ async function paintForm() {
   }
 }
 navigator.mediaDevices.addEventListener('devicechange', () => { if (!online()) setTimeout(paintForm, 600); });
-addEventListener('focus', () => { if (!online()) paintForm(); });
+addEventListener('focus', () => { if (M && !online()) paintForm(); });
 $('disconnect').onclick = () => R.call('disconnect');
 track($('link'), ['link', 'linkText', 'rtt', 'lost', 'simulated', 'radioName', 'linkCode'], () => {
   const on = online();
@@ -598,10 +804,12 @@ track($('link'), ['link', 'linkText', 'rtt', 'lost', 'simulated', 'radioName', '
   $('link').textContent = on ? (S.simulated ? 'Simulated radio, nothing is on the air' : `Connected${S.rtt != null ? ', ' + S.rtt + ' ms' : ''}${S.lost ? ', ' + S.lost + ' packets resent' : ''}`) : S.link === 'connecting' ? S.linkText : 'Not connected';
   const bad = S.link === 'failed';
   $('why').hidden = !bad; $('why').textContent = bad ? S.linkText : '';
-  $('cGo').disabled = $('cSim').disabled = S.link === 'connecting'; $('cGo').textContent = S.link === 'connecting' ? 'Connecting' : 'Connect';
+  for (const id of ['cGo', 'cSim', 'cSave', 'cAdd', 'cEdit', 'cRemove']) $(id).disabled = S.link === 'connecting';
+  $('cards').inert = S.link === 'connecting';
+  if (M && !on) paintForm();
 });
 let wasOn = false;
-function linkChanged() { if (online() === wasOn) return; wasOn = online(); if (wasOn) { pan = null; openSpeaker().catch(() => notice('Could not open the speaker.')); openRadioSound(); requestAnimationFrame(drawAll); } else { closeSpeaker(); closeRadioSound(); closeMic(); want = false; paintForm(); } }
+function linkChanged() { if (online() === wasOn) return; wasOn = online(); if (wasOn) { pan = null; openSpeaker().catch(() => notice('Could not open the speaker.')); openRadioSound(); requestAnimationFrame(drawAll); } else { stopListening(); closeSpeaker(); closeRadioSound(); closeMic(); want = false; paintForm(); } }
 
 let noticeTimer;
 function notice(t) { $('notice').textContent = t; $('notice').hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { $('notice').hidden = true; }, 6000); }
@@ -685,7 +893,7 @@ $('settings').onclose = async () => {
 
 // ---------- drawing ----------
 const dirty = new Set(); let queued = false;
-function queueDraw() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; const d = new Set(dirty); dirty.clear(); for (const c of controls) if (c.keys.some((k) => d.has(k))) c.draw(); if (d.has('unsupported')) paintNa(); }); }
+function queueDraw() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; if (!M) return; const d = new Set(dirty); dirty.clear(); for (const c of controls) if (c.keys.some((k) => d.has(k))) c.draw(); if (d.has('unsupported')) paintNa(); }); }
 function paintNa() { const no = new Set(S.unsupported); for (const c of controls) if (c.node.classList.contains('ctl')) c.node.classList.toggle('na', c.keys.length === 1 && no.has(c.keys[0])); }
 function drawAll() { controls.forEach((c) => c.draw()); paintNa(); }
 // Build everything that depends on which radio it is.
@@ -701,20 +909,19 @@ R.onState((c) => {
   // A fresh connection: nothing known about the last radio applies any more.
   if (c.epoch !== undefined && c.epoch !== S.epoch) { for (const k in S) { delete S[k]; dirty.add(k); } Object.assign(S, c); if (M?.id !== S.model.id) build(); dirty.add('unsupported'); }
   Object.assign(S, c); for (const k in c) dirty.add(k); if ('link' in c) linkChanged(); queueDraw(); });
-new ResizeObserver(() => { scale(); drawAxis(); controls.find((c) => c.node.id === 'pass')?.draw(); }).observe(document.querySelector('main'));
+new ResizeObserver(() => { if (!M) return; scale(); drawAxis(); controls.find((c) => c.node.id === 'pass')?.draw(); }).observe(document.querySelector('main'));
 const clock = () => { $('utc').textContent = new Date().toISOString().slice(11, 19) + ' UTC'; }; clock(); setInterval(clock, 1000);
 
 const h = await R.call('hello');
 Object.assign(S, h.state); cfg = h.settings;
 const models = h.models;
 for (const brand of ['Icom', 'Yaesu', 'Kenwood']) { const g = el('optgroup', { label: brand }, ...models.filter((m) => m.brand === brand).map((m) => el('option', { value: m.id, textContent: `${brand} ${m.name}${{ all: '', receive: ' (receive tested)' }[m.tested] ?? ' (untested)'}` }))); $('cModel').append(g); }
-$('cModel').value = cfg.model;
 $('ver').textContent = h.version;
 build();
 setTimeout(listDevices, 1500);
 document.body.classList.add(h.platform === 'darwin' ? 'mac' : 'win');
-$('cHost').value = cfg.host; $('cPort').value = cfg.port; $('cUser').value = cfg.username; $('cRemember').checked = cfg.remember;
-if (cfg.hasPassword) $('cPass').placeholder = 'Saved';
 if (h.problem) notice(h.problem);
-paintForm(); paintCfg(); paintTci(h.tci); linkChanged(); drawAll();
+showList(); paintCfg(); paintTci(h.tci); D = h.dsp; linkChanged(); drawAll(); paintDsp(); paintTape(h.tape); loadRecs();
+if (online()) finish('now');
+await splashDone;
 if (!cfg.agreed) $('welcome').showModal();

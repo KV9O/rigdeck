@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { randomUUID } = require('node:crypto');
 
 const { MODELS } = require('./radio/models');
 
@@ -9,6 +10,7 @@ const DEFAULTS = {
   host: '', port: 50001, username: '', remember: true,
   rxRate: 16000, txRate: 8000, volume: 0.6, speaker: '', mic: '', useMic: true,
   tciOn: true, tciPort: 50001, tciLan: false, tciTx: false,
+  nr: 0, nrStrength: 50,        // AI noise reduction: off, standard, premium
   txLimitMin: 3, spaceTalk: false, step: 100,
   agreed: '', understood: {}     // when the warnings were accepted; `understood` is per radio
 };
@@ -17,12 +19,23 @@ const cleanDates = (o) => Object.fromEntries(Object.entries(o).filter(([id, d]) 
 // Port, speed and sound device are remembered for each radio on its own.
 const cleanRigs = (o) => Object.fromEntries(Object.entries(o).filter(([id, r]) => Object.hasOwn(MODELS, id) && r && typeof r === 'object')
   .map(([id, r]) => [id, { path: String(r.path || ''), baud: [4800, 9600, 19200, 38400, 57600, 115200].includes(r.baud) ? r.baud : MODELS[id].baud, from: String(r.from || ''), to: String(r.to || '') }]));
+// A saved radio: which one, what the operator calls it, and how to reach it.
+const str = (v, n) => String(v ?? '').slice(0, n), MAX = 40;
+function cleanProfile(p) {
+  if (!p || typeof p !== 'object' || !Object.hasOwn(MODELS, p.model)) return null;
+  const m = MODELS[p.model], o = { id: typeof p.id === 'string' && /^[\w-]{1,40}$/.test(p.id) ? p.id : randomUUID(), name: str(p.name, 40).trim() || m.name, model: m.id };
+  if (m.link === 'usb') Object.assign(o, cleanRigs({ [m.id]: p })[m.id]);
+  else Object.assign(o, { host: str(p.host, 200).trim(), port: CHECK.port(p.port) ? p.port : 50001, username: str(p.username, 16), remember: p.remember !== false });
+  if (m.link !== 'usb' && o.remember && typeof p.secret === 'string' && p.secret) o.secret = p.secret;
+  return o;
+}
 const CHECK = {
   agreed: (v) => v === '' || WHEN.test(v), understood: (v) => v !== null && !Array.isArray(v),
   call: (v) => /^[A-Z0-9/]{0,12}$/.test(v),
   model: (v) => Object.hasOwn(MODELS, v), rigs: (v) => v !== null && !Array.isArray(v),
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
   rxRate: (v) => [8000, 16000, 24000, 48000].includes(v), txRate: (v) => [8000, 16000, 24000, 48000].includes(v),
+  nr: (v) => [0, 1, 2].includes(v), nrStrength: (v) => v >= 0 && v <= 100,
   volume: (v) => v >= 0 && v <= 1, txLimitMin: (v) => v >= 1 && v <= 30
 };
 
@@ -42,8 +55,52 @@ class Settings {
     // Coming from an earlier name of this app: keep its choices. Its saved password was
     // encrypted for that app alone, so it has to be typed once more.
     else if (old) this.merge({ ...old, secret: undefined });
+    this.loadProfiles(mine || old);
     // Transmit from other programs is a per-session decision.
     this.data.tciTx = false;
+  }
+  loadProfiles(from) {
+    const ids = new Set();
+    if (Array.isArray(from?.profiles)) this.profiles = from.profiles.slice(0, MAX).map(cleanProfile).filter((p) => p && !ids.has(p.id) && ids.add(p.id));
+    else {
+      // Coming from a version that remembered one setup per radio: each becomes a saved radio.
+      const d = this.data, list = Object.entries(d.rigs).filter(([, r]) => r.path).map(([model, r]) => ({ ...r, model }));
+      if (d.host) list.unshift({ model: 'ic7700', host: d.host, port: d.port, username: d.username, remember: d.remember, secret: this.secret });
+      this.profiles = list.map(cleanProfile).filter(Boolean);
+    }
+    this.secret = undefined;      // each saved radio has its own password now
+    this.chosen = (this.profiles.find((p) => p.id === from?.profile) || this.profiles.find((p) => p.model === this.data.model) || this.profiles[0])?.id || '';
+  }
+  get profile() { return this.profiles.find((p) => p.id === this.chosen); }
+  // Adds a radio, or changes the one with this id. A blank password keeps the saved one.
+  saveProfile(form) {
+    const old = this.profiles.find((p) => p.id === form.id);
+    if (!old && this.profiles.length >= MAX) return null;
+    // A saved password belongs to one radio at one address. Never offer it to another.
+    const same = old && old.model === form.model && old.host === str(form.host, 200).trim();
+    const p = cleanProfile({ ...form, id: old?.id, secret: form.password ? this.seal(form.password) : same ? old.secret : undefined });
+    if (!p) return null;
+    if (old) this.profiles[this.profiles.indexOf(old)] = p; else this.profiles.push(p);
+    this.choose(p.id);
+    return p;
+  }
+  choose(id) {
+    const p = this.profiles.find((x) => x.id === id);
+    if (!p) return;
+    this.chosen = id;
+    // The rest of the program reads the radio in use from here.
+    const { model, host, port, username, remember } = p;
+    this.save(MODELS[model].link === 'usb' ? { model, rigs: { ...this.data.rigs, [model]: p } } : { model, host, port, username, remember });
+  }
+  removeProfile(id) {
+    const i = this.profiles.findIndex((p) => p.id === id);
+    if (i < 0) return;
+    const [gone] = this.profiles.splice(i, 1);
+    if (MODELS[gone.model].link === 'usb') { const { [gone.model]: _, ...rigs } = this.data.rigs; this.data.rigs = rigs; }
+    else Object.assign(this.data, { host: '', username: '' });
+    if (this.chosen === id) this.chosen = '';
+    const next = this.profile || this.profiles[Math.min(i, this.profiles.length - 1)];
+    if (next) this.choose(next.id); else this.save({});
   }
   merge(p) {
     for (const k of Object.keys(DEFAULTS)) {
@@ -58,13 +115,13 @@ class Settings {
     const tmp = this.file + '.new';
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(tmp, JSON.stringify({ ...this.data, secret: this.secret }, null, 2), { mode: 0o600 });
+      fs.writeFileSync(tmp, JSON.stringify({ ...this.data, profiles: this.profiles, profile: this.chosen }, null, 2), { mode: 0o600 });
       fs.renameSync(tmp, this.file);
     } catch (e) { this.onProblem?.(`Your settings could not be saved (${e.code || e.message}). They last until you quit.`); }
   }
-  // The radio password is kept only if the OS can encrypt it (Keychain / DPAPI).
-  setPassword(text) { this.secret = text && this.safe.isEncryptionAvailable() ? this.safe.encryptString(text).toString('base64') : undefined; }
-  getPassword() { try { return this.secret ? this.safe.decryptString(Buffer.from(this.secret, 'base64')) : ''; } catch { return ''; } }
-  forUi() { return { ...this.data, hasPassword: !!this.secret }; }
+  // A radio password is kept only if the OS can encrypt it (Keychain / DPAPI).
+  seal(text) { return this.safe.isEncryptionAvailable() ? this.safe.encryptString(text).toString('base64') : undefined; }
+  getPassword() { const s = this.profile?.secret; try { return s ? this.safe.decryptString(Buffer.from(s, 'base64')) : ''; } catch { return ''; } }
+  forUi() { return { ...this.data, profile: this.chosen, profiles: this.profiles.map(({ secret, ...p }) => ({ ...p, hasPassword: !!secret })), hasPassword: !!this.profile?.secret }; }
 }
 module.exports = { Settings };

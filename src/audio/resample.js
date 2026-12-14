@@ -70,6 +70,7 @@ class TxPacer {
     this.send = send;
     this.fifo = new Float32Array(0);
   }
+  get left() { return this.fifo.length; }
   push(f) {
     const all = new Float32Array(this.fifo.length + f.length);
     all.set(this.fifo); all.set(f, this.fifo.length);

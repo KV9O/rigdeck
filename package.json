@@ -1,7 +1,7 @@
 {
   "name": "rigdeck",
   "productName": "RigDeck",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Remote control and TCI server for Icom, Yaesu and Kenwood radios",
   "author": "KV9O",
   "license": "GPL-3.0-only",

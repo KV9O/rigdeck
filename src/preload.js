@@ -6,5 +6,5 @@ contextBridge.exposeInMainWorld('radio', {
   mic: (chunk) => ipcRenderer.send('mic', chunk),
   heard: (chunk) => ipcRenderer.send('heard', chunk),
   onTxAudio: on('tx-audio'), onScope: on('scope'),
-  onState: on('state'), onAudio: on('audio'), onTci: on('tci'), onNotice: on('notice')
+  onState: on('state'), onAudio: on('audio'), onTci: on('tci'), onVoice: on('voice'), onDsp: on('dsp'), onStats: on('stats'), onTape: on('tape'), onVu: on('vu'), onNotice: on('notice')
 });

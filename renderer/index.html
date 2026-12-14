@@ -7,11 +7,14 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="offline">
+<div id="splash"><canvas aria-hidden="true"></canvas><div><strong>RigDeck</strong><span>A KV9O project</span></div></div>
 <header>
   <strong id="radioName">RigDeck</strong>
   <span id="call" class="call" hidden></span>
   <span id="link" class="link" role="status">Not connected</span>
   <span class="gap"></span>
+  <button id="recNow" class="recnow" type="button" hidden title="Recording. Click to open the Record page."><i></i><span>REC</span><time></time><canvas width="52" height="10" aria-hidden="true"></canvas></button>
+  <span id="onAir" class="onair" role="status" aria-label="Receiving">ON AIR</span>
   <button id="tciStat" class="stat" type="button"></button>
   <time id="utc" class="stat"></time>
   <button id="openReport" class="plain">Send feedback</button>
@@ -48,6 +51,7 @@
       <span class="lab">Tune by</span><div class="keys small" id="steps"></div>
       <span class="lab">Span</span><div class="keys small" id="spans" aria-label="Span" title="Span"></div>
     </div>
+    <div id="rade" class="rade" hidden aria-label="RADE signal"></div>
     <canvas id="spec"></canvas>
     <canvas id="fall"></canvas>
     <canvas id="axis"></canvas>
@@ -63,10 +67,16 @@
   </section>
 
   <form id="connect" class="connect" autocomplete="off">
-    <h1>Connect to your radio</h1>
+    <h1 id="cTitle">Connect to your radio</h1>
     <p class="tagline">Remote control and TCI server for Icom, Yaesu and Kenwood radios</p>
     <p id="why" hidden></p>
-    <label>Radio<select id="cModel"></select></label>
+    <div id="cList" class="stack" hidden>
+      <div id="cards" class="cards" role="radiogroup" aria-label="Your radios"></div>
+      <div class="cardkeys"><button type="button" class="plain" id="cAdd">Add a radio</button><span class="gap"></span><button type="button" class="plain" id="cEdit">Edit</button><button type="button" class="plain" id="cRemove">Remove</button></div>
+    </div>
+    <div id="cForm" class="stack">
+    <div class="pair who"><label>Radio<select id="cModel"></select></label>
+    <label>Name<input id="cName" maxlength="40" spellcheck="false"></label></div>
     <div id="cUsb" class="stack" hidden>
     <div class="pair"><label>USB port<select id="cPath"></select></label>
     <label class="narrow">Speed<select id="cBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label></div>
@@ -80,7 +90,8 @@
     <label>Password<input id="cPass" type="password" maxlength="16"></label></div>
     <label class="check"><input type="checkbox" id="cRemember"><span>Remember the password on this computer</span></label>
     </div>
-    <div class="go"><button type="submit" class="solid" id="cGo">Connect</button><button type="button" class="plain" id="cSim">Try it without a radio</button></div>
+    </div>
+    <div class="go"><button type="submit" class="solid" id="cGo">Connect</button><button type="button" class="plain" id="cSave">Save</button><button type="button" class="plain" id="cCancel">Cancel</button><button type="button" class="plain" id="cSim">Try it without a radio</button></div>
     <p class="hint" id="cHint"></p>
     <p class="untested" id="cTested" hidden></p>
     <p class="legal">No warranty and no liability. You use this software at your own risk and are responsible for every transmission.</p>
@@ -92,10 +103,19 @@
     <button role="tab" data-tab="rx" aria-selected="true">Receive</button>
     <button role="tab" data-tab="tx" aria-selected="false">Transmit</button>
     <button role="tab" data-tab="cw" aria-selected="false">CW</button>
+    <button role="tab" data-tab="rec" aria-selected="false">Record</button>
   </nav>
   <div id="tab-rx" class="tab" role="tabpanel"></div>
   <div id="tab-tx" class="tab" role="tabpanel" hidden></div>
   <div id="tab-cw" class="tab" role="tabpanel" hidden></div>
+  <div id="tab-rec" class="tab" role="tabpanel" hidden>
+    <div class="recgo"><button id="recRadio" class="key">Record the radio</button><button id="recMic" class="key">Record my voice</button><button id="recStop" class="key stop" hidden>Stop recording</button></div>
+    <div class="vu" role="img" aria-label="Recording level"><div class="vubar"><i id="vuFill"></i><b id="vuPeak"></b></div><div class="vuticks"><span>-60</span><span>-40</span><span>-20</span><span>-10</span><span>0 dB</span></div></div>
+    <p id="recSay" role="status"></p>
+    <h3>Recordings</h3>
+    <div id="recList"></div>
+    <button id="recShow" class="plain left">Show in folder</button>
+  </div>
 </aside>
 
 <div id="notice" role="alert" hidden></div>
@@ -119,6 +139,12 @@
   <p>The full wording is in the NOTICE and LICENSE files that come with RigDeck.</p>
   <label class="check"><input type="checkbox" id="wOk"><span>I understand and accept this</span></label>
   <footer><button type="button" id="wQuit" class="plain">Quit</button><button type="button" id="wGo" class="solid" disabled>Continue</button></footer>
+</form></dialog>
+
+<dialog id="forget" class="warn"><form method="dialog">
+  <h2 id="fTitle"></h2>
+  <p>Its settings and saved password are deleted from this computer. You can add the radio again later.</p>
+  <footer><button class="plain">Keep it</button><button type="button" id="fGo" class="solid">Remove</button></footer>
 </form></dialog>
 
 <dialog id="caution" class="warn"><form method="dialog">

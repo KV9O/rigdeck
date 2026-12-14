@@ -57,7 +57,7 @@ class Recorder {
     this.table.set(name, row);
   }
 
-  report({ station, settings, tci, version, note = '', checks = {} }) {
+  report({ station, settings, tci, version, note = '', checks = {}, dsp = {} }) {
     const s = station.state, m = station.model, d = settings.data, rig = d.rigs[m.id] || {};
     const out = [], add = (...l) => out.push(...l), head = (t) => add('', t, '-'.repeat(t.length));
     add('RigDeck problem report', '======================', `Version ${version}, ${os.type()} ${os.release()} ${process.arch}, Electron ${process.versions.electron || '-'}`, `Saved ${new Date().toISOString()}`);
@@ -69,6 +69,8 @@ class Recorder {
     if (m.link === 'usb') add(`Speed: ${rig.baud || m.baud}, stop bits ${m.stopBits}`, `Sound from radio: ${rig.from ? 'chosen' : 'none'}, to radio: ${rig.to ? 'chosen' : 'none'}`);
     else add(`Audio rates: receive ${d.rxRate}, transmit ${d.txRate}; resent packets: ${s.lost ?? '-'}; delay: ${s.rtt ?? '-'} ms`);
     add(`TCI: ${tci.running ? 'on' : 'off'}, ${tci.clients.length} programs, transmit ${tci.allowTx ? 'allowed' : 'not allowed'}${tci.error ? ', ' + tci.error : ''}`);
+    add(`AI noise reduction: ${['off', 'standard', 'premium'][dsp.nr] || 'off'}${dsp.nr ? `, strength ${dsp.strength}` : ''}; RADE: ${['off', 'V1', 'V2'][dsp.rade] || 'off'}; engine load ${dsp.load === undefined ? '-' : Math.round(dsp.load * 100) + '%'}`);
+    if (dsp.seen) add(`Last RADE signal: SNR ${dsp.seen.snr?.toFixed(1)} dB, tuning ${dsp.seen.offset?.toFixed(1)} Hz, clock ${dsp.seen.ppm?.toFixed(0)} ppm, overs heard ${dsp.seen.overs}`);
     add(`Bytes received: ${this.bytes}; band scope pieces: ${this.sweeps}`);
     head('Meters (raw reading = shown value)');
     for (const g of [{ name: 'S meter', key: 'sMeter', cal: 's' }, { name: 'Power', key: 'poMeter', cal: 'po' }, ...m.gauges]) add(`${g.name}: ${s[g.key] === undefined ? 'no reading (most meters only work while transmitting)' : `${Math.round(s[g.key])} = ${calibrate(g.cal, s[g.key], m.cal).toFixed(1)}`}`);
