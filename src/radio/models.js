@@ -90,8 +90,11 @@ const MIC4 = [['Mic', 0], ['ACC', 1], ['Both', 2], ['USB', 3]];
 const s160 = { max: 160 }, s200 = { max: 200 };
 const FIFTY = [G.alc(), G.volts(40, 56, [40, 44, 48, 52, 56]), G.amps(15, [0, 5, 10, 15]), G.swr(), G.comp(30, [0, 15, 30])];
 
+// `tested` says what someone has confirmed on a real radio: 'receive', or 'all' once
+// tuning, modes, sound, transmitting, returning to receive and the meters have been.
+// A model without it is shown as untested and asks for an acknowledgement first.
 const IC7700 = {
-  id: 'ic7700', name: 'IC-7700', brand: 'Icom', family: 'civ', link: 'lan', civ: 0x74, x25: false, dual: false, dataCmd: [0x1a, 0x06],
+  tested: 'receive', id: 'ic7700', name: 'IC-7700', brand: 'Icom', family: 'civ', link: 'lan', civ: 0x74, x25: false, dual: false, dataCmd: [0x1a, 0x06],
   modes: ['LSB', 'USB', 'CW', 'CW-R', 'RTTY', 'RTTY-R', 'PSK', 'PSK-R', 'AM', 'FM'], bands: HF, fmin: 30000, fmax: 6e7, watts: 200, poTicks: [0, 25, 50, 100, 150, 200, 250],
   params: C.PARAMS, agc: { opts: [['Off', 0], ['Fast', 3], ['Mid', 2], ['Slow', 1]], off: 0, fast: 3, normal: 2 },
   controls: {
@@ -189,7 +192,7 @@ const LIST = [
 const MODELS = Object.fromEntries(LIST.map((m) => [m.id, m]));
 
 // What the window needs: plain data, no functions.
-const PLAIN = ['id', 'name', 'brand', 'family', 'link', 'baud', 'modes', 'bands', 'fmin', 'fmax', 'watts', 'poTicks', 'controls', 'netSrc', 'scope', 'gauges', 'cal', 'setup', 'cwNote', 'modeB'];
+const PLAIN = ['id', 'name', 'brand', 'family', 'link', 'baud', 'modes', 'bands', 'fmin', 'fmax', 'watts', 'poTicks', 'controls', 'netSrc', 'scope', 'gauges', 'cal', 'setup', 'cwNote', 'modeB', 'tested'];
 const profile = (m) => JSON.parse(JSON.stringify(Object.fromEntries(PLAIN.map((k) => [k, m[k]]))));
 
 module.exports = { MODELS, LIST, profile };

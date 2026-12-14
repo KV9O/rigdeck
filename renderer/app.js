@@ -543,6 +543,12 @@ const picked = () => models.find((m) => m.id === $('cModel').value) || models[0]
 $('connect').onsubmit = (e) => {
   e.preventDefault();
   const m = picked();
+  if (!m.tested && !cfg.understood[m.id]) {
+    $('uTitle').textContent = `The ${m.name} has not been tested with RigDeck`;
+    $('uOk').checked = false; $('uGo').disabled = true;
+    $('caution').showModal();
+    return;
+  }
   const form = m.link === 'usb' ? { path: $('cPath').value, baud: num('cBaud'), from: $('cFrom').value, to: $('cTo').value }
     : { host: $('cHost').value, port: num('cPort') || 50001, username: $('cUser').value, password: $('cPass').value, remember: $('cRemember').checked };
   // The answer arrives before the radio does, so its sound devices are known in time.
@@ -550,10 +556,21 @@ $('connect').onsubmit = (e) => {
   R.call('connect', { model: m.id, ...form }).then((c) => { if (c) cfg = c; $('cPass').value = ''; });
 };
 $('cSim').onclick = () => R.call('simulate', picked().id);
+$('uOk').onchange = () => { $('uGo').disabled = !$('uOk').checked; };
+$('uGo').onclick = async () => { cfg = await R.call('understand', picked().id); $('caution').close(); $('connect').requestSubmit(); };
+$('wOk').onchange = () => { $('wGo').disabled = !$('wOk').checked; };
+$('wGo').onclick = async () => { cfg = await R.call('agree'); $('welcome').close(); };
+$('wQuit').onclick = () => R.call('quit');
+// Escape must not be a way around it.
+$('welcome').oncancel = (e) => e.preventDefault();
+$('welcome').onclose = () => { if (!cfg.agreed) $('welcome').showModal(); };
 $('cModel').onchange = () => paintForm();
 async function paintForm() {
   const m = picked(), usb = m.link === 'usb', r = cfg.rigs[m.id] || {};
   $('cUsb').hidden = !usb; $('cLan').hidden = usb; $('cHost').required = !usb; $('cHint').textContent = m.setup;
+  $('cTested').hidden = m.tested === 'all';
+  $('cTested').textContent = m.tested === 'receive' ? 'Receiving has been tested on this radio. Transmitting has not: start with a dummy load and low power.'
+    : 'Nobody has tested RigDeck on this radio yet. Start with a dummy load and low power, and please send feedback.';
   if (!usb) return;
   $('cBaud').value = r.baud || m.baud;
   const [ports, devs] = await Promise.all([R.call('ports'), navigator.mediaDevices.enumerateDevices().catch(() => [])]);
@@ -602,9 +619,14 @@ function paintTci(t) {
   tciInfo = t;
   const n = t.clients.length, at = t.running ? t.addresses[0] : null, who = n === 0 ? 'no programs' : n === 1 ? '1 program' : n + ' programs';
   $('tciStat').textContent = t.error || !t.running ? 'TCI off' : `TCI ${at ? at + ':' : 'port '}${t.port}${at && !n ? '' : ', ' + who}`;
-  $('tciStat').title = t.error || (at ? 'Address for programs on other computers. Click to copy.' : '');
-  $('tciStat').disabled = !at;
-  $('tciStat').onclick = () => { $('tciStat').blur(); copyTci(at); };
+  $('tciStat').title = t.error || (at ? 'Address for programs on other computers. Click to copy.' : 'Click to let programs on other computers connect.');
+  $('tciStat').onclick = () => {
+    $('tciStat').blur();
+    if (at) return copyTci(at);
+    $('openSettings').click();
+    const go = $(t.error ? 'sTciPort' : t.running ? 'sTciLan' : 'sTciOn');
+    go.scrollIntoView({ block: 'center' }); go.focus({ focusVisible: true });
+  };
   $('tciReach').hidden = !at;
   $('tciAddrs').replaceChildren(...t.addresses.map((x) => el('button', { type: 'button', className: 'addr', title: 'Click to copy', textContent: `${x}:${t.port}`, onclick: (e) => copyTci(x, e.currentTarget) })));
   $('tciErr').hidden = !t.error; $('tciErr').textContent = t.error || '';
@@ -633,12 +655,14 @@ $('probe').onclick = async () => {
     firstProbe ||= r.found;
   }
 };
+const CHECKS = [['tune', 'Frequency and mode match the radio'], ['sound', 'You can hear the radio'], ['tx', 'It transmits, then goes back to receive'], ['meters', 'The meters match the radio']];
+$('rChecks').replaceChildren(...CHECKS.map(([k, text]) => el('label', {}, el('span', { textContent: text }), el('select', { id: 'rc-' + k }, ...[['', 'Not tried'], ['yes', 'Works'], ['no', 'Problem']].map(([value, textContent]) => el('option', { value, textContent }))))));
 $('openReport').onclick = () => { $('rOut').textContent = ''; $('report').showModal(); };
 $('rSave').onclick = async () => {
   $('rSave').disabled = true;
-  const r = await R.call('report', $('rNote').value).catch(() => ({ error: 'The report could not be made.' }));
+  const r = await R.call('report', $('rNote').value, Object.fromEntries(CHECKS.map(([k]) => [k, $('rc-' + k).value]))).catch(() => ({ error: 'The report could not be made.' }));
   $('rSave').disabled = false;
-  $('rOut').textContent = !r ? '' : r.error || `Saved as ${r.saved}.`;
+  $('rOut').textContent = !r ? '' : r.error || `Saved as ${r.saved}. Now send that file to whoever gave you RigDeck.`;
 };
 $('openSettings').onclick = () => {
   document.querySelectorAll('#settings [data-lan]').forEach((n) => { n.hidden = (online() ? M : picked()).link !== 'lan'; });
@@ -683,7 +707,7 @@ const clock = () => { $('utc').textContent = new Date().toISOString().slice(11, 
 const h = await R.call('hello');
 Object.assign(S, h.state); cfg = h.settings;
 const models = h.models;
-for (const brand of ['Icom', 'Yaesu', 'Kenwood']) { const g = el('optgroup', { label: brand }, ...models.filter((m) => m.brand === brand).map((m) => el('option', { value: m.id, textContent: `${brand} ${m.name}${m.link === 'lan' ? ' (network)' : ''}` }))); $('cModel').append(g); }
+for (const brand of ['Icom', 'Yaesu', 'Kenwood']) { const g = el('optgroup', { label: brand }, ...models.filter((m) => m.brand === brand).map((m) => el('option', { value: m.id, textContent: `${brand} ${m.name}${{ all: '', receive: ' (receive tested)' }[m.tested] ?? ' (untested)'}` }))); $('cModel').append(g); }
 $('cModel').value = cfg.model;
 $('ver').textContent = h.version;
 build();
@@ -693,3 +717,4 @@ $('cHost').value = cfg.host; $('cPort').value = cfg.port; $('cUser').value = cfg
 if (cfg.hasPassword) $('cPass').placeholder = 'Saved';
 if (h.problem) notice(h.problem);
 paintForm(); paintCfg(); paintTci(h.tci); linkChanged(); drawAll();
+if (!cfg.agreed) $('welcome').showModal();

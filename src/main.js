@@ -27,7 +27,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
 const notice = (text) => { diag.event('Message shown: ' + text); send('notice', text); };
 // A fault in the program must never leave the radio transmitting.
-const fault = (e) => { diag.error(e); if (rig.pttOwner) rig.setPtt(false, 'app'); send('notice', 'Something went wrong inside RigDeck. Use "Report a problem" to save the details.'); };
+const fault = (e) => { diag.error(e); if (rig.pttOwner) rig.setPtt(false, 'app'); send('notice', 'Something went wrong inside RigDeck. Use "Send feedback" to save the details.'); };
 process.on('uncaughtException', fault);
 process.on('unhandledRejection', fault);
 
@@ -86,10 +86,15 @@ const api = {
     const ok = await rig.setPtt(true, 'app', !!withMic);
     if (ok && withMic && rig.state.ptt) startAudio('app');
   },
+  agree: () => { settings.save({ agreed: new Date().toISOString() }); return settings.forUi(); },
+  understand(id) { settings.save({ understood: { ...settings.data.understood, [id]: new Date().toISOString() } }); return settings.forUi(); },
+  quit: () => app.quit(),
   ports: () => listPorts().catch(() => []),
   async connect(form) {
     const model = MODELS[form.model];
     if (!model) return;
+    // The window asks first; this makes sure a real radio is never opened without it.
+    if (!settings.data.agreed || (!model.tested && !settings.data.understood[model.id])) return;
     saidData = false;
     diag.begin(model.name);
     if (model.link === 'usb') {
@@ -127,8 +132,8 @@ const api = {
     rig.connect(model.id, { host: '127.0.0.1', port: sim.entry, username: 'demo', password: 'demo7700', rxRate: 16000, txRate: 8000 });
     rig.patch({ simulated: true });
   },
-  async report(note) {
-    const text = diag.report({ station: rig, settings, tci: tci.status(), version: app.getVersion(), note: String(note).slice(0, 4000) });
+  async report(note, checks) {
+    const text = diag.report({ checks, station: rig, settings, tci: tci.status(), version: app.getVersion(), note: String(note).slice(0, 4000) });
     const name = `RigDeck-report-${rig.model.id}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
     const { canceled, filePath } = await dialog.showSaveDialog(win, { title: 'Save the report', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Text', extensions: ['txt'] }] });
     if (canceled || !filePath) return null;

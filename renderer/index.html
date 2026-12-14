@@ -12,9 +12,9 @@
   <span id="call" class="call" hidden></span>
   <span id="link" class="link" role="status">Not connected</span>
   <span class="gap"></span>
-  <button id="tciStat" class="stat" type="button" disabled></button>
+  <button id="tciStat" class="stat" type="button"></button>
   <time id="utc" class="stat"></time>
-  <button id="openReport" class="plain">Report a problem</button>
+  <button id="openReport" class="plain">Send feedback</button>
   <button id="openSettings" class="plain">Settings</button>
   <button id="disconnect" class="plain">Disconnect</button>
 </header>
@@ -82,6 +82,7 @@
     </div>
     <div class="go"><button type="submit" class="solid" id="cGo">Connect</button><button type="button" class="plain" id="cSim">Try it without a radio</button></div>
     <p class="hint" id="cHint"></p>
+    <p class="untested" id="cTested" hidden></p>
     <p class="legal">No warranty and no liability. You use this software at your own risk and are responsible for every transmission.</p>
   </form>
 </main>
@@ -102,12 +103,31 @@
 <dialog id="entry"><form method="dialog"><label>Frequency in MHz<input id="entryHz" inputmode="decimal" autocomplete="off"></label></form></dialog>
 
 <dialog id="report"><form method="dialog">
-  <h2>Report a problem</h2>
-  <p>Saves a text file that shows how the radio answered RigDeck. If you can, connect, try the thing that went wrong, then save the report without disconnecting.</p>
-  <label>What happened, and what did you expect?<textarea id="rNote" maxlength="4000" placeholder="For example: the power meter shows 40 W, but the radio shows 100 W."></textarea></label>
-  <p>The file includes your radio model, frequency, settings and system version. It leaves out your password, call sign, network addresses, port name and typed CW. Nothing is sent: read it, then send it yourself if you want to.</p>
+  <h2>Send feedback</h2>
+  <p>Useful even if everything works. Connect, try these on your radio, then save the report before you disconnect.</p>
+  <div id="rChecks"></div>
+  <label>Anything wrong, or anything to add?<textarea id="rNote" maxlength="4000" placeholder="For example: the power meter shows 40 W, but the radio shows 100 W."></textarea></label>
+  <p>The file includes your radio model, frequency, settings and system version. It leaves out your password, call sign, network addresses, port name and typed CW. RigDeck does not send it: read it, then send it to whoever gave you RigDeck.</p>
   <p id="rOut" role="status"></p>
   <footer><button value="cancel" class="plain">Close</button><button type="button" id="rSave" class="solid">Save report</button></footer>
+</form></dialog>
+
+<dialog id="welcome" class="warn"><form method="dialog">
+  <h2>Before you use RigDeck</h2>
+  <p>RigDeck is beta software that can key a transmitter. It comes with no warranty, and to the extent the law allows, its authors are not liable for any damage or loss from using it.</p>
+  <p>You use it at your own risk. You are responsible for your station, for staying in control of it, and for every transmission.</p>
+  <p>The full wording is in the NOTICE and LICENSE files that come with RigDeck.</p>
+  <label class="check"><input type="checkbox" id="wOk"><span>I understand and accept this</span></label>
+  <footer><button type="button" id="wQuit" class="plain">Quit</button><button type="button" id="wGo" class="solid" disabled>Continue</button></footer>
+</form></dialog>
+
+<dialog id="caution" class="warn"><form method="dialog">
+  <h2 id="uTitle"></h2>
+  <p>Nobody has confirmed that RigDeck works correctly on this radio. Before you transmit:</p>
+  <ul><li>Use a dummy load and low power.</li><li>Stay where you can reach the radio and switch it off.</li><li>Set the radio's own transmit time limit.</li><li>Do not rely on RigDeck's meters until you have compared them with the radio's.</li></ul>
+  <p>RigDeck comes with no warranty. You are responsible for your station.</p>
+  <label class="check"><input type="checkbox" id="uOk"><span>I understand</span></label>
+  <footer><button value="cancel" class="plain">Cancel</button><button type="button" id="uGo" class="solid" disabled>Connect</button></footer>
 </form></dialog>
 
 <dialog id="settings">

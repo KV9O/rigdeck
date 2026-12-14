@@ -9,6 +9,10 @@ const FIRST = 500, LAST = 3000;
 const PRIVATE_STATE = new Set(['model', 'epoch', 'linkText', 'radioName']);
 const hex = (b) => [...b].map((x) => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
 
+// The checklist a tester fills in. Anything else the window might send is ignored.
+const CHECKS = { tune: 'Frequency and mode', sound: 'Sound from the radio', tx: 'Transmits and returns to receive', meters: 'Meters match the radio' };
+const ANSWERS = { yes: 'works', no: 'PROBLEM' };
+
 class Recorder {
   constructor(station) {
     this.t0 = performance.now();
@@ -53,13 +57,15 @@ class Recorder {
     this.table.set(name, row);
   }
 
-  report({ station, settings, tci, version, note = '' }) {
+  report({ station, settings, tci, version, note = '', checks = {} }) {
     const s = station.state, m = station.model, d = settings.data, rig = d.rigs[m.id] || {};
     const out = [], add = (...l) => out.push(...l), head = (t) => add('', t, '-'.repeat(t.length));
     add('RigDeck problem report', '======================', `Version ${version}, ${os.type()} ${os.release()} ${process.arch}, Electron ${process.versions.electron || '-'}`, `Saved ${new Date().toISOString()}`);
-    head('What the tester says'); add(note.trim() || '(nothing written)');
+    head('What the tester says'); for (const [k, name] of Object.entries(CHECKS)) add(`${name}: ${(Object.hasOwn(ANSWERS, checks?.[k]) && ANSWERS[checks[k]]) || 'not tried'}`);
+    add('', note.trim() || '(nothing written)');
     head('Radio');
     add(`Chosen: ${m.brand} ${m.name}${s.simulated ? ' (SIMULATED, not a real radio)' : ''}`, `State now: ${s.link}${s.linkText ? ', ' + s.linkText : ''}`);
+    add(`Tested before: ${{ receive: 'receive only', all: 'yes' }[m.tested] || 'no'}${d.understood?.[m.id] ? `, warning accepted ${d.understood[m.id]}` : ''}; no-warranty notice accepted ${d.agreed || 'no'}`);
     if (m.link === 'usb') add(`Speed: ${rig.baud || m.baud}, stop bits ${m.stopBits}`, `Sound from radio: ${rig.from ? 'chosen' : 'none'}, to radio: ${rig.to ? 'chosen' : 'none'}`);
     else add(`Audio rates: receive ${d.rxRate}, transmit ${d.txRate}; resent packets: ${s.lost ?? '-'}; delay: ${s.rtt ?? '-'} ms`);
     add(`TCI: ${tci.running ? 'on' : 'off'}, ${tci.clients.length} programs, transmit ${tci.allowTx ? 'allowed' : 'not allowed'}${tci.error ? ', ' + tci.error : ''}`);

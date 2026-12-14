@@ -2,18 +2,31 @@
 
 **Remote control and TCI server for Icom, Yaesu and Kenwood radios. A KV9O project.**
 
-This is a beta.
+## Download the beta
+
+| Your computer | Click to download |
+| --- | --- |
+| **Windows** 10 or newer | [RigDeck-Setup-0.3.3.exe](https://github.com/KV9O/rigdeck/releases/download/v0.3.3/RigDeck-Setup-0.3.3.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.3.3-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.3.3/RigDeck-0.3.3-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.3.3-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.3.3/RigDeck-0.3.3-x64.dmg) |
+| Source code | [RigDeck-0.3.3-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.3.3/RigDeck-0.3.3-source.zip) |
+
+Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
+
+## What it does
 
 Gives your radio a TCI server, so logging and digital-mode programs can control it and share its audio through one connection. It also works as a control panel, with meters, controls and scales that match the radio you choose.
 
 ## Radios
 
-| Connection | Radios |
-| --- | --- |
-| Network | Icom IC-7700 |
-| USB, Icom | IC-705, IC-7100, IC-7200, IC-7300, IC-7300MK2, IC-7600, IC-7610, IC-7760, IC-7850 / 7851, IC-9100, IC-9700 |
-| USB, Yaesu | FT-991 / 991A, FT-710, FTDX10, FTDX101D, FTDX101MP |
-| USB, Kenwood | TS-590S, TS-590SG, TS-890S, TS-990S |
+| Connection | Radios | Tested on a real radio |
+| --- | --- | --- |
+| Network | Icom IC-7700 | Receive only |
+| USB, Icom | IC-705, IC-7100, IC-7200, IC-7300, IC-7300MK2, IC-7600, IC-7610, IC-7760, IC-7850 / 7851, IC-9100, IC-9700 | Not yet |
+| USB, Yaesu | FT-991 / 991A, FT-710, FTDX10, FTDX101D, FTDX101MP | Not yet |
+| USB, Kenwood | TS-590S, TS-590SG, TS-890S, TS-990S | Not yet |
+
+The radio menu marks these too. RigDeck asks you to accept a short warning the first time you connect to an untested radio.
 
 **Only the IC-7700 has been used with a real radio, and even there transmitting has not been confirmed.** Every USB radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
 
@@ -31,9 +44,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.3.2.exe` |
-| Mac, Apple silicon | `RigDeck-0.3.2-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.3.2-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.3.3.exe` |
+| Mac, Apple silicon | `RigDeck-0.3.3-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.3.3-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -44,13 +57,13 @@ RigDeck was called TCI Console, and IC-7700 Remote before that. It installs besi
 
 Type your call sign in Settings to show it at the top of the window. It is only a label and is never sent anywhere.
 
-## Report a problem
+## Send feedback
 
 Most of these radios have not been tested with RigDeck, so reports are valuable, including ones that say everything works.
 
-1. Connect to the radio and try the thing that went wrong. For meters, note what the radio itself shows.
-2. Choose **Report a problem** at the top of the window, without disconnecting. If the radio will not connect, do it right after the failed attempt.
-3. Say what happened and what you expected, then save the file.
+1. Connect to the radio and try tuning, changing mode, listening, transmitting into a dummy load, and the meters. Note what the radio itself shows.
+2. Choose **Send feedback** at the top of the window, without disconnecting. If the radio will not connect, do it right after the failed attempt.
+3. Fill in the checklist, say what happened if something went wrong, then save the file.
 4. Read the file, then send it to whoever gave you RigDeck.
 
 The report lists every command, how the radio answered, the raw meter readings and the recent conversation with the radio. It leaves out your password, call sign, network addresses, port name and typed CW. RigDeck never sends it anywhere. What you type in the box is saved as you wrote it.
@@ -121,8 +134,8 @@ TCI has no password, so the server accepts only this computer unless you change 
 
 ### Programs on another computer
 
-1. In Settings, tick "Accept other computers on the network" and save. Anyone on your network can then control the radio, so use this only on a network you trust.
-2. The top bar now shows the address, such as `192.168.1.20:50001`. Click it to copy it. Settings lists every address if the computer has more than one.
+1. Click `TCI port 50001` in the top bar, tick "Accept other computers on the network" and save. Anyone on your network can then control the radio, so use this only on a network you trust.
+2. The top bar now shows the address instead of only the port, such as `192.168.1.20:50001`. Click it to copy it. Settings lists every address if the computer has more than one.
 3. Enter that address in the other program. If Windows or the Mac firewall asks, allow RigDeck on private networks.
 
 The address can change when the router restarts. To keep it, reserve an address for this computer in the router's settings. Do not open the port to the internet.
@@ -158,6 +171,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.3.2-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.3.3-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.

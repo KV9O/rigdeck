@@ -187,7 +187,8 @@ test('a problem report shows the trouble and leaves out what is private', async 
     st.sendCw('W1AW DE K1SECRET'); await sleep(500);
     st.emit('notice', 'The radio is in use by SHACK-PC (192.168.7.9)');
     const settings = { data: { host: 'myradio.example', username: 'opername', call: 'K1SECRET', rigs: { [id]: { path: '/dev/cu.usbserial-SN12345', baud: 38400 } } } };
-    const text = rec.report({ station: st, settings, tci: { running: true, clients: [], allowTx: false }, version: 'x', note: 'Power reads low. 73 K1NOTE' });
+    const text = rec.report({ station: st, settings, tci: { running: true, clients: [], allowTx: false }, version: 'x', note: 'Power reads low. 73 K1NOTE', checks: { tune: 'yes', tx: 'no', sound: 'constructor', evil: 'x' } });
+    assert.match(text, /Frequency and mode: works/); assert.match(text, /returns to receive: PROBLEM/); assert.match(text, /Sound from the radio: not tried/); assert.ok(!text.includes('evil')); assert.match(text, /Tested before: no/);
     for (const bad of ['K1SECRET', 'W1AW', 'SN12345', 'myradio', 'opername', 'SHACK-PC', '192.168.7.9', os.hostname(), os.userInfo().username]) assert.ok(!text.includes(bad), `${id} leaks ${bad}`);
     if (id === 'ic7300') assert.ok(!text.includes('57 31 41 57'), 'CW in hex');
     assert.match(text, /K1NOTE/); assert.match(text, /S meter: \d+ = -?\d/); assert.match(text, /text removed/);
@@ -211,4 +212,15 @@ test('TCI gives the address other computers need, only when they are allowed in'
     await new Promise((r, x) => { w.on('open', r); w.on('error', x); }); w.terminate();
   }
   await tci.stop(); assert.deepEqual(tci.status().addresses, []);
+});
+
+test('only confirmed radios lose the untested mark, and accepted warnings are remembered', () => {
+  const { LIST, profile } = require('../src/radio/models');
+  assert.deepEqual(LIST.filter((m) => m.tested).map((m) => [m.id, profile(m).tested]), [['ic7700', 'receive']]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-')), safe = { isEncryptionAvailable: () => false }, now = new Date().toISOString();
+  const s = new Settings(dir, safe); assert.equal(s.data.agreed, ''); assert.deepEqual(s.data.understood, {});
+  s.save({ agreed: now, understood: { ic7300: now, nosuch: now, ftdx10: 'yes' } });
+  s.save({ agreed: 'whatever' });
+  const again = new Settings(dir, safe); assert.equal(again.data.agreed, now); assert.deepEqual(again.data.understood, { ic7300: now });
+  fs.rmSync(dir, { recursive: true });
 });

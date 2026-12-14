@@ -9,12 +9,16 @@ const DEFAULTS = {
   host: '', port: 50001, username: '', remember: true,
   rxRate: 16000, txRate: 8000, volume: 0.6, speaker: '', mic: '', useMic: true,
   tciOn: true, tciPort: 50001, tciLan: false, tciTx: false,
-  txLimitMin: 3, spaceTalk: false, step: 100
+  txLimitMin: 3, spaceTalk: false, step: 100,
+  agreed: '', understood: {}     // when the warnings were accepted; `understood` is per radio
 };
+const WHEN = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
+const cleanDates = (o) => Object.fromEntries(Object.entries(o).filter(([id, d]) => Object.hasOwn(MODELS, id) && WHEN.test(d)));
 // Port, speed and sound device are remembered for each radio on its own.
 const cleanRigs = (o) => Object.fromEntries(Object.entries(o).filter(([id, r]) => Object.hasOwn(MODELS, id) && r && typeof r === 'object')
   .map(([id, r]) => [id, { path: String(r.path || ''), baud: [4800, 9600, 19200, 38400, 57600, 115200].includes(r.baud) ? r.baud : MODELS[id].baud, from: String(r.from || ''), to: String(r.to || '') }]));
 const CHECK = {
+  agreed: (v) => v === '' || WHEN.test(v), understood: (v) => v !== null && !Array.isArray(v),
   call: (v) => /^[A-Z0-9/]{0,12}$/.test(v),
   model: (v) => Object.hasOwn(MODELS, v), rigs: (v) => v !== null && !Array.isArray(v),
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
@@ -43,7 +47,7 @@ class Settings {
   }
   merge(p) {
     for (const k of Object.keys(DEFAULTS)) {
-      if (p && k in p && typeof p[k] === typeof DEFAULTS[k] && (!CHECK[k] || CHECK[k](p[k]))) this.data[k] = k === 'rigs' ? cleanRigs(p[k]) : p[k];
+      if (p && k in p && typeof p[k] === typeof DEFAULTS[k] && (!CHECK[k] || CHECK[k](p[k]))) this.data[k] = k === 'rigs' ? cleanRigs(p[k]) : k === 'understood' ? cleanDates(p[k]) : p[k];
     }
     if (p && typeof p.secret === 'string') this.secret = p.secret;
   }
