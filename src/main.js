@@ -52,7 +52,7 @@ function checkSource() {
   const src = rig.state.data ? rig.state.modData1 : rig.state.modOff;
   const m = rig.model, want = m.netSrc, label = m.controls.modOff?.find?.(([, v]) => v === src)?.[0];
   if (m.family === 'yaesu' && !rig.state.data && !saidData) { saidData = true; return notice(`In plain ${rig.state['mode' + rig.state.vfo]} the radio may send its own microphone, not this computer. Press Data to send computer audio.`); }
-  if (src !== undefined && src !== want && label !== 'M+U') notice(`The radio is taking transmit audio from another input, not this computer. Set "Audio from" to ${m.link === 'lan' ? 'Net' : 'USB'} on the Transmit page.`);
+  if (src !== undefined && src !== want && label !== 'M+U') notice(`The radio is taking transmit audio from another input, not this computer. Set "Audio from" to ${m.controls.modOff?.find?.(([, v]) => v === want)?.[0] || 'USB'} on the Transmit page.`);
 }
 let saidData = false;
 function startAudio(who, prefill) {
@@ -143,7 +143,7 @@ function planCaptions() {
   if (want && !captions.running && !capWhy()) captions.start(speech.dir, d.capVoices ? voiceFile : ''); else if (!want && captions.running) captions.stop();
   const twice = want && d.capSmart && smartAble && second.ready && captions.running;
   if (twice && captions.smart === 'off' && smartFails < 3) captions.startSecond({ dir: second.dir, gpu: d.capCard, wasm: tongues.get('engine').path('wasm') }); else if (!twice && captions.smart !== 'off') captions.stopSecond();
-  captions.tune(d.capTranslate);
+  captions.tune(d.capTranslate, d.capWork);
   tellCaptions();
 }
 // ---- translation: files for a language are fetched when that language is first heard
@@ -175,6 +175,13 @@ captions.on('lost', (e) => {
 });
 const hearing = () => captions.running && !rig.state.ptt && !capWhy();
 captions.on('state', tellCaptions);
+// The small graph in the captions bar: how much of this computer the speech engine uses, once a second.
+let loadAt = false;
+setInterval(() => {
+  const a = captions.child?.pid, b = captions.helper?.pid; if (!a) { if (loadAt) send('load', null); loadAt = false; return; }
+  const all = app.getAppMetrics(), of = (pid) => all.find((m) => m.pid === pid), cpu = (pid) => of(pid)?.cpu.percentCPUUsage || 0;
+  send('load', { first: cpu(a), second: b ? cpu(b) : null, mem: ((of(a)?.memory.workingSetSize || 0) + (of(b)?.memory.workingSetSize || 0)) * 1024, card: !!(b && cardSaid?.used) }); loadAt = true;
+}, 1000).unref();
 const { Broadcast } = require('./broadcast');
 const station = new Broadcast((s) => send('station', s));
 captions.on('line', (l) => { capFails = 0; send('caption', l); if (l.done && !l.wait) station.listen(l.segs.map((s) => s.parts.map((p) => p.said ?? p.t).join('')).join('. ')); });
@@ -452,7 +459,7 @@ const api = {
       rig.patch({ simulated: true });
       return;
     }
-    if (!sim) { sim = new SimRadio(); sim.entry = await sim.start(); }
+    if (sim?.model !== model) { sim?.stop(); sim = new SimRadio({ model }); sim.entry = await sim.start(); }
     rig.txLimitMs = settings.data.txLimitMin * 60000;
     rig.connect(model.id, { host: '127.0.0.1', port: sim.entry, username: 'demo', password: 'demo7700', rxRate: 16000, txRate: 8000 });
     rig.patch({ simulated: true });
@@ -480,6 +487,7 @@ const api = {
     const s = settings.data;
     rig.txLimitMs = s.txLimitMin * 60000;
     if (before.capCard !== s.capCard) { cardSaid = null; captions.stopSecond(); } if (before.capSmart !== s.capSmart || before.capCard !== s.capCard) { smartFails = 0; plan(); }
+    if (before.capWork !== s.capWork) plan();
     if (before.capVoices !== s.capVoices && captions.running) { captions.stop(); send('people', { list: [], you: false, over: true }); plan(); }
     if (['tciOn', 'tciPort', 'tciLan'].some((k) => before[k] !== s[k])) await restartTci();
     else if (before.tciTx !== s.tciTx) tci.setAllowTx(s.tciTx);

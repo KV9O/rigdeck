@@ -8,10 +8,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.9.0.exe](https://github.com/KV9O/rigdeck/releases/download/v0.9.0/RigDeck-Setup-0.9.0.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.9.0-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.0/RigDeck-0.9.0-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.9.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.0/RigDeck-0.9.0-x64.dmg) |
-| Source code | [RigDeck-0.9.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.9.0/RigDeck-0.9.0-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.9.1.exe](https://github.com/KV9O/rigdeck/releases/download/v0.9.1/RigDeck-Setup-0.9.1.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.9.1-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.1/RigDeck-0.9.1-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.9.1-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.1/RigDeck-0.9.1-x64.dmg) |
+| Source code | [RigDeck-0.9.1-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.9.1/RigDeck-0.9.1-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -36,13 +36,14 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 | Connection | Radios | Tested on a real radio |
 | --- | --- | --- |
 | Network | Icom IC-7700 | Receive only |
+| Wi-Fi or network, Icom | IC-705, IC-7300MK2, IC-7610, IC-7760, IC-7850 / 7851, IC-9700 | Not yet |
 | USB, Icom | IC-705, IC-7100, IC-7200, IC-7300, IC-7300MK2, IC-7600, IC-7610, IC-7760, IC-7850 / 7851, IC-9100, IC-9700 | Not yet |
 | USB, Yaesu | FT-991 / 991A, FT-710, FTDX10, FTDX101D, FTDX101MP | Not yet |
 | USB, Kenwood | TS-590S, TS-590SG, TS-890S, TS-990S | Not yet |
 
 The radio menu marks these too. RigDeck asks you to accept a short warning the first time you connect to an untested radio.
 
-**Only the IC-7700 has been used with a real radio, and even there transmitting has not been confirmed.** Every USB radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
+**Only the IC-7700 has been used with a real radio, and even there transmitting has not been confirmed.** Every other radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
 
 ## No warranty, no liability
 
@@ -58,9 +59,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.9.0.exe` |
-| Mac, Apple silicon | `RigDeck-0.9.0-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.9.0-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.9.1.exe` |
+| Mac, Apple silicon | `RigDeck-0.9.1-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.9.1-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -136,6 +137,15 @@ The radio needs firmware 2.00 or newer.
 
 Type the address, ID and password into the app. The radio uses UDP ports 50001, 50002 and 50003. To reach it from outside your home, use a VPN; do not open those ports to the internet.
 
+## Connect an IC-705 by Wi-Fi
+
+1. On the radio, open Menu, Set, WLAN Set. Turn WLAN on and join your network.
+2. In Remote Settings, turn Network Control on, and set an ID and a password under Network User1.
+3. Note the radio's IP address in WLAN Set, then switch the radio off and on.
+4. In RigDeck, choose **IC-705 by Wi-Fi**, and type the address, ID and password.
+
+Close other programs that use the radio over Wi-Fi first. To transmit, set "Audio from" to WLAN on the Transmit page. The other Icoms with a network socket work the same way: choose the name that ends in "by network", and look for Network Control under Set, Network.
+
 ## First session
 
 Use a dummy load and low power, and stay where you can reach the radio.
@@ -182,7 +192,7 @@ RigDeck tells voices apart only within one conversation, and forgets them when y
 
 Captions and translations make mistakes, above all with weak or fading signals, names, numbers and call signs, so check a call sign before you log it. Do not rely on captions for emergencies.
 
-**Speed and memory.** Smart captioning uses about 3 GB of memory while on. If your computer gets slow, turn off "Read everything twice for fewer mistakes" in Settings; it then uses about 1 GB, in English only. "Use the graphics card if it is faster" makes RigDeck time your graphics card against the processor and keep the faster one. On many computers that is the processor.
+**Speed and memory.** The small graph beside Translate shows how much of the processor the speech engine uses. "Processor use" in Settings lowers it: Light corrects words only when a line ends. Smart captioning uses about 3 GB of memory while on. If your computer gets slow, turn off "Read everything twice for fewer mistakes" in Settings; it then uses about 1 GB, in English only. "Use the graphics card if it is faster" makes RigDeck time your graphics card against the processor and keep the faster one. On many computers that is the processor.
 
 Macs with an Intel processor have the first reader only: English, without translation. On a few Windows computers the second reader needs a free file from Microsoft, the Visual C++ runtime. The **Sharper captions** button then opens the download. Run it, then turn Smart captioning off and on.
 
@@ -273,6 +283,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.9.0-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.9.1-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.

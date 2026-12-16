@@ -4,9 +4,10 @@
 // so an early mistake is put right once more has been heard. Nothing is stored: a new conversation
 // starts with no voices known.
 const { bestCall, bestName } = require('./ident');
-// From simulated radio conversations between real voices. AVERAGE is what all voices on the radio have in
-// common; taking it away leaves what is special about each one.
-const TUNED = { SAME: 0.3, LINK: 1, SHORT: 0.12, SURE: 2.5, MAX: 24, KEEP: 150, STRAY: 10, LOW: 0.2, CLEAR: 0 };
+// From simulated conversations between real voices, on sideband, narrow and wide filters, AM and clear sound.
+// AVERAGE is three quarters of what all those voices have in common; taking it away leaves what is special
+// about each one. Tuned on one kind of sound only, it made different people look alike on the others.
+const TUNED = { SAME: 0.4, LINK: 1, SHORT: 0.12, SURE: 2.5, MAX: 24, KEEP: 150, STRAY: 10, LOW: 0.3, CLEAR: 0 };
 const AVERAGE = require('./average.json');
 const SILENT = 10 * 60;   // seconds without a call sign before a voice is marked NO CALL
 const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };

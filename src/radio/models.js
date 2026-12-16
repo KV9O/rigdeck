@@ -166,6 +166,16 @@ function kenwood(id, name, o) {
 const K59 = { main0: true, cat: { preamp: code('PA'), att: code('RA', 2), nb: code('NB'), nr: code('NR') }, controls: { preamp: [['Off', 0], ['On', 1]], att: [['Off', 0], ['12 dB', 1]], nb: [['Off', 0], ['1', 1], ['2', 2]], nr: [['Off', 0], ['1', 1], ['2', 2]] } };
 const KAGC = [['Off', 0], ['Slow', 1], ['Mid', 2], ['Fast', 3]];
 
+// The same radio over its network connection, with the protocol the IC-7700 uses. `level` is the menu item
+// for the strength of sound from the network, where the published lists agree on it.
+const byNet = (m, way, level) => {
+  const opt = m.controls.modOff.find(([n]) => n === 'LAN' || n === 'WLAN'), { usbModLevel, ...params } = m.params, { usbModLevel: _, ...controls } = m.controls;
+  if (level) { params.lanModLevel = [level, C.CODEC.level]; controls.lanModLevel = true; }
+  return { ...m, id: m.id + 'net', name: `${m.name} by ${way}`, link: 'lan', params, controls, netSrc: opt[1],
+    setup: way === 'Wi-Fi' ? 'On the radio, open Menu, Set, WLAN Set: turn WLAN on and join your network. Then in Remote Settings turn Network Control on and set a user ID and password under Network User1. The address is in WLAN Set too. Switch the radio off and on afterwards.'
+      : 'On the radio, open Menu, Set, Network: turn Network Control on and set a user ID and password under Network User1. The IP address is there too. Switch the radio off and on afterwards.' };
+};
+const NET = { ic705: ['Wi-Fi', x05(0x01, 0x17)], ic7300mk2: ['network'], ic7610: ['network', x05(0x00, 0x90)], ic7760: ['network'], ic785x: ['network', x05(0x00, 0x62)], ic9700: ['network', x05(0x01, 0x14)] };
 const LIST = [
   IC7700,
   icom('ic705', 'IC-705', 0xa4, { watts: 10, bands: [...HF, ...up({ 2: 13, 70: 14 })], fmax: 47e7, scope: s160, cal: { vd: [[0, 0], [13, 10], [185, 13.8], [210, 16]] }, gauges: [G.alc(), G.amps(4, [0, 1, 2, 3, 4]), G.volts(5, 16, [5, 8, 11, 14]), G.swr(), G.comp(30, [0, 15, 30])], src: { off: x05(0x01, 0x18), data: x05(0x01, 0x19), level: x05(0x01, 0x16), usb: 1, opts: [['Mic', 0], ['USB', 1], ['Both', 2], ['WLAN', 3]] } }),
@@ -188,7 +198,10 @@ const LIST = [
   kenwood('ts590sg', 'TS-590SG', { ...K59, ids: ['023'], cat: { ...K59.cat, agc: code('GC') }, controls: { ...K59.controls, agc: KAGC } }),
   kenwood('ts890s', 'TS-890S', { ids: ['024'], om: true, tb: true, cat: { preamp: code('PA'), att: code('RA'), agc: code('GC'), nr: code('NR') }, controls: { agc: KAGC, preamp: PRE, att: [['Off', 0], ['6', 1], ['12', 2], ['18 dB', 3]], nr: [['Off', 0], ['1', 1], ['2', 2]] } }),
   kenwood('ts990s', 'TS-990S', { ids: ['022'], om: true, noPsk: true, tb: true, fr: false, main0: true, watts: 200, supply: 50, cat: {}, cal: { swr: SWR.ts990, po: [[0, 0], [70, 200]] } })
-];
+].flatMap((m) => {
+  if (!NET[m.id]) return [m];
+  return [{ ...m, setup: `${m.setup} To connect without a cable, choose ${m.name} by ${NET[m.id][0]} in the list above.` }, byNet(m, ...NET[m.id])];
+});
 const MODELS = Object.fromEntries(LIST.map((m) => [m.id, m]));
 
 // What the window needs: plain data, no functions.

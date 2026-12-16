@@ -6,6 +6,7 @@ const C = require('../src/radio/civ');
 const { encodeCredential } = require('../src/radio/icom-lan');
 const { Rig } = require('../src/radio/rig');
 const { SimRadio } = require('../src/sim/icom');
+const { LIST } = require('../src/radio/models');
 const { TciServer } = require('../src/tci/server');
 const { Resampler, TxPacer } = require('../src/audio/resample');
 
@@ -297,4 +298,16 @@ test('the check for unlisted meter readings only reads, and reports what answers
   await rig.setPtt(true, 'app');
   assert.match((await rig.probeMeters()).error, /Stop transmitting/);
   await rig.setPtt(false, 'app');
+});
+
+for (const m of LIST.filter((x) => x.link === 'lan' && x.id !== 'ic7700')) test(`${m.name}: signs in, tunes, hears, shows its scope and keys`, async (t) => {
+  const sim = new SimRadio({ model: m }), port = await sim.start(), rig = new Rig(m); let heard = 0, sweep = null;
+  t.after(async () => { rig.disconnect(); await sleep(900); sim.stop(); });
+  rig.on('audio', (b) => { heard += b.length; }); rig.on('scope', (s) => { sweep = s; });
+  rig.connect({ host: '127.0.0.1', port, username: 'demo', password: 'demo7700' }); await ready(rig);
+  assert.equal(rig.state.radioName + (m.name.includes('Wi-Fi') ? ' by Wi-Fi' : ' by network'), m.name);
+  const to = m.fmin > 1e8 ? 144200000 : 7200000; await rig.setFreq(to); await until(() => sim.vfos[sim.vfo].f === to, 'the dial');
+  await until(() => heard > 16000, 'sound'); await until(() => sweep?.data.length > 400, 'a whole sweep'); assert.ok(sweep.lo < to && sweep.hi > to);
+  assert.ok(m.controls.modOff.some(([n, v]) => /LAN/.test(n) && v === m.netSrc), 'transmit sound can come from the network');
+  assert.equal(await rig.setPtt(true, 'app'), true); assert.equal(sim.keyed, true); await rig.setPtt(false, 'app'); assert.equal(sim.keyed, false);
 });

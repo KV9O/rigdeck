@@ -37,7 +37,7 @@ class Captions extends EventEmitter {
   }
   stopSecond() { const p = this.helper; this.helper = null; if (this.smart !== 'off') { this.smart = 'off'; this.tune(); this.emit('state'); } p?.kill(); }
   files(lang, files) { this.helper?.postMessage({ t: 'files', lang, files }); }
-  tune(translate = this.translate) { this.translate = translate; this.tell({ t: 'set', smart: this.smart === 'on', translate: !!translate }); }
+  tune(translate = this.translate, work = this.work ?? 2) { this.translate = translate; this.work = work; this.tell({ t: 'set', smart: this.smart === 'on', translate: !!translate, work }); }
   // Numbers start again with every new reader, so lines and voices carry its number too.
   tag(id) { return `${this.session}-${id}`; }
   own(id) { const [s, n] = String(id).split('-'); return +s === this.session ? +n : 0; }

@@ -10,7 +10,7 @@ const RATE = 16000, PAUSE = 1.5 * RATE, LONG = 45 * RATE, BEHIND = 8 * RATE, HUS
 class Captioner {
   // `voiceOf(sound)` describes a voice in numbers; without it captions work, only without colors.
   constructor(engine, say, voiceOf = null, now = () => Date.now() / 1000) {
-    this.now = now; this.smart = false; this.translate = false; this.pace = 0.3; this.tongue = 'en'; this.calls = new Set(); this.turn = 0;
+    this.now = now; this.smart = false; this.work = 2; this.translate = false; this.pace = 0.3; this.tongue = 'en'; this.calls = new Set(); this.turn = 0;
     this.engine = engine; this.say = say; this.voiceOf = voiceOf; this.voices = new Voices();
     this.id = 0; this.late = 0; this.still = 0; this.you = false; this.told = ''; this.said = []; this.fresh();
   }
@@ -58,10 +58,10 @@ class Captioner {
   ask(key, part, from, to, final) { this.say({ ask: { key, part, f: this.cut(from, to), to, final, translate: this.translate } }); }
   // While someone is talking: hand over the whole line so far, as often as the second reader can manage.
   look() {
-    const now = this.n / RATE;
+    const now = this.n / RATE; if (!this.work) return;      // light work: only finished lines are read again
     if (this.asked && now - this.asked < 8) return;
     const last = Math.max(this.last, this.spoke);
-    if (now - this.began() < 1.4 || now - this.looked < Math.max(LOOK, this.pace * 1.2) * (1 + this.miss) || this.looked * RATE > last + 0.8 * RATE) return;
+    if (now - this.began() < 1.4 || now - this.looked < Math.max(LOOK, this.pace * (this.work === 2 ? 1.2 : 2.5)) * (1 + this.miss) || this.looked * RATE > last + 0.8 * RATE) return;
     this.asked = this.looked = now; this.ask('now' + this.turn, 'live', this.began(), now, false);
   }
   // The line as it stands: what the second reader made of it, then the newest words of the first.
@@ -100,7 +100,7 @@ class Captioner {
     this.show(l); this.review(); this.people();
   }
   // The operator switched translation on or off: what is on the screen stays, the next words follow the switch.
-  set(m) { if ('smart' in m) { this.smart = m.smart; if (!m.smart) { this.better = null; this.asked = 0; this.tongue = 'en'; } } if ('translate' in m) this.translate = m.translate; }
+  set(m) { if ('smart' in m) { this.smart = m.smart; if (!m.smart) { this.better = null; this.asked = 0; this.tongue = 'en'; } } if ('work' in m) this.work = m.work; if ('translate' in m) this.translate = m.translate; }
   show(l) { l.was = l.segs.map((s) => s.ticket?.voice ?? null).join(); this.say({ id: l.id, segs: l.segs.map((s) => ({ parts: s.parts, voice: s.ticket?.voice ?? null, lang: s.lang, from: s.from })), done: true, wait: l.segs.some((s) => s.wait) }); }
   // Ends the line. `drop` throws away sound that is still waiting, which belongs to the old station.
   finish(drop = true) {

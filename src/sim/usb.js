@@ -32,32 +32,12 @@ class SimIcomUsb extends SimRadio {
   constructor(model) {
     super({ model });
     Object.assign(this, { samples: 0, usb: true, reader: new C.FrameReader() });
-    if (model.fmin > 1e8) { this.vfos[0].f = 144174000; this.vfos[1].f = 432100000; }
     this.Port = portFor(this);
   }
   plugged() { sound(this, (n, r) => this.synth(n, r)); this.scopeTimer = setInterval(() => this._sweep(), 90); }
   stop() { clearInterval(this.audioTimer); clearInterval(this.scopeTimer); }
   hear(b) { for (const f of this.reader.push(b)) this._answer(f.to, f.from, f.body); }
   _sendCiv(f) { this.port.say(f); }
-  // A sweep in the pieces the radio uses over USB: edges first, then 50 points each.
-  _sweep() {
-    if (!this.model.scope || !this.scope17 || this.keyed) return;
-    const { max } = this.model.scope, pieces = max === 200 ? 15 : 11, size = max === 200 ? 689 : 475;
-    const f = this.vfos[this.vfo].f, half = this.half || 25000, pts = Buffer.alloc(size);
-    for (let i = 0; i < size; i++) {
-      const hz = f - half + 2 * half * i / size;
-      let a = 14 + Math.random() * 12;
-      for (const [at, w, h] of [[74.3, 1.4, 95], [81, 1.2, 60], [63.5, 0.25, 80], [58.2, 0.2, 45], [96, 1.3, 110], [44, 1.3, 70]]) {
-        const base = Math.floor(f / 1e5) * 1e5 + at * 1000, d = Math.abs(hz - base) / (w * 1000);
-        if (d < 1) a += h * (1 - d * d) * (0.75 + 0.25 * Math.sin(performance.now() / 300 + at));
-      }
-      pts[i] = Math.min(max, a);
-    }
-    const say = (n, rest) => this._sendCiv(C.frame(0xe0, this.addr, [0x27, 0x00, 0x00, C.toBcd(n), C.toBcd(pieces), ...rest]));
-    say(1, [0, ...C.encodeFreq(f), ...C.encodeFreq(half), 0]);
-    const each = Math.ceil(size / (pieces - 1));
-    for (let n = 2; n <= pieces; n++) say(n, pts.subarray((n - 2) * each, (n - 1) * each));
-  }
 }
 
 class SimCat {

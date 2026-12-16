@@ -2,6 +2,13 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.9.1](https://github.com/KV9O/rigdeck/releases/tag/v0.9.1) (December 16, 2026)
+
+- **Voices are told apart again.** Version 0.9.0 often took different people for one person, above all in clear or wide sound such as AM and strong signals. In 180 test conversations across six kinds of radio sound, it missed 23 of 432 people; 0.9.1 misses 3.
+- **IC-705 by Wi-Fi.** Choose "IC-705 by Wi-Fi" in the radio list and type its address, user ID and password. The IC-7300MK2, IC-7610, IC-7760, IC-7850 / 7851 and IC-9700 can connect by network in the same way. None of these has been tried on a real radio yet.
+- **Usage graph.** A small graph beside Translate shows how much of the processor the speech engine uses. Point at it for details.
+- **Processor use.** In Settings, choose Full, Medium or Light. Light corrects the words only when a line ends, with far less work.
+
 ## [0.9.0](https://github.com/KV9O/rigdeck/releases/tag/v0.9.0) (December 16, 2026)
 
 - **Any of 14 languages, in English.** Smart captioning now understands Arabic, Chinese, Dutch, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese as well as English. Press **Translate** to read them in English while the person is still talking. Click the small tag on a line to see the original words.

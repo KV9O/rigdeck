@@ -64,3 +64,14 @@ test('captions: a line is split where the voice changes, then named, counted and
   c.sent(); assert.equal(out.at(-1).you, true); c.rename(line.segs[0].voice, 'KV9O', 'Jim'); assert.deepEqual([out.at(-1).people[0].first, out.at(-1).people[0].name], ['Jim', 'KV9O']);
   c.join(line.segs[0].voice, line.segs[1].voice); assert.equal(out.at(-1).people.length, 1); c.forget(); assert.deepEqual(out.at(-1), { people: [], you: false });
 });
+
+// Real voice descriptions from simulated conversations, under wide, clear and narrow radio sound. Tuning on one kind only made 0.9.0 join different people.
+test('voices: people stay apart whatever the radio sounds like', () => {
+  const all = JSON.parse(require('node:zlib').gunzipSync(require('node:fs').readFileSync(require('node:path').join(__dirname, 'voices.json.gz')))); let lost = 0, extra = 0, people = 0;
+  for (const d of all) {
+    const v = new Voices(), got = d.segs.map((s) => [v.hear(s.e.map((x) => x / 1000), s.s), s.w]), of = {};
+    for (const [k, w] of got) if (k.voice) (of[k.voice] ??= {})[w] = (of[k.voice][w] || 0) + 1;
+    const found = new Set(Object.values(of).map((o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0][0])).size; people += d.n; lost += d.n - found; extra += v.list.length - found;
+  }
+  assert.ok(lost <= 2, `${lost} of ${people} people were taken for someone else`); assert.ok(extra <= 8, `${extra} extra voices`);
+});

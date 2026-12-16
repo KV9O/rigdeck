@@ -1043,10 +1043,11 @@ $('rSave').onclick = async () => {
 };
 $('openSettings').onclick = () => {
   document.querySelectorAll('#settings [data-lan]').forEach((n) => { n.hidden = (online() ? M : picked()).link !== 'lan'; });
+  document.querySelectorAll('#settings [data-7700]').forEach((n) => { n.hidden = (online() ? M : picked()).id !== 'ic7700'; });
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
   $('sCall').value = cfg.call;
-  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; paintCard(); $('capDrop').hidden = !cap.ready;
+  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; $('sWork').value = cfg.capWork; paintCard(); $('capDrop').hidden = !cap.ready;
   $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
   if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
   $('settings').returnValue = ''; $('settings').showModal();
@@ -1054,7 +1055,7 @@ $('openSettings').onclick = () => {
 $('settings').onclose = async () => {
   if ($('settings').returnValue !== 'save') return;
   const old = cfg;
-  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked }); capRedo();
+  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork') }); capRedo();
   if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
   if (old.speaker !== cfg.speaker) out?.setSinkId(cfg.speaker).catch(() => notice('Could not switch to that speaker.'));
   paintCfg();
@@ -1165,6 +1166,17 @@ function paintCap() {
 }
 R.onCaptions((c) => { const got = cap.getting && !c.getting; cap = c; paintCap(); if (got && $('capGet').open) $('capGet').close(); });
 R.onCaption(capLine);
+// How hard the speech engine works: 28 seconds, the newest on the right.
+const capUsed = [];
+R.onLoad((m) => {
+  const box = $('capLoad'); box.hidden = !m; if (!m) return void (capUsed.length = 0);
+  const now = Math.min(100, m.first + (m.second || 0)); capUsed.push(now); if (capUsed.length > 28) capUsed.shift();
+  const c = box.firstChild, g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+  capUsed.forEach((v, i) => { const h = Math.max(2, c.height * v / 100); g.fillStyle = v > 85 ? '#ff9d94' : v > 60 ? '#ffd27a' : '#7fe0cf'; g.fillRect(c.width - 4 * (capUsed.length - i), c.height - h, 3, h); });
+  box.lastChild.textContent = Math.round(now) + '%';
+  box.title = `Speech engine: ${Math.round(now)}% of this computer's processor and ${(m.mem / 1e9).toFixed(1)} GB of memory.\nFirst reader and voices ${Math.round(m.first)}%` + (m.second === null ? '' : `, second reader and translation ${Math.round(m.second)}%`) + (m.card ? '\nThe graphics card is helping. Its own load is not counted here.' : '');
+  box.setAttribute('aria-label', `Speech engine uses ${Math.round(now)}% of the processor`);
+});
 async function capTurn() {
   if (!cap.ready) { paintCap(); return void $('capGet').showModal(); }
   const r = await R.call('setCaptions', !cap.on); if (r) cfg = r; paintCap();

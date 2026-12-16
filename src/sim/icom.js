@@ -21,6 +21,7 @@ class SimRadio {
     Object.assign(this, { user, password, drop, host, busy, model, addr: model.civ });
     this.vfo = 0;
     this.vfos = [{ f: 14074000, m: 1, fil: 1, data: 1 }, { f: 7155000, m: 0, fil: 2, data: 0 }];
+    if (model.fmin > 1e8) { this.vfos[0].f = 144174000; this.vfos[1].f = 432100000; }
     this.reg = {};
     this.txFrames = [];
     this.log = [];
@@ -39,9 +40,10 @@ class SimRadio {
     this.t0 = performance.now();
     this.samples = 0;
     this.timer = setInterval(() => this._makeAudio(), 10);
+    if (this.model.scope) this.scopeTimer = setInterval(() => this._sweep(), 90);
     return this.ctl.port;
   }
-  stop() { clearInterval(this.timer); for (const s of [this.ctl, this.civ, this.audio]) { clearInterval(s.idle); try { s.sock.close(); } catch { /* closed */ } } }
+  stop() { clearInterval(this.timer); clearInterval(this.scopeTimer); for (const s of [this.ctl, this.civ, this.audio]) { clearInterval(s.idle); try { s.sock.close(); } catch { /* closed */ } } }
   get keyed() { return !!this.reg.ptt.value; }
 
   async _stream(handler) {
@@ -110,10 +112,10 @@ class SimRadio {
       cap.writeUInt16BE(1, 0x40);
       const r = cap.subarray(0x42);
       r.writeUInt16LE(0x8010, 7); Buffer.from([0, 0x90, 0xc7, 1, 2, 3]).copy(r, 10);
-      r.write('IC-7700', 0x10); r.write('ICOM_VAUDIO', 0x30); r[0x52] = this.addr; r.writeUInt16LE(0x8b01, 0x53); r.writeUInt16LE(0x8b01, 0x55);
+      r.write(this.model.name.split(' by ')[0], 0x10); r.write('ICOM_VAUDIO', 0x30); r[0x52] = this.addr; r.writeUInt16LE(0x8b01, 0x53); r.writeUInt16LE(0x8b01, 0x55);
       this._tracked(s, cap);
       const ci = this._hdr(s, 0x90, 0);
-      ci.writeUInt16LE(0x8010, 0x27); r.copy(ci, 0x2a, 10, 16); ci.write('IC-7700', 0x40);
+      ci.writeUInt16LE(0x8010, 0x27); r.copy(ci, 0x2a, 10, 16); ci.write(this.model.name.split(' by ')[0], 0x40);
       if (this.busy) { ci.writeUInt32LE(1, 0x60); ci.write('SHACK-PC', 0x64); Buffer.from([192, 168, 1, 50]).copy(ci, 0x84); }
       this._tracked(s, ci);
     } else if (m.length === 0x90) {
@@ -196,6 +198,27 @@ class SimRadio {
     if (k === 'sMeter') return Math.max(0, Math.min(241, 96 + 42 * Math.sin(w * 0.7) * Math.sin(w * 0.23) + 9 * Math.sin(w * 4.4)));
     if (!this.keyed) return k.endsWith('Meter') ? 0 : v;   // the real radio reports 0 V at rest too
     return { poMeter: 212 * Math.sqrt(p) * talk, swrMeter: 22, alcMeter: 60 * talk, compMeter: 50 * talk, vdMeter: 180 - 9 * talk * p, idMeter: 130 * talk }[k] ?? v;
+  }
+
+  // A sweep as the radio sends it: over USB in pieces, edges first, then 50 points each; over the network all at once.
+  _sweep() {
+    if (!this.model.scope || !this.scope17 || this.keyed) return;
+    const { max } = this.model.scope, pieces = max === 200 ? 15 : 11, size = max === 200 ? 689 : 475;
+    const f = this.vfos[this.vfo].f, half = this.half || 25000, pts = Buffer.alloc(size);
+    for (let i = 0; i < size; i++) {
+      const hz = f - half + 2 * half * i / size;
+      let a = 14 + Math.random() * 12;
+      for (const [at, w, h] of [[74.3, 1.4, 95], [81, 1.2, 60], [63.5, 0.25, 80], [58.2, 0.2, 45], [96, 1.3, 110], [44, 1.3, 70]]) {
+        const base = Math.floor(f / 1e5) * 1e5 + at * 1000, d = Math.abs(hz - base) / (w * 1000);
+        if (d < 1) a += h * (1 - d * d) * (0.75 + 0.25 * Math.sin(performance.now() / 300 + at));
+      }
+      pts[i] = Math.min(max, a);
+    }
+    const say = (n, rest) => this._sendCiv(C.frame(0xe0, this.addr, [0x27, 0x00, 0x00, C.toBcd(n), C.toBcd(pieces), ...rest]));
+    if (!this.usb) return void this._sendCiv(C.frame(0xe0, this.addr, [0x27, 0x00, 0x00, 1, 1, 0, ...C.encodeFreq(f), ...C.encodeFreq(half), 0, ...pts]));
+    say(1, [0, ...C.encodeFreq(f), ...C.encodeFreq(half), 0]);
+    const each = Math.ceil(size / (pieces - 1));
+    for (let n = 2; n <= pieces; n++) say(n, pts.subarray((n - 2) * each, (n - 1) * each));
   }
 
   // Receive audio: band noise plus a few steady digital and CW signals.
