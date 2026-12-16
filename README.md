@@ -1,6 +1,6 @@
 # RigDeck
 
-**Run your Icom, Yaesu or Kenwood radio from your computer, with live captions, an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs.**
+**Run your Icom, Yaesu or Kenwood radio from your computer, with live captions that show who is talking, an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs.**
 
 KV9O
 
@@ -13,7 +13,7 @@ KV9O
 | **Mac with Intel** | [RigDeck-0.7.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.7.0/RigDeck-0.7.0-x64.dmg) |
 | Source code | [RigDeck-0.7.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.7.0/RigDeck-0.7.0-source.zip) |
 
-Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
+See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
 ## What it does
 
