@@ -8,10 +8,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.7.0.exe](https://github.com/KV9O/rigdeck/releases/download/v0.7.0/RigDeck-Setup-0.7.0.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.7.0-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.7.0/RigDeck-0.7.0-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.7.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.7.0/RigDeck-0.7.0-x64.dmg) |
-| Source code | [RigDeck-0.7.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.7.0/RigDeck-0.7.0-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.8.0.exe](https://github.com/KV9O/rigdeck/releases/download/v0.8.0/RigDeck-Setup-0.8.0.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.8.0-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.8.0/RigDeck-0.8.0-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.8.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.8.0/RigDeck-0.8.0-x64.dmg) |
+| Source code | [RigDeck-0.8.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.8.0/RigDeck-0.8.0-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -21,7 +21,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 
 - **TCI server.** Logging and digital-mode programs can control the radio and share its audio through one connection.
 - **Live captions.** Turns speech on the air into large, easy-to-read text, made with hard-of-hearing operators in mind. Click a call sign to look it up on QRZ.com.
-- **Who is talking.** Captions give each voice its own color, name it after the call sign it gives, and count the people in the conversation.
+- **Who is talking.** Captions give each voice its own color, name it after the name and call sign it gives, and count the people in the conversation.
 - **CW reader and chat.** Reads every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
 - **RADE digital voice,** receive and transmit, with live signal readings.
 - **FreeDV station list.** See who is on the air with RADE, and click a station to tune to it.
@@ -57,9 +57,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.7.0.exe` |
-| Mac, Apple silicon | `RigDeck-0.7.0-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.7.0-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.8.0.exe` |
+| Mac, Apple silicon | `RigDeck-0.8.0-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.8.0-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -168,10 +168,11 @@ Everything else is automatic. RigDeck reduces noise for the captions, starts a n
 
 - **A+ and A−** change the letter size. **Expand** covers the spectrum with captions. **Copy** copies the text.
 - **Call signs** are underlined, also when spoken as "kilo victor nine oscar". Click one to open its QRZ.com page in your browser.
-- **Voices.** Each person gets a color and a label, such as Voice 1. When a voice says "this is KV9O", its label changes to KV9O. Click a label to correct the name, or to join two labels that are the same person. The number of people heard is shown at the top.
+- **Voices.** Each person gets a color and a label, such as Voice 1. When a voice says "my name is Bob" or "this is KV9O", its label changes to Bob, then to Bob KV9O. Click a label to correct it, or to join two labels that are the same person. The number of people heard is shown at the top.
+- **Broadcast stations** show a little tower and, once the station says who it is, its name in bold. This works in AM on the broadcast bands, and for the time signals WWV and CHU. It starts over when you change frequency.
 - **Swear words** are covered by a cartoon. Click it to see the word that was heard. You can turn this off in Settings.
 
-RigDeck tells voices apart only within one conversation, and forgets them when you tune more than 1.5 kHz away, press Clear, turn captions off or quit. After 15 minutes of silence it forgets them too. It needs about 3 seconds of speech to know a voice, so short replies may stay unmarked. Similar voices can be mixed up, and fading can turn one person into two, so a name or the number of people is a good guess, not proof. You can turn voice colors off in Settings.
+RigDeck tells voices apart only within one conversation, and forgets them when you tune more than 1.5 kHz away, press Clear, turn captions off or quit. After 15 minutes of silence it forgets them too. It looks at the whole conversation again after every line, so an earlier line can change color as it learns. It needs about 3 seconds of speech to know a voice, so short replies may stay unmarked. Similar voices can be mixed up, and fading can turn one person into two, so a name or the number of people is a good guess, not proof. You can turn voice colors off in Settings.
 
 Captions are in English only. They make mistakes, above all with weak or fading signals, names, numbers and call signs, so check a call sign before you log it. Do not rely on captions for emergencies. They use about 1 GB of memory while on.
 
@@ -262,6 +263,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.7.0-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.8.0-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.

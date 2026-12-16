@@ -2,6 +2,12 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.8.0](https://github.com/KV9O/rigdeck/releases/tag/v0.8.0) (December 16, 2026)
+
+- **Names on voices.** When a voice says "my name is Bob", its label changes from Voice 1 to Bob, and to Bob KV9O once it gives its call sign. Click a label to change either one.
+- **Better at telling voices apart.** RigDeck now looks at the whole conversation again after every line and corrects earlier colors. In a test with recordings of real people and added radio noise, it gave 91% of the words to the right person, up from 81%.
+- **Broadcast stations.** A small tower appears in the captions bar on the AM broadcast bands, with the station's name in bold once it is heard. WWV and CHU are recognized by frequency. It starts over when you change frequency.
+
 ## [0.7.0](https://github.com/KV9O/rigdeck/releases/tag/v0.7.0) (December 15, 2026)
 
 - **A color for every voice.** Captions show who is talking. Each person in the conversation gets a color of their own, and a label.

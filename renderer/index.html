@@ -61,7 +61,7 @@
   </section>
 
   <section id="caps" class="caps" hidden aria-label="Live captions">
-    <div class="capshead"><b>Captions</b><span id="capSay" role="status"></span><div id="capWho" class="capwho" hidden><b id="capCount" role="status"></b><span id="capNames"></span></div><span class="gap"></span>
+    <div class="capshead"><b>Captions</b><span id="capSay" role="status"></span><b id="capCast" class="capcast" hidden title="A broadcast station, not a ham"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 6.5 4.5 15M8 6.5 11.5 15M6 11.5h4M5.3 13.500 9.200 9.300M10.700 13.500 6.800 9.300M5.600 6.800a3.200 3.200 0 0 1 0-4.600M10.400 6.800a3.200 3.200 0 0 0 0-4.600M3.500 8.600a5.800 5.800 0 0 1 0-8.200M12.500 8.600a5.800 5.800 0 0 0 0-8.200"/><circle cx="8" cy="4.500" r="1.300"/></svg><span role="status"></span></b><div id="capWho" class="capwho" hidden><b id="capCount" role="status"></b><span id="capNames"></span></div><span class="gap"></span>
       <button id="capLess" type="button" class="plain" aria-label="Smaller letters" title="Smaller letters">A−</button><button id="capMore" type="button" class="plain big" aria-label="Larger letters" title="Larger letters">A+</button>
       <button id="capTall" type="button" class="plain" aria-pressed="false" title="Cover the spectrum with captions">Expand</button><button id="capCopy" type="button" class="plain">Copy</button><button id="capClear" type="button" class="plain">Clear</button></div>
     <div id="capLog" class="caplog" role="log" aria-live="polite" tabindex="0"></div>
@@ -174,7 +174,7 @@
 <dialog id="whoIs" class="warn"><form method="dialog">
   <h2>Who is this?</h2>
   <p id="whoSay"></p>
-  <div class="whoform"><label>Call sign or name<input id="whoName" maxlength="12" autocomplete="off" spellcheck="false" list="whoCalls"></label><datalist id="whoCalls"></datalist>
+  <div class="whoform"><label>Name<input id="whoFirst" maxlength="20" autocomplete="off" spellcheck="false"></label><label>Call sign<input id="whoName" maxlength="12" autocomplete="off" spellcheck="false" list="whoCalls"></label><datalist id="whoCalls"></datalist>
   <label id="whoJoinRow">Same person as<select id="whoJoin"></select></label></div>
   <footer><button value="cancel" formnovalidate class="plain">Cancel</button><button type="button" id="whoQrz" class="plain">Open QRZ</button><button value="save" class="solid">Save</button></footer>
 </form></dialog>

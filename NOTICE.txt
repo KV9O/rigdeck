@@ -59,9 +59,10 @@ of RigDeck. It is downloaded from huggingface.co when you ask for it: Nemotron
 Speech Streaming by NVIDIA, licensed by NVIDIA Corporation under the NVIDIA Open
 Model License, https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
 
-The voice colors use ERes2Net from 3D-Speaker, trained on VoxCeleb,
-https://github.com/modelscope/3D-Speaker, under the Apache License 2.0, the
-same text as for sherpa-onnx below. It is converted by the sherpa-onnx project.
+The voice colors use ResNet34-LM from WeSpeaker, trained on VoxCeleb,
+https://github.com/wenet-e2e/wespeaker, under the Creative Commons Attribution
+4.0 license, https://creativecommons.org/licenses/by/4.0/. It was converted to
+ONNX by the WeSpeaker and sherpa-onnx projects and is otherwise unchanged.
 
 RigDeck includes Electron, serialport, ws, debug, ms, node-addon-api and
 node-gyp-build under the MIT license. Their license texts are inside the app.

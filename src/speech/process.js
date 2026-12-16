@@ -22,6 +22,6 @@ port.on('message', ({ data: m }) => {
     cap.push(m.clean || !clean ? f : cleaner.process(f)); run();      // a slow computer does without the cleaning
   } else if (m.t === 'break') { cleaner.reset(); cap.finish(); if (m.sent) cap.sent(); }
   else if (m.t === 'forget') { cleaner.reset(); cap.finish(); cap.forget(); }
-  else if (m.t === 'name') cap.rename(m.id, m.name);
+  else if (m.t === 'name') cap.rename(m.id, m.name, m.first);
   else if (m.t === 'join') cap.join(m.id, m.other);
 });

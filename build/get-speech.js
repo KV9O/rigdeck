@@ -6,7 +6,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 // The model that tells voices apart is small enough to come with the app.
-const VOICES = ['https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_sv_en_voxceleb_16k.onnx', 'c4947caf150b8502fdd75bbe4089b971ab1ec42e90ee3ba547faca2cde44d9ee'];
+const VOICES = ['https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx', 'ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b'];
 async function voices() {
   const to = path.join(root, 'speech', 'voices.onnx'), sum = (b) => createHash('sha256').update(b).digest('hex');
   if (fs.existsSync(to) && sum(fs.readFileSync(to)) === VOICES[1]) return;

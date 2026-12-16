@@ -1067,33 +1067,35 @@ const capLines = new Map(), capLog = $('capLog'), capLow = () => capLog.scrollHe
 const voices = new Map(), COLORS = ['#8fd0ff', '#ffd27a', '#b5e88c', '#ffadc9', '#c8b5ff', '#ffb27d', '#7fe0cf', '#efeb90', '#ff9d94', '#aebfff', '#dcc09a', '#e6a6ff',
   '#4fa3e8', '#d99a1e', '#6fbf3f', '#f0619a', '#9474f0', '#e8772e', '#2fb3a0', '#c9c23a', '#e8554a', '#6f8cf5', '#b08a52', '#c45fe6'];
 let people = { list: [], you: false };
-const voiceName = (v) => v.name || 'Voice ' + v.num;
+const voiceName = (v) => [v.first, v.name].filter(Boolean).join(' ') || 'Voice ' + v.num;
 const voiceTag = (id) => { const b = el('button', { type: 'button', className: 'capname' }); b.dataset.v = id; b.onclick = () => askWho(b.dataset.v); return b; };
 function paintVoices(root = capLog) {
   for (const b of root.querySelectorAll('[data-v]')) { const v = voices.get(b.dataset.v); if (!v) continue; b.textContent = voiceName(v); b.title = 'Click to change the name'; b.parentNode.style.setProperty('--who', COLORS[v.color % COLORS.length]); }
 }
 function paintPeople() {
-  const shown = people.list.filter((v) => v.known || v.name), n = shown.length + (people.you ? 1 : 0);
+  const shown = people.list.filter((v) => v.known || v.name || v.first), n = shown.length + (people.you ? 1 : 0);
   $('capWho').hidden = !n || !cfg.capVoices; $('capCount').textContent = n === 1 ? '1 person' : n + ' people';
   $('capCount').title = 'Counted by voice, so it can be off by one or two';
   $('capNames').replaceChildren(...shown.map((v) => el('span', {}, voiceTag(v.id))), ...(people.you ? [el('span', { className: 'you', textContent: cfg.call ? `${cfg.call} (you)` : 'You' })] : []));
   paintVoices($('capNames'));
 }
+const paintCast = (s) => { $('capCast').hidden = !s; $('capCast').lastChild.textContent = s ? s.name || 'Broadcast station' : ''; };
+R.onStation(paintCast); R.call('station').then(paintCast);
 let asking = null;
 function askWho(id) {
   const v = people.list.find((x) => x.id === id);
   if (!v) { const old = voices.get(id); if (old?.name) R.call('qrz', old.name); else notice('That conversation is over, so this voice can no longer be named.'); return; }
   asking = v; const others = people.list.filter((x) => x !== v), calls = new Set();
   for (const n of capLines.values()) for (const s of n.line?.segs || []) for (const p of s.parts) if (p.call) calls.add(p.call.split('/')[0]);
-  $('whoSay').textContent = v.mine ? 'You gave this voice its name.' : v.name ? `RigDeck heard this voice say it is ${v.name}.` : 'RigDeck fills this in when the voice gives its call sign. You can type it yourself.';
-  $('whoName').value = v.name; $('whoCalls').replaceChildren(...[...calls].map((c) => el('option', { value: c })));
+  $('whoSay').textContent = v.mine ? 'You gave this voice its name.' : v.name || v.first ? `RigDeck heard this voice say it is ${voiceName(v)}.` : 'RigDeck fills this in when the voice gives its name or call sign. You can type it yourself.';
+  $('whoFirst').value = v.first; $('whoName').value = v.name; $('whoCalls').replaceChildren(...[...calls].map((c) => el('option', { value: c })));
   $('whoJoinRow').hidden = !others.length; $('whoJoin').replaceChildren(el('option', { value: '', textContent: 'Nobody else' }), ...others.map((x) => el('option', { value: x.id, textContent: voiceName(x) })));
-  $('whoQrz').hidden = !v.name; $('whoIs').returnValue = ''; $('whoIs').showModal(); $('whoName').select();
+  $('whoQrz').hidden = !v.name; $('whoIs').returnValue = ''; $('whoIs').showModal(); $('whoFirst').select();
 }
 $('whoIs').onclose = () => {
   if ($('whoIs').returnValue !== 'save' || !asking) return;
-  const name = $('whoName').value.trim().toUpperCase();
-  if ($('whoJoin').value) R.call('joinVoices', $('whoJoin').value, asking.id); else if (name !== asking.name) R.call('nameVoice', asking.id, name);
+  const name = $('whoName').value.trim().toUpperCase(), first = $('whoFirst').value.trim();
+  if ($('whoJoin').value) R.call('joinVoices', $('whoJoin').value, asking.id); else if (name !== asking.name || first !== asking.first) R.call('nameVoice', asking.id, name, first);
 };
 $('whoQrz').onclick = () => R.call('qrz', $('whoName').value.trim().toUpperCase());
 R.onPeople((p) => {
@@ -1101,13 +1103,10 @@ R.onPeople((p) => {
   if (p.over && capLog.lastChild && !capLog.lastChild.matches('.capover')) { const low = capLow(); capLog.append(el('p', { className: 'capover', textContent: 'New conversation' + (freq() ? `, ${(freq() / 1e6).toFixed(3)} MHz` : '') })); if (low) capShow(); }
   paintPeople(); paintVoices();
 });
-R.onSame(([kept, gone]) => {
-  for (const n of capLines.values()) for (const s of n.line.segs) if (s.voice === gone) s.voice = kept;
-  for (const b of capLog.querySelectorAll('[data-v]')) if (b.dataset.v === gone) b.dataset.v = kept;
-  voices.delete(gone); paintVoices();
-});
+// An earlier line turned out to be someone else.
+R.onAgain((a) => { const n = capLines.get(a.id); if (!n) return; const low = capLow(); a.voices.forEach((v, i) => { if (n.line.segs[i]) n.line.segs[i].voice = v; }); capLine(n.line, true); if (low) capShow(); });
 const capShow = () => { capLog.scrollTop = capLog.scrollHeight; $('capNew').hidden = true; };
-function capLine(l) {
+function capLine(l, again) {
   const low = capLow();
   let n = capLines.get(l.id);
   if (!n) {
@@ -1124,7 +1123,7 @@ function capLine(l) {
     return b;
   }))));
   paintVoices(n);
-  if (low) capShow(); else $('capNew').hidden = false;
+  if (low) capShow(); else if (!again) $('capNew').hidden = false;
 }
 const capRedo = () => { for (const n of capLines.values()) capLine(n.line); paintPeople(); };
 function paintCap() {

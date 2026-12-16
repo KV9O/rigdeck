@@ -142,9 +142,11 @@ function planCaptions() {
 }
 const hearing = () => captions.running && !rig.state.ptt && !capWhy();
 captions.on('state', tellCaptions);
-captions.on('line', (l) => { capFails = 0; send('caption', l); });
+const { Broadcast } = require('./broadcast');
+const station = new Broadcast((s) => send('station', s));
+captions.on('line', (l) => { capFails = 0; send('caption', l); if (l.done) station.listen(l.segs.map((s) => s.parts.map((p) => p.said ?? p.t).join('')).join('. ')); });
 captions.on('people', (p) => send('people', p));
-captions.on('same', (s) => send('same', s));
+captions.on('again', (a) => send('again', a));
 captions.on('late', (n) => { if (n === 3) notice('This computer is falling behind, so some captions are missing. Close other programs.'); });
 captions.on('failed', (e) => {
   diag.error(e);
@@ -276,6 +278,7 @@ rig.on('change', (c) => {
     reband = setTimeout(async () => { if (!rade || rig.state.ptt || !rig.online) return; await rig.setMode(sideFor(rade, freqNow()), 1); await rig.setData(1); }, 700);
   }
   plan();
+  if (!rig.state.ptt) station.tune(freqNow(), rade ? '' : modeNow(), rig.online);
   // A new station, or our own turn: the next words start a new line.
   if (c.ptt !== undefined || 'modeA' in c || 'modeB' in c || 'vfo' in c || Math.abs((freqNow() || 0) - capFreq) > 400) { capFreq = freqNow() || 0; captions.break(!!c.ptt); newTalk(); }
   // Tuning moves every pitch, so start listening afresh.
@@ -353,11 +356,12 @@ const api = {
   cwPage(on) { cwPage = !!on; planCw(); },
   cwChoose: (f) => cw.choose(+f || 0),
   captions: () => capInfo(),
+  station: () => station.now,
   setCaptions(on) { if (on && !speech.ready) return; settings.save({ capOn: !!on }); plan(); return settings.forUi(); },
   getCaptions: () => { fetchModel(); },
   stopCaptions: () => { fetching?.stop.abort(new Error('Stopped')); },
   removeCaptions() { if (fetching) return; settings.save({ capOn: false }); captions.stop(); try { speech.remove(); } catch (e) { notice(`The caption files could not be deleted (${e.code || e.message}).`); } plan(); return settings.forUi(); },
-  nameVoice: (id, name) => { name = String(name || '').toUpperCase().replace(/[^A-Z0-9/ ]/g, '').trim().slice(0, 12); captions.rename(id, name); },
+  nameVoice: (id, name, first) => captions.rename(id, String(name || '').toUpperCase().replace(/[^A-Z0-9/]/g, '').slice(0, 12), String(first || '').replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 20)),
   joinVoices: (id, other) => captions.join(id, other),
   forgetVoices: () => captions.forget(),
   qrz: (call) => { if (isCall(call)) return shell.openExternal('https://www.qrz.com/db/' + encodeURIComponent(call.split('/')[0])).catch(() => {}); },

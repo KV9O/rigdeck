@@ -233,3 +233,5 @@ header .stat,header .call{flex:none}header .link{flex:0 1 auto}
 .whoform{display:grid;grid-template-columns:1fr 1fr;gap:14px}.whoform label{display:grid;gap:4px}#whoName{text-transform:uppercase}
 /* On a short window the empty transmit meters make room for captions, and return while transmitting. */
 @media(max-height:790px){.capped:not(.tx) .gauges{display:none}.capped .digital .radesay{display:none}.capped .scope.digital{grid-template-rows:34px 58px 0 minmax(20px,2fr) minmax(20px,3fr) 22px}}
+/* A broadcast station, with its tower. */
+.capcast{display:flex;align-items:center;gap:6px;padding-left:12px;border-left:1px solid var(--line);font-weight:750!important;max-width:240px;overflow:hidden}.capcast span{overflow:hidden;text-overflow:ellipsis}.capcast svg{flex:none;width:19px;height:19px;fill:none;stroke:#ffcf6b;stroke-width:1.100;stroke-linecap:round;overflow:visible}.capcast circle{fill:#ff6a50;stroke:none}
