@@ -8,10 +8,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.9.1.exe](https://github.com/KV9O/rigdeck/releases/download/v0.9.1/RigDeck-Setup-0.9.1.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.9.1-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.1/RigDeck-0.9.1-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.9.1-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.1/RigDeck-0.9.1-x64.dmg) |
-| Source code | [RigDeck-0.9.1-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.9.1/RigDeck-0.9.1-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.9.2.exe](https://github.com/KV9O/rigdeck/releases/download/v0.9.2/RigDeck-Setup-0.9.2.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.9.2-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.2/RigDeck-0.9.2-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.9.2-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.2/RigDeck-0.9.2-x64.dmg) |
+| Source code | [RigDeck-0.9.2-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.9.2/RigDeck-0.9.2-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -59,9 +59,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.9.1.exe` |
-| Mac, Apple silicon | `RigDeck-0.9.1-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.9.1-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.9.2.exe` |
+| Mac, Apple silicon | `RigDeck-0.9.2-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.9.2-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -181,9 +181,9 @@ Words appear about half a second after they are spoken. A second, stronger reade
 
 - **Languages.** RigDeck understands Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. The captions bar shows which one is being spoken, or "Unrecognized language" for others.
 - **Translate** turns other languages into English as they are spoken. The bar then shows, for example, "Spanish → English", and each translated line has a small tag such as ES. Click the tag to see the original words. The first time a language is heard, RigDeck fetches 15 to 35 MB for it.
-- **A+ and A−** change the letter size. **Expand** covers the spectrum with captions. **Copy** copies the text.
+- **A+ and A−** change the letter size. **Expand** covers the spectrum with captions. **Copy** copies the text, and **Save** saves it as a file.
 - **Call signs** are underlined, also when spoken as "kilo victor nine oscar". Click one to open its QRZ.com page in your browser.
-- **Voices.** Each person gets a color and a label, such as Voice 1. When a voice says "my name is Bob" or "this is KV9O", its label changes to Bob, then to Bob KV9O. Click a label to correct it, or to join two labels that are the same person. The number of people heard is shown at the top.
+- **Voices.** Each person gets a color and a label, such as Voice 1. When a voice says "my name is Bob" or "this is KV9O", its label changes to Bob, then to Bob KV9O. Click a label to correct it, or to join two labels that are the same person. If two people share a label, click it on the wrong line and press **Split voice**. The "Separate voices" slider in Settings sets how easily a voice counts as someone new. The number of people heard is shown at the top.
 - **No call** in gray means no call sign has been heard from that station for ten minutes. It is only for information: RigDeck may have missed it. It goes away when a call is heard, and broadcast stations never get one.
 - **Broadcast stations** show a little tower and, once the station says who it is, its name in bold. This works in AM on the broadcast bands, and for the time signals WWV and CHU. It starts over when you change frequency.
 - **Swear words** are covered by a cartoon. Click it to see the word that was heard. You can turn this off in Settings. Whoever says them gets a small score beside their name, just for fun.
@@ -283,6 +283,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.9.1-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.9.2-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.

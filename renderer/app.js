@@ -1047,7 +1047,7 @@ $('openSettings').onclick = () => {
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
   $('sCall').value = cfg.call;
-  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; $('sWork').value = cfg.capWork; paintCard(); $('capDrop').hidden = !cap.ready;
+  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; $('sWork').value = cfg.capWork; $('sStrict').value = cfg.capStrict; paintCard(); $('capDrop').hidden = !cap.ready;
   $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
   if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
   $('settings').returnValue = ''; $('settings').showModal();
@@ -1055,7 +1055,7 @@ $('openSettings').onclick = () => {
 $('settings').onclose = async () => {
   if ($('settings').returnValue !== 'save') return;
   const old = cfg;
-  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork') }); capRedo();
+  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
   if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
   if (old.speaker !== cfg.speaker) out?.setSinkId(cfg.speaker).catch(() => notice('Could not switch to that speaker.'));
   paintCfg();
@@ -1074,7 +1074,7 @@ const rudeTag = (n) => { const [, icon, rank] = RANKS.find(([x]) => n >= x); ret
 const quietTag = () => el('span', { className: 'capquiet', textContent: 'no call', title: 'No call sign heard for a while. RigDeck may have missed it.' });
 const TONGUES = { ar: 'Arabic', de: 'German', el: 'Greek', en: 'English', es: 'Spanish', fr: 'French', it: 'Italian', ja: 'Japanese', ko: 'Korean', nl: 'Dutch', pl: 'Polish', pt: 'Portuguese', vi: 'Vietnamese', zh: 'Chinese' };
 const voiceName = (v) => [v.first, v.name].filter(Boolean).join(' ') || 'Voice ' + v.num;
-const voiceTag = (id) => { const b = el('button', { type: 'button', className: 'capname' }); b.dataset.v = id; b.onclick = () => askWho(b.dataset.v); return b; };
+const voiceTag = (id, line, part) => { const b = el('button', { type: 'button', className: 'capname' }); b.dataset.v = id; b.onclick = () => askWho(b.dataset.v, line, part); return b; };
 function paintVoices(root = capLog) {
   for (const b of root.querySelectorAll('[data-v]')) { const v = voices.get(b.dataset.v); if (!v) continue; b.textContent = voiceName(v); b.title = 'Click to change the name'; b.parentNode.style.setProperty('--who', COLORS[v.color % COLORS.length]); }
 }
@@ -1088,10 +1088,10 @@ function paintPeople() {
 const paintCast = (s) => { $('capCast').hidden = !s; $('capCast').lastChild.textContent = s ? s.name || 'Broadcast station' : ''; paintPeople(); };
 R.onStation(paintCast); R.call('station').then(paintCast);
 let asking = null;
-function askWho(id) {
+function askWho(id, line, part) {
   const v = people.list.find((x) => x.id === id);
   if (!v) { const old = voices.get(id); if (old?.name) R.call('qrz', old.name); else notice('That conversation is over, so this voice can no longer be named.'); return; }
-  asking = v; const others = people.list.filter((x) => x !== v), calls = new Set();
+  asking = { ...v, line, part }; $('whoSplit').hidden = !line; const others = people.list.filter((x) => x.id !== id), calls = new Set();
   for (const n of capLines.values()) for (const s of n.line?.segs || []) for (const p of s.parts) if (p.call) calls.add(p.call.split('/')[0]);
   $('whoSay').textContent = v.mine ? 'You gave this voice its name.' : v.name || v.first ? `RigDeck heard this voice say it is ${voiceName(v)}.` : 'RigDeck fills this in when the voice gives its name or call sign. You can type it yourself.';
   $('whoFirst').value = v.first; $('whoName').value = v.name; $('whoCalls').replaceChildren(...[...calls].map((c) => el('option', { value: c })));
@@ -1099,6 +1099,7 @@ function askWho(id) {
   $('whoQrz').hidden = !v.name; $('whoIs').returnValue = ''; $('whoIs').showModal(); $('whoFirst').select();
 }
 $('whoIs').onclose = () => {
+  if ($('whoIs').returnValue === 'split' && asking) return void R.call('splitVoice', asking.line, asking.part);
   if ($('whoIs').returnValue !== 'save' || !asking) return;
   const name = $('whoName').value.trim().toUpperCase(), first = $('whoFirst').value.trim();
   if ($('whoJoin').value) R.call('joinVoices', $('whoJoin').value, asking.id); else if (name !== asking.name || first !== asking.first) R.call('nameVoice', asking.id, name, first);
@@ -1130,14 +1131,21 @@ function capLine(l, again) {
     if (capLines.size > 400) { const [k, old] = capLines.entries().next().value; old.remove(); capLines.delete(k); }
   }
   n.line = l; n.className = l.done ? '' : 'now';
-  n.lastChild.replaceChildren(...l.segs.map((s) => el('div', { hidden: !s.parts.length }, ...(s.voice && cfg.capVoices ? [voiceTag(s.voice), ' '] : []), ...(s.from ? [tongueTag(s)] : []), ...s.parts.map((p) => {
+  // Parts that follow each other and are the same person's read as one.
+  let row = null; const rows = [];
+  l.segs.forEach((s, i) => {
+    if (!s.parts.length) return;
+    const on = row && s.voice && row.voice === s.voice && cfg.capVoices; if (!on) rows.push(row = { voice: s.voice, div: el('div', {}, ...(s.voice && cfg.capVoices ? [voiceTag(s.voice, l.id, i), ' '] : [])) }); else row.div.append(' ');
+    row.div.append(...(s.from ? [tongueTag(s)] : []), ...s.parts.map((p) => {
     if (p.call) { const b = el('button', { type: 'button', className: 'capcall', textContent: p.t, title: `Look up ${p.call} on QRZ.com` + (p.said ? `. Heard as "${p.said}"` : '') }); b.onclick = () => R.call('qrz', p.call); return b; }
     if (!p.fun) return p.t;
     if (!cfg.capFun) return p.said;
     const b = el('button', { type: 'button' }), paint = () => { b.className = p.open ? 'capfun open' : 'capfun'; b.title = p.open ? 'Click to cover it again' : 'Click to see the word that was heard'; if (p.open) { b.textContent = p.said; b.removeAttribute('aria-label'); } else { b.innerHTML = MISHAPS[p.t]; b.setAttribute('aria-label', `swear word, covered by a cartoon: ${p.t}`); } };
     b.onclick = () => { p.open = !p.open; paint(); }; paint();
     return b;
-  }))));
+  }));
+  });
+  n.lastChild.replaceChildren(...rows.map((x) => x.div));
   paintVoices(n);
   if (low) capShow(); else if (!again) $('capNew').hidden = false;
 }
@@ -1189,7 +1197,9 @@ $('capNo').onclick = () => { if (cap.getting) R.call('stopCaptions'); else $('ca
 $('capLess').onclick = () => capSize(-4); $('capMore').onclick = () => capSize(4);
 $('capTall').onclick = () => { capTall = !capTall; $('capTall').textContent = capTall ? 'Shrink' : 'Expand'; $('capTall').setAttribute('aria-pressed', capTall); paintCap(); requestAnimationFrame(capShow); };
 $('capClear').onclick = () => { capLines.clear(); voices.clear(); capLog.replaceChildren(); $('capNew').hidden = true; R.call('forgetVoices'); };
-$('capCopy').onclick = () => navigator.clipboard.writeText([...capLines.values()].map((n) => n.firstChild.textContent + ' UTC  ' + n.line.segs.map((s) => (voices.has(s.voice) ? voiceName(voices.get(s.voice)) + ': ' : '') + s.parts.map((p) => (p.fun && cfg.capFun && !p.open ? `[${p.t}]` : p.fun ? p.said : p.t)).join('')).join(' / ')).join('\n')).then(() => notice('Captions copied.'), () => notice('Could not copy the captions.'));
+const capText = () => [...capLines.values()].map((n) => n.firstChild.textContent + ' UTC  ' + n.line.segs.map((s) => (voices.has(s.voice) ? voiceName(voices.get(s.voice)) + ': ' : '') + s.parts.map((p) => (p.fun && cfg.capFun && !p.open ? `[${p.t}]` : p.fun ? p.said : p.t)).join('')).join(' / ')).join('\n');
+$('capCopy').onclick = () => navigator.clipboard.writeText(capText()).then(() => notice('Captions copied.'), () => notice('Could not copy the captions.'));
+$('capSave').onclick = async () => { if (!capLines.size) return notice('There are no captions to save yet.'); const r = await R.call('saveCaptions', `RigDeck captions, ${new Date().toISOString().slice(0, 10)}${freq() ? `, ${(freq() / 1e6).toFixed(3)} MHz` : ''}\n\n${capText()}\n`); if (r) notice(r.error || `Saved as ${r.saved}.`); };
 $('capNew').onclick = capShow; capLog.onscroll = () => { if (capLow()) $('capNew').hidden = true; };
 $('capDrop').onclick = async () => { const r = await R.call('removeCaptions'); if (r) cfg = r; $('capDrop').hidden = true; };
 

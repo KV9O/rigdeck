@@ -64,7 +64,7 @@
     <div class="capshead"><b>Captions</b><span id="capSay" role="status"></span><span id="capTongue" class="captongue" role="status" hidden><i></i><span></span></span><b id="capCast" class="capcast" hidden title="A broadcast station, not a ham"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 6.5 4.5 15M8 6.5 11.5 15M6 11.5h4M5.3 13.500 9.200 9.300M10.700 13.500 6.800 9.300M5.600 6.800a3.200 3.200 0 0 1 0-4.600M10.400 6.800a3.200 3.200 0 0 0 0-4.600M3.500 8.600a5.800 5.800 0 0 1 0-8.200M12.500 8.600a5.800 5.800 0 0 0 0-8.200"/><circle cx="8" cy="4.500" r="1.300"/></svg><span role="status"></span></b><div id="capWho" class="capwho" hidden><b id="capCount" role="status"></b><span id="capNames"></span></div><span class="gap"></span>
       <button id="capBoost" type="button" class="plain" hidden title="Get the second reader, which makes far fewer mistakes">Sharper captions</button><button id="capTrans" type="button" class="plain" aria-pressed="false" title="Turn speech in other languages into English">Translate</button><span id="capLoad" class="capload" role="img" hidden><canvas width="112" height="36"></canvas><b></b></span>
       <button id="capLess" type="button" class="plain" aria-label="Smaller letters" title="Smaller letters">A−</button><button id="capMore" type="button" class="plain big" aria-label="Larger letters" title="Larger letters">A+</button>
-      <button id="capTall" type="button" class="plain" aria-pressed="false" title="Cover the spectrum with captions">Expand</button><button id="capCopy" type="button" class="plain">Copy</button><button id="capClear" type="button" class="plain">Clear</button></div>
+      <button id="capTall" type="button" class="plain" aria-pressed="false" title="Cover the spectrum with captions">Expand</button><button id="capCopy" type="button" class="plain">Copy</button><button id="capSave" type="button" class="plain" title="Save the captions as a text file">Save</button><button id="capClear" type="button" class="plain">Clear</button></div>
     <div id="capLog" class="caplog" role="log" aria-live="polite" tabindex="0"></div>
     <button id="capNew" type="button" class="solid" hidden>Newest</button>
   </section>
@@ -177,7 +177,7 @@
   <p id="whoSay"></p>
   <div class="whoform"><label>Name<input id="whoFirst" maxlength="20" autocomplete="off" spellcheck="false"></label><label>Call sign<input id="whoName" maxlength="12" autocomplete="off" spellcheck="false" list="whoCalls"></label><datalist id="whoCalls"></datalist>
   <label id="whoJoinRow">Same person as<select id="whoJoin"></select></label></div>
-  <footer><button value="cancel" formnovalidate class="plain">Cancel</button><button type="button" id="whoQrz" class="plain">Open QRZ</button><button value="save" class="solid">Save</button></footer>
+  <footer><button value="cancel" formnovalidate class="plain">Cancel</button><button type="button" id="whoQrz" class="plain">Open QRZ</button><button value="split" id="whoSplit" formnovalidate class="plain" title="Give this line, and others that sound like it, a voice of its own">Split voice</button><button value="save" class="solid">Save</button></footer>
 </form></dialog>
 <dialog id="capGet" class="warn"><form method="dialog">
   <h2>Smart captioning</h2>
@@ -241,6 +241,8 @@
       <p data-smart>Needs about 3 GB of memory. Turn it off if this computer gets slow.</p>
       <label class="check" data-smart><input type="checkbox" id="sCard"><span>Use the graphics card if it is faster</span></label>
       <p data-smart id="cardSay"></p>
+      <label>Separate voices<input type="range" id="sStrict" min="-2" max="2" step="1" aria-describedby="strictSay"></label>
+      <p id="strictSay">Left if one person gets several names, right if different people share one.</p>
       <label data-smart>Processor use<select id="sWork"><option value="2">Full</option><option value="1">Medium</option><option value="0">Light</option></select></label>
       <p data-smart>Full corrects the words while people talk. Light corrects them when a line ends, with far less work.</p>
       <button type="button" id="capDrop" class="key" hidden>Delete the speech files</button>

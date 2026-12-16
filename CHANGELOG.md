@@ -2,6 +2,16 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.9.2](https://github.com/KV9O/rigdeck/releases/tag/v0.9.2) (December 16, 2026)
+
+- **Less work for the processor.** The second reader now reads only the newest words instead of the whole line again and again. In a lab test it worked about a quarter less. Finished captions were exactly as accurate; words still being spoken had slightly more mistakes (22.3% instead of 21.5%) until the line was done.
+- **More ways of spelling a call sign.** "Kilowatt Victor Nine Ocean", "K as in Kilo", single letters and numbers in Spanish, German, French and Italian now become call signs too. Ordinary speech is left alone: no false call signs in 20,000 words.
+- **Listens to the conversation to tell people apart.** "Back to you", "over" and "thanks Bob" are clues to who is talking. They count for less than the sound of the voice.
+- **One person's words stay together.** Parts of a line by one person are shown as one, and two voices with the same call sign are more readily joined.
+- **Split voice.** If two people share a name, click the name on the wrong line and press Split voice. Lines that sound like it move too.
+- **Separate voices.** A slider in Settings. Move it left if one person gets several names, right if different people share one.
+- **Save.** Saves the captions as a text file with times, names and the frequency.
+
 ## [0.9.1](https://github.com/KV9O/rigdeck/releases/tag/v0.9.1) (December 16, 2026)
 
 - **Voices are told apart again.** Version 0.9.0 often took different people for one person, above all in clear or wide sound such as AM and strong signals. In 180 test conversations across six kinds of radio sound, it missed 23 of 432 people; 0.9.1 misses 3.

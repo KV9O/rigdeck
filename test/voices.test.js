@@ -75,3 +75,29 @@ test('voices: people stay apart whatever the radio sounds like', () => {
   }
   assert.ok(lost <= 2, `${lost} of ${people} people were taken for someone else`); assert.ok(extra <= 8, `${extra} extra voices`);
 });
+
+test('voices: what people say helps, and the operator can split, join and choose how strict to be', () => {
+  const { clues } = require('../src/speech/ident'), c = (x) => clues(marks(x));
+  assert.deepEqual(c('W1AW this is KV9O, thanks Bob, back to you'), { over: true, calls: ['W1AW'], names: ['Bob'] });
+  assert.deepEqual(c('My name is Bob and I live in Wisconsin'), { over: false, calls: [], names: [] });
+  for (const x of ['How copy?', 'So over to you Jim.', 'Go ahead', 'Good signal, over']) assert.equal(c(x).over, true, x);
+  for (const x of ['I drove over the hill', 'It is over there by the tree']) assert.equal(c(x).over, false, x);
+  const v = new Voices({ SAME: 0.3, LOW: 0.25 }), a = [], b = []; for (let i = 0; i < 4; i++) { a.push(v.hear(at(0), 4)); b.push(v.hear(at(0, 0.6), 4)); }
+  if (v.list.length === 1) { assert.equal(v.split(b[0]), true); assert.ok(v.list.length >= 2); assert.notEqual(a[0].voice, b[0].voice); v.hear(at(0), 4); assert.notEqual(a[0].voice, b[0].voice, 'and they stay apart');
+    v.join(voice(v, a[0]), voice(v, b[0])); assert.equal(a[0].voice, b[0].voice); }
+  else assert.fail('the two should start as one');
+  v.strict(2); v.strict(0);
+});
+
+test('voices: splitting twice keeps all three apart, and joining takes only the two chosen', () => {
+  const v = new Voices({ SAME: 0.3, LOW: 0.25, STRAY: 0 }), p = [at(0), at(0, 0.6), at(0, 1.1)].map((e) => [0, 1, 2].map(() => v.hear(e, 6))), id = (n) => p[n][0].voice;
+  assert.equal(v.list.length, 1); assert.equal(v.split(p[2][0]), true); if (id(0) === id(1)) v.split(p[1][0]); else v.split(p[2][0]);
+  const n = new Set([0, 1, 2].map(id)).size; assert.ok(n >= 2); for (let i = 0; i < 3; i++) v.hear(at(0), 6); assert.equal(new Set([0, 1, 2].map(id)).size, n, 'more speech does not undo it');
+  const w = new Voices(), a = w.hear(at(0), 6), b = w.hear(at(1), 6), c = w.hear(at(2), 6); w.join(voice(w, a), voice(w, b)); assert.equal(a.voice, b.voice); assert.notEqual(a.voice, c.voice);
+  assert.equal(w.split(b), true); w.join(voice(w, b), voice(w, c)); assert.equal(b.voice, c.voice); assert.notEqual(a.voice, b.voice, 'the third is left alone');
+});
+
+test('voices: giving two voices the same call makes them one', () => {
+  const told = [], c = new Captioner({ open: () => ({}), feed() {}, close() {} }, (m) => told.push(m)), a = c.voices.hear(at(0), 6), b = c.voices.hear(at(1), 6);
+  c.rename(a.voice, 'KV9O', ''); assert.equal(c.voices.list.length, 2); c.rename(b.voice, 'KV9O', ''); assert.equal(c.voices.list.length, 1); assert.equal(a.voice, b.voice); assert.equal(c.voices.list[0].name, 'KV9O');
+});

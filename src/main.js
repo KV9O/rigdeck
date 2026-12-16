@@ -143,7 +143,7 @@ function planCaptions() {
   if (want && !captions.running && !capWhy()) captions.start(speech.dir, d.capVoices ? voiceFile : ''); else if (!want && captions.running) captions.stop();
   const twice = want && d.capSmart && smartAble && second.ready && captions.running;
   if (twice && captions.smart === 'off' && smartFails < 3) captions.startSecond({ dir: second.dir, gpu: d.capCard, wasm: tongues.get('engine').path('wasm') }); else if (!twice && captions.smart !== 'off') captions.stopSecond();
-  captions.tune(d.capTranslate, d.capWork);
+  captions.tune(d.capTranslate, d.capWork, d.capStrict);
   tellCaptions();
 }
 // ---- translation: files for a language are fetched when that language is first heard
@@ -185,6 +185,7 @@ setInterval(() => {
 const { Broadcast } = require('./broadcast');
 const station = new Broadcast((s) => send('station', s));
 captions.on('line', (l) => { capFails = 0; send('caption', l); if (l.done && !l.wait) station.listen(l.segs.map((s) => s.parts.map((p) => p.said ?? p.t).join('')).join('. ')); });
+captions.on('oops', () => notice('RigDeck has heard too little of this voice to separate it. Try again after a few more lines.'));
 captions.on('people', (p) => send('people', p));
 captions.on('again', (a) => send('again', a));
 captions.on('late', (n) => { if (n === 3) notice('This computer is falling behind, so some captions are missing. Close other programs.'); });
@@ -406,6 +407,14 @@ const api = {
   removeCaptions() { if (fetching) return; settings.save({ capOn: false }); captions.stop(); captions.stopSecond(); tongues.all = {}; tongue = null; try { speech.remove(); } catch (e) { notice(`The caption files could not be deleted (${e.code || e.message}).`); } plan(); return settings.forUi(); },
   nameVoice: (id, name, first) => captions.rename(id, String(name || '').toUpperCase().replace(/[^A-Z0-9/]/g, '').slice(0, 12), String(first || '').replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 20)),
   joinVoices: (id, other) => captions.join(id, other),
+  splitVoice: (line, part) => captions.split(line, part),
+  async saveCaptions(text) {
+    const name = `RigDeck-captions-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
+    const { canceled, filePath } = await dialog.showSaveDialog(win, { title: 'Save the captions', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Text', extensions: ['txt'] }] });
+    if (canceled || !filePath) return null;
+    try { await fs.promises.writeFile(filePath, String(text).slice(0, 5e6)); } catch (e) { return { error: `Could not save it there (${e.code}). Choose another folder.` }; }
+    return { saved: path.basename(filePath) };
+  },
   forgetVoices: () => captions.forget(),
   qrz: (call) => { if (isCall(call)) return shell.openExternal('https://www.qrz.com/db/' + encodeURIComponent(call.split('/')[0])).catch(() => {}); },
   noise(nr, strength) { settings.save({ nr, nrStrength: strength }); plan(); return settings.forUi(); },
@@ -487,7 +496,7 @@ const api = {
     const s = settings.data;
     rig.txLimitMs = s.txLimitMin * 60000;
     if (before.capCard !== s.capCard) { cardSaid = null; captions.stopSecond(); } if (before.capSmart !== s.capSmart || before.capCard !== s.capCard) { smartFails = 0; plan(); }
-    if (before.capWork !== s.capWork) plan();
+    if (before.capWork !== s.capWork || before.capStrict !== s.capStrict) plan();
     if (before.capVoices !== s.capVoices && captions.running) { captions.stop(); send('people', { list: [], you: false, over: true }); plan(); }
     if (['tciOn', 'tciPort', 'tciLan'].some((k) => before[k] !== s[k])) await restartTci();
     else if (before.tciTx !== s.tciTx) tci.setAllowTx(s.tciTx);

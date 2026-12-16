@@ -13,6 +13,7 @@ class Captions extends EventEmitter {
       if (p !== this.child) return;
       if (m.t === 'ready') { this.up = true; this.say('on'); this.tune(); }
       else if (m.ask) { if (this.smart === 'on') this.helper.postMessage({ t: 'read', ...m.ask }); }
+      else if (m.oops) this.emit('oops');
       else if (m.late) this.emit('late', m.late);
       else if (m.people) this.emit('people', { list: m.people.map((v) => ({ ...v, id: this.tag(v.id) })), you: m.you });
       else if (m.again) this.emit('again', { id: this.tag(m.again), voices: m.voices.map((v) => v && this.tag(v)) });
@@ -37,13 +38,14 @@ class Captions extends EventEmitter {
   }
   stopSecond() { const p = this.helper; this.helper = null; if (this.smart !== 'off') { this.smart = 'off'; this.tune(); this.emit('state'); } p?.kill(); }
   files(lang, files) { this.helper?.postMessage({ t: 'files', lang, files }); }
-  tune(translate = this.translate, work = this.work ?? 2) { this.translate = translate; this.work = work; this.tell({ t: 'set', smart: this.smart === 'on', translate: !!translate, work }); }
+  tune(translate = this.translate, work = this.work ?? 2, strict = this.strict ?? 0) { this.translate = translate; this.work = work; this.strict = strict; this.tell({ t: 'set', smart: this.smart === 'on', translate: !!translate, work, strict }); }
   // Numbers start again with every new reader, so lines and voices carry its number too.
   tag(id) { return `${this.session}-${id}`; }
   own(id) { const [s, n] = String(id).split('-'); return +s === this.session ? +n : 0; }
   tell(m) { if (this.up && this.child) this.child.postMessage(m); }
   forget() { this.buf = []; this.n = 0; this.tell({ t: 'forget' }); this.emit('people', { list: [], you: false, over: true }); }
   rename(id, name, first) { this.tell({ t: 'name', id: this.own(id), name, first }); }
+  split(line, part) { this.tell({ t: 'split', line: this.own(line), part }); }
   join(id, other) { this.tell({ t: 'join', id: this.own(id), other: this.own(other) }); }
   say(state) { this.state = state; this.emit('state', state); }
   // Sound is passed on in tenths of a second.

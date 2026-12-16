@@ -27,5 +27,6 @@ port.on('message', ({ data: m }) => {
   else if (m.t === 'name') cap.rename(m.id, m.name, m.first);
   else if (m.t === 'set') cap.set(m);
   else if (m.t === 'answer') cap.answer(m.m);
+  else if (m.t === 'split') cap.split(m.line, m.part);
   else if (m.t === 'join') cap.join(m.id, m.other);
 });

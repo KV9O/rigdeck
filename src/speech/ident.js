@@ -54,6 +54,16 @@ function ownName(parts) {
   for (const m of text.matchAll(HERE)) if (FIRST.has(m[1])) take(m[1]);
   return found;
 }
+// What the words say about who is talking: the speaker handed over, so someone else comes next, and the speaker
+// spoke to these calls and names, so is none of them.
+const OVER = /(?:\bover|\bback (?:over )?to you|\bgo ahead|\byour turn|\bhow copy|\bstanding by)[\s.,!?]*$|\b(?:back (?:over )?to|over to|go ahead)\b[^.!?]{1,25}[.!?]?\s*$/i;
+const TO = /\b(?:[Tt]hanks|[Tt]hank you|[Hh]i|[Hh]ello|[Hh]ey|[Gg]ood (?:morning|afternoon|evening|night)|to you|[Bb]ack to|[Oo]ver to|[Rr]oger|[Oo]kay|[Oo]k|OK|[Cc]opy|[Gg]o ahead|73),? (\p{Lu}\p{Ll}+)\b(?! here\b)/gu;
+function clues(parts, own = ownCall(parts), me = ownName(parts)) {
+  const text = parts.map((p) => (p.call ? p.call : p.said ?? p.t)).join(''), calls = new Set(), names = new Set();
+  parts.forEach((p, i) => { if (!p.call) return; const c = p.call.split('/')[0]; if (own ? own.call !== c : OTHER.test(parts[i - 1]?.t ?? '')) calls.add(c); });
+  for (const m of text.matchAll(TO)) if (FIRST.has(m[1]) && m[1] !== me?.name) names.add(m[1]);
+  return { over: OVER.test(text.replace(/\u2019/g, "'")), calls: [...calls], names: [...names] };
+}
 // What a voice has called itself is added up over the whole conversation. A call needs "this is" once or
 // two weaker hints, and a call or name already shown changes only when another was clearly heard more often.
 function best(heard, now, enough, lead) {
@@ -62,4 +72,4 @@ function best(heard, now, enough, lead) {
   return now && heard[now] && top[1] - heard[now] < lead ? now : top[0];
 }
 const bestCall = (v) => best(v.calls, v.name, 2, 2), bestName = (v) => best(v.firsts, v.first, 2, 2);
-module.exports = { ownCall, ownName, bestCall, bestName };
+module.exports = { ownCall, ownName, clues, bestCall, bestName };

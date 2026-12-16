@@ -5,8 +5,8 @@
 // same sound again and corrects the line, while it is being spoken and once more when it is complete.
 const { Voices } = require('./voices');
 const { marks, mend } = require('./calls');
-const { ownCall, ownName } = require('./ident');
-const RATE = 16000, PAUSE = 1.5 * RATE, LONG = 45 * RATE, BEHIND = 8 * RATE, HUSH = 1.2 * RATE, LIMIT = 18 * RATE, TOP = 26 * RATE, LOOK = 0.6, SURE = 0.6, GAP = 0.55, SHORT = 1.5, FORGET = 15 * 60 * RATE, TURN = 0.9;
+const { ownCall, ownName, clues } = require('./ident');
+const RATE = 16000, PAUSE = 1.5 * RATE, LONG = 45 * RATE, BEHIND = 8 * RATE, HUSH = 1.2 * RATE, LIMIT = 18 * RATE, TOP = 26 * RATE, LOOK = 0.6, SURE = 0.6, GAP = 0.55, SHORT = 1.5, FORGET = 15 * 60 * RATE, TURN = 0.9, STEP = 6, STEPS = 12;
 class Captioner {
   // `voiceOf(sound)` describes a voice in numbers; without it captions work, only without colors.
   constructor(engine, say, voiceOf = null, now = () => Date.now() / 1000) {
@@ -14,7 +14,7 @@ class Captioner {
     this.engine = engine; this.say = say; this.voiceOf = voiceOf; this.voices = new Voices();
     this.id = 0; this.late = 0; this.still = 0; this.you = false; this.told = ''; this.said = []; this.fresh();
   }
-  fresh() { this.stream?.close?.(); this.stream = this.engine.open(); this.text = ''; this.n = 0; this.last = 0; this.queue = []; this.waiting = 0; this.sound = []; this.guess = null; this.guessed = 0; this.better = null; this.asked = 0; this.looked = 0; this.heard = null; this.voiced = []; this.from = null; this.spoke = 0; this.miss = 0; this.turn++; }
+  fresh() { this.stream?.close?.(); this.stream = this.engine.open(); this.text = ''; this.n = 0; this.last = 0; this.queue = []; this.waiting = 0; this.sound = []; this.guess = null; this.guessed = 0; this.better = null; this.asked = 0; this.looked = 0; this.heard = null; this.voiced = []; this.from = null; this.spoke = 0; this.miss = 0; this.base = null; this.tries = 0; this.turn++; }
   // `talk` says how much of this sound is a voice, 0 to 1.
   push(x, talk = 0) {
     x.talk = talk; this.queue.push(x); this.waiting += x.length;
@@ -56,13 +56,30 @@ class Captioner {
     return Math.max(0, t !== undefined ? t - 5 : 0, Math.min(a, this.from ?? Infinity));
   }
   ask(key, part, from, to, final) { this.say({ ask: { key, part, f: this.cut(from, to), to, final, translate: this.translate } }); }
-  // While someone is talking: hand over the whole line so far, as often as the second reader can manage.
+  // While someone is talking: hand over the line so far, as often as the second reader can manage and at most
+  // half of the time. Reading costs as much as the sound is long, so in a long line the part up to a pause
+  // is read once more and then left alone until the line is complete.
   look() {
     const now = this.n / RATE; if (!this.work) return;      // light work: only finished lines are read again
     if (this.asked && now - this.asked < 8) return;
     const last = Math.max(this.last, this.spoke);
-    if (now - this.began() < 1.4 || now - this.looked < Math.max(LOOK, this.pace * (this.work === 2 ? 1.2 : 2.5)) * (1 + this.miss) || this.looked * RATE > last + 0.8 * RATE) return;
-    this.asked = this.looked = now; this.ask('now' + this.turn, 'live', this.began(), now, false);
+    const from = this.base ? this.base.to : this.began();
+    if (now - from < (this.base ? 0.8 : 1.4) || now - this.looked < Math.max(LOOK, this.pace * (this.work === 2 ? 2 : 4)) * (1 + this.miss) || this.looked * RATE > last + 0.8 * RATE) return;
+    this.asked = this.looked = now;
+    const at = this.better && now - from > STEP + this.tries ? this.pause(from + 3, now - 0.8, now - from > STEPS) : 0;
+    this.ask((at ? 'cut' : 'now') + this.turn, 'live', from, at || now, false);
+  }
+  // The quietest moment between two times, if it is quiet enough to be a pause. `any` takes it even if it is not.
+  pause(a, b, any) {
+    const loud = []; let t = 0, best = 0, low = Infinity, all = 0, n = 0;
+    for (const x of this.sound) { const z = t + x.length / RATE; if (t >= a && z <= b) { let e = 0; for (const v of x) e += v * v; loud.push([(t + z) / 2, e / x.length]); all += e / x.length; n++; } t = z; }
+    for (let i = 1; i < loud.length - 1; i++) { const e = (loud[i - 1][1] + loud[i][1] + loud[i + 1][1]) / 3; if (e < low) { low = e; best = loud[i][0]; } }
+    return n && (any || low < 0.15 * all / n) ? best : 0;
+  }
+  // Puts a newly read part behind what was settled before.
+  after(m) {
+    const b = this.base; if (!b) return m; const put = (x, y) => (!x || !y ? x || y || '' : `${x.replace(/([^.])\.$/, '$1')} ${y}`);
+    return { ...m, text: put(b.text, m.text), english: b.english || m.english ? put(b.english || b.text, m.english || m.text) : undefined };
   }
   // The line as it stands: what the second reader made of it, then the newest words of the first.
   whole() {
@@ -85,8 +102,9 @@ class Captioner {
     const l = m.final && this.said.find((x) => x.id === m.key), s = l && l.segs[m.part], brief = s && s.brief;
     const good = m.text && m.sure >= (brief ? 0.85 : m.lang === 'en' ? SURE : 0.74) && m.known >= 0.7; if (good && m.final) this.tongue = m.lang;
     if (!m.final) {
-      if (m.key !== 'now' + this.turn) return;
-      this.asked = 0; if (good && (this.text || m.known > 0.9)) { this.better = m; this.miss = 0; this.draw(); } else this.miss = Math.min(3, this.miss + 1);
+      const cut = m.key === 'cut' + this.turn; if (!cut && m.key !== 'now' + this.turn) return;
+      this.asked = 0; if (cut) { if (good && m.lang === this.better?.lang) { this.base = this.better = this.after(m); this.looked = 0; this.tries = 0; this.draw(); } else this.tries += 2; return; }
+      if (good && (this.text || m.known > 0.9)) { this.better = this.after(m); this.miss = 0; this.draw(); } else this.miss = Math.min(3, this.miss + 1);
       return;
     }
     if (!s) return;
@@ -94,14 +112,17 @@ class Captioner {
     // Text lent from the whole line, or a placeholder, goes when nothing certain was read here.
     if (!good && (s.loan || s.parts[0]?.t === '\u2026')) s.parts = [];
     if (good) {
-      const text = m.lang === 'en' ? mend(m.text, this.calls) : m.english || m.text; s.parts = this.learnt(marks(text, l.id)); s.lang = m.lang; s.from = m.lang !== 'en' && m.english ? m.text : undefined; s.raw = m.text;
-      if (s.ticket) this.voices.learn(s.ticket, ownCall(s.parts), ownName(s.parts), l.when);
+      if (m.english) this.learnt(marks(m.text));      // a translator can spoil a spelled call, so it is taken from the original words
+      const text = mend(m.lang === 'en' ? m.text : m.english || m.text, this.calls); s.parts = this.learnt(marks(text, l.id)); s.lang = m.lang; s.from = m.lang !== 'en' && m.english ? m.text : undefined; s.raw = m.text;
+      if (s.ticket) this.voices.learn(s.ticket, ownCall(s.parts), ownName(s.parts), l.when, clues(s.parts));
     }
     this.show(l); this.review(); this.people();
   }
   // The operator switched translation on or off: what is on the screen stays, the next words follow the switch.
-  set(m) { if ('smart' in m) { this.smart = m.smart; if (!m.smart) { this.better = null; this.asked = 0; this.tongue = 'en'; } } if ('work' in m) this.work = m.work; if ('translate' in m) this.translate = m.translate; }
-  show(l) { l.was = l.segs.map((s) => s.ticket?.voice ?? null).join(); this.say({ id: l.id, segs: l.segs.map((s) => ({ parts: s.parts, voice: s.ticket?.voice ?? null, lang: s.lang, from: s.from })), done: true, wait: l.segs.some((s) => s.wait) }); }
+  set(m) { if ('smart' in m) { this.smart = m.smart; if (!m.smart) { this.better = this.base = null; this.asked = 0; this.tongue = 'en'; } } if ('strict' in m) { this.voices.strict(m.strict); this.review(); this.people(); } if ('work' in m) this.work = m.work; if ('translate' in m) this.translate = m.translate; }
+  // Whose each part is. Short parts between two parts of one person are that person's too.
+  whose(l) { const v = l.segs.map((s) => s.ticket?.voice ?? null); return v.map((x, i) => { if (x) return x; const a = v.slice(0, i).findLast(Boolean), b = v.slice(i).find(Boolean); return a && a === b ? a : null; }); }
+  show(l) { const v = this.whose(l); l.was = v.join(); this.say({ id: l.id, segs: l.segs.map((s, i) => ({ parts: s.parts, voice: v[i], lang: s.lang, from: s.from })), done: true, wait: l.segs.some((s) => s.wait) }); }
   // Ends the line. `drop` throws away sound that is still waiting, which belongs to the old station.
   finish(drop = true) {
     const rest = drop ? [] : this.queue, waiting = drop ? 0 : this.waiting;
@@ -126,7 +147,7 @@ class Captioner {
   // More speech can change who said an earlier line. The window is told about every line that changed.
   review() {
     for (const l of this.said) {
-      const now = l.segs.map((s) => s.ticket?.voice ?? null);
+      const now = this.whose(l);
       if (now.join() !== l.was) { l.was = now.join(); this.say({ again: l.id, voices: now }); }
     }
   }
@@ -164,7 +185,7 @@ class Captioner {
     const got = runs.map((x) => {
       const s = span(x); if (s < SHORT) return { ...x, ticket: null };
       const parts = marks(x.text);
-      return { ...x, ticket: this.voices.hear(this.voiceOf(this.cut(x.from - 0.2, Math.min(x.to, x.from + 10) + 0.3)), s, ownCall(parts), ownName(parts), this.now()) };
+      return { ...x, ticket: this.voices.hear(this.voiceOf(this.cut(x.from - 0.2, Math.min(x.to, x.from + 10) + 0.3)), s, ownCall(parts), ownName(parts), this.now(), clues(parts)) };
     }), out = [];
     // Neighbors with the same voice read better as one piece, but only where they were not a separate turn.
     for (const x of got) {
@@ -176,7 +197,7 @@ class Captioner {
   // Tells the window who is in the conversation, when that has changed.
   people() {
     const rude = {}; for (const l of this.said) for (const s of l.segs) if (s.ticket?.voice) rude[s.ticket.voice] = (rude[s.ticket.voice] || 0) + s.parts.filter((p) => p.fun).length;
-    const list = this.voices.list.map((v) => ({ rude: rude[v.id] || 0, silent: !!v.silent, id: v.id, num: v.num, color: v.color, name: v.name, first: v.first, mine: !!(v.mine || v.mineFirst), known: v.lines > 1 || v.seconds > 5 })), t = JSON.stringify([list, this.you]);
+    const list = this.voices.list.map((v) => ({ rude: rude[v.id] || 0, silent: !!v.silent, id: v.id, num: v.num, color: v.color, name: v.name, first: v.first, mine: !!(v.mine || v.mineFirst), known: v.told || v.lines > 1 || v.seconds > 5 })), t = JSON.stringify([list, this.you]);
     if (t !== this.told) { this.told = t; this.say({ people: list, you: this.you }); }
   }
   sent() { if (!this.you) { this.you = true; this.people(); } }
@@ -185,10 +206,13 @@ class Captioner {
     const v = this.voices.list.find((x) => x.id === id); if (!v) return;
     if (name !== v.name) { v.name = name; v.mine = !!name; }
     if (first !== v.first) { v.first = first; v.mineFirst = !!first; }
+    const twin = name && this.voices.list.find((x) => x !== v && x.name === name); if (twin) return this.join(id, twin.id);      // one call, one person
     this.people();
   }
   // The operator says two voices are one person.
   join(id, other) { const a = this.voices.list.find((x) => x.id === id), b = this.voices.list.find((x) => x.id === other); if (!a || !b || a === b) return; this.voices.join(a, b); this.review(); this.people(); }
+  // The operator says one part of a line is someone else.
+  split(line, part) { const l = this.said.find((x) => x.id === line), s = l?.segs[part]; if (!s) return; const t = s.ticket?.voice ? s.ticket : l.segs.slice(0, part).findLast((x) => x.ticket?.voice)?.ticket; if (!t || !this.voices.split(t)) return this.say({ oops: true }); this.review(); this.people(); }
   forget() { this.voices.clear(); this.said = []; this.you = false; this.guess = null; this.still = 0; this.tongue = 'en'; this.calls.clear(); this.people(); }
 }
 module.exports = { Captioner, RATE };

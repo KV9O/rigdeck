@@ -4,6 +4,13 @@
 // that was changed carries the words as heard.
 const SAY = { alpha: 'A', alfa: 'A', bravo: 'B', charlie: 'C', delta: 'D', echo: 'E', foxtrot: 'F', golf: 'G', hotel: 'H', india: 'I', juliet: 'J', juliett: 'J', kilo: 'K', lima: 'L', mike: 'M', november: 'N', oscar: 'O', papa: 'P', quebec: 'Q', romeo: 'R', sierra: 'S', tango: 'T', uniform: 'U', victor: 'V', whiskey: 'W', whisky: 'W', xray: 'X', yankee: 'Y', zulu: 'Z',
   zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', niner: '9' };
+// Words hams use instead of the official alphabet, and numbers in other languages. They are ordinary words
+// too, so they need more company before they count as part of a call.
+const ALSO = Object.fromEntries(('able adam america amsterdam baker baltimore boston canada casablanca charles david denmark dog edison england florida fox france frank george germany guatemala hawaii henry honolulu ' +
+  'ida italy japan john kentucky kilowatt king lincoln london mary mexico nancy nicaragua norfolk norway ocean ontario pacific paul peter portugal queen radio robert sam santiago spain sugar susan sweden ' +
+  'texas tokyo tom union united venezuela victoria virginia washington william xylophone yellow yokohama young zanzibar zebra zed').split(' ').map((w) => [w, w[0].toUpperCase()]));
+const COUNT = { cero: 0, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, null: 0, eins: 1, zwei: 2, zwo: 2, drei: 3, vier: 4, 'f\u00fcnf': 5, sechs: 6, sieben: 7, acht: 8, neun: 9, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, tree: 3, fower: 4, fife: 5 };
+for (const k in COUNT) COUNT[k] = String(COUNT[k]);
 // Only prefixes that countries really use: one letter from this list, two letters, or a digit and a letter.
 const START = '(?:[BFGIKMNRW]|[A-PR-Z][A-Z]|[2-9][A-Z])', CALL = new RegExp(`^${START}\\d{1,2}[A-Z]{1,4}$`);
 const WRITTEN = new RegExp(`^${START}\\d{1,2}[A-Z]{1,4}(?:/[A-Z0-9]{1,3})?$`, 'i');
@@ -28,7 +35,7 @@ function marks(text, seed = 0) {
   });
 }
 // The sign a spoken word stands for in a call: "kilo" is K, "9" is 9.
-const sign = (w) => { const b = w.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''); return SAY[b] || (/^[a-z0-9]$/.test(b) ? b.toUpperCase() : ''); };
+const sign = (w) => { const b = w.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''); return SAY[b] || ALSO[b] || COUNT[b] || (/^[a-z0-9]$/.test(b) ? b.toUpperCase() : ''); };
 // "Kilo Victor 9 Oster" is KV9O when KV9O has been heard in this conversation: all signs but one fit.
 function mend(text, calls) {
   let words = text.split(/\s+/);
@@ -39,20 +46,38 @@ function mend(text, calls) {
   }
   return words.join(' ');
 }
-function spokenCalls(text) {
+// What each word may stand for in a call. `sure` counts words of the official alphabet, `hint` other words
+// and single letters; "K as in kilo" is one word.
+function spell(text) {
   const words = [...text.matchAll(/\S+/g)].map((m) => {
-    const bare = m[0].toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''), one = bare.replace(/-/g, '');
-    const letter = SAY[one] || (/^\d$|^[a-z]$/.test(one) && !/^[ai]\b/.test(m[0]) ? one.toUpperCase() : '') || (/^[a-z]+(-[a-z]+)+$/.test(bare) ? bare.split('-').map((w) => SAY[w] || '?').join('') : '');
-    return { at: m.index, end: m.index + m[0].length, raw: m[0], letter: letter.includes('?') ? '' : letter, spoken: !!SAY[one] || (bare.includes('-') && !!letter), stop: /[,.;!?]$/.test(m[0]) };
+    const raw = m[0], bare = raw.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''), one = bare.replace(/-/g, ''), w = { at: m.index, end: m.index + raw.length, raw, bare, letter: '', sure: 0, hint: 0, also: false };
+    const plain = raw.replace(/[.,;!?]+$/, ''), bits = bare.split('-');
+    if (SAY[one]) { w.letter = SAY[one]; w.sure = +/[A-Z]/.test(w.letter); }
+    else if (ALSO[bare] || COUNT[bare]) { w.letter = ALSO[bare] || COUNT[bare]; w.hint = +!!ALSO[bare]; w.also = true; }
+    else if (bits.length > 1 && bits.every((b) => SAY[b] || (/^[a-z0-9]$/.test(b) && plain === plain.toUpperCase()))) { w.letter = bits.map((b) => SAY[b] || b.toUpperCase()).join(''); w.sure = bits.filter((b) => /[A-Z]/.test(SAY[b])).length; w.hint = bits.filter((b) => /^[a-z]$/.test(b)).length; }
+    else if (/^\d$/.test(bare)) w.letter = bare;
+    else if (/^[a-z]$/.test(bare) && !/^[ai]\b/.test(raw)) { w.letter = bare.toUpperCase(); w.hint = +/^[A-Z]/.test(plain); }
+    else if (/^(?:[A-Z]{2}|[A-Z]{1,2}\d)$/.test(plain)) { w.letter = plain; w.hint = 1; }
+    return w;
   });
-  const out = []; let from = 0;
+  const out = [];
   for (let i = 0; i < words.length; i++) {
-    let best = null, s = '', spoken = 0;
+    const w = words[i], k = /^as$/.test(words[i + 1]?.bare) && /^in$/.test(words[i + 2]?.bare) ? 3 : 0, x = k && words[i + k];
+    if (x && /^[a-z]$/.test(w.bare) && x.bare[0] === w.bare) { out.push({ ...w, end: x.end, raw: x.raw, letter: w.bare.toUpperCase(), sure: 1, hint: 0 }); i += k; } else out.push(w);
+  }
+  return out;
+}
+function spokenCalls(text) {
+  const words = spell(text), out = []; let from = 0;
+  for (let i = 0; i < words.length; i++) {
+    let best = null, s = '', sure = 0, hint = 0, also = false;
     for (let j = i; j < words.length && words[j].letter && s.length < 8; j++) {
-      if (best && spoken >= 2 && /^[AI][,.]?$/.test(words[j].raw)) break;      // "Whiskey One Alpha Whiskey, I changed"
-      s += words[j].letter; spoken += words[j].spoken && /[A-Z]/.test(words[j].letter);
-      if (spoken >= 2 && s.length > 3 && CALL.test(s)) best = { j, s };
-      if (words[j].stop && /[.!?]$/.test(words[j].raw)) break;
+      const w = words[j];
+      if (best && sure >= 2 && /^[AI][,.]?$/.test(w.raw)) break;      // "Whiskey One Alpha Whiskey, I changed"
+      if (best && w.also && (!also || /,$/.test(words[j - 1].raw))) break;      // "Whiskey One Alpha Whiskey, John here"
+      s += w.letter; sure += w.sure; hint += w.hint; also ||= w.also && !!w.hint;
+      if ((sure >= 2 || (sure && hint) || hint >= 3) && s.length > 3 && CALL.test(s)) best = { j, s };
+      if (/[.!?]$/.test(w.raw)) break;
     }
     if (!best) continue;
     const a = words[i].at, b = words[best.j], said = text.slice(a, b.end), tail = /[,.;!?]+$/.exec(said)?.[0] || '';
