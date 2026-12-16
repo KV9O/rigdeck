@@ -27,16 +27,29 @@ function marks(text, seed = 0) {
     return out;
   });
 }
+// The sign a spoken word stands for in a call: "kilo" is K, "9" is 9.
+const sign = (w) => { const b = w.toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''); return SAY[b] || (/^[a-z0-9]$/.test(b) ? b.toUpperCase() : ''); };
+// "Kilo Victor 9 Oster" is KV9O when KV9O has been heard in this conversation: all signs but one fit.
+function mend(text, calls) {
+  let words = text.split(/\s+/);
+  for (const call of calls) for (let i = 0; i + call.length <= words.length; i++) {
+    const got = words.slice(i, i + call.length).map(sign), fit = got.filter((c, n) => c === call[n]).length;
+    if (fit < 3 || fit !== call.length - 1 || (got.every(Boolean) && CALL.test(got.join('')))) continue;
+    words.splice(i, call.length, call + (/[.,?!]+$/.exec(words[i + call.length - 1])?.[0] || ''));
+  }
+  return words.join(' ');
+}
 function spokenCalls(text) {
   const words = [...text.matchAll(/\S+/g)].map((m) => {
     const bare = m[0].toLowerCase().replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, ''), one = bare.replace(/-/g, '');
-    const letter = SAY[one] || (/^\d$|^[a-z]$/.test(one) ? one.toUpperCase() : '') || (/^[a-z]+(-[a-z]+)+$/.test(bare) ? bare.split('-').map((w) => SAY[w] || '?').join('') : '');
+    const letter = SAY[one] || (/^\d$|^[a-z]$/.test(one) && !/^[ai]\b/.test(m[0]) ? one.toUpperCase() : '') || (/^[a-z]+(-[a-z]+)+$/.test(bare) ? bare.split('-').map((w) => SAY[w] || '?').join('') : '');
     return { at: m.index, end: m.index + m[0].length, raw: m[0], letter: letter.includes('?') ? '' : letter, spoken: !!SAY[one] || (bare.includes('-') && !!letter), stop: /[,.;!?]$/.test(m[0]) };
   });
   const out = []; let from = 0;
   for (let i = 0; i < words.length; i++) {
     let best = null, s = '', spoken = 0;
     for (let j = i; j < words.length && words[j].letter && s.length < 8; j++) {
+      if (best && spoken >= 2 && /^[AI][,.]?$/.test(words[j].raw)) break;      // "Whiskey One Alpha Whiskey, I changed"
       s += words[j].letter; spoken += words[j].spoken && /[A-Z]/.test(words[j].letter);
       if (spoken >= 2 && s.length > 3 && CALL.test(s)) best = { j, s };
       if (words[j].stop && /[.!?]$/.test(words[j].raw)) break;
@@ -49,4 +62,4 @@ function spokenCalls(text) {
   if (from < text.length) out.push({ t: text.slice(from) });
   return out;
 }
-module.exports = { marks, isCall: (s) => typeof s === 'string' && WRITTEN.test(s) };
+module.exports = { marks, isCall: (s) => typeof s === 'string' && WRITTEN.test(s), mend };

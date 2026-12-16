@@ -2,6 +2,17 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.9.0](https://github.com/KV9O/rigdeck/releases/tag/v0.9.0) (December 16, 2026)
+
+- **Any of 14 languages, in English.** Smart captioning now understands Arabic, Chinese, Dutch, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese as well as English. Press **Translate** to read them in English while the person is still talking. Click the small tag on a line to see the original words.
+- **See what language it is.** The captions bar names the language being spoken, and shows "Spanish → English" while it translates. If it is a language RigDeck cannot read, it says so.
+- **Far fewer wrong words.** Words still appear about half a second after they are spoken. Now a second, stronger reader checks them about once a second and corrects them on the spot. In a test with recordings of real people, wrong words fell from 14% to 4% with light radio noise, and from 45% to 25% with moderate noise.
+- **One person, one voice.** RigDeck is much less likely to split one person into several voices. In 20 test conversations it made up 2 extra voices, down from 6.
+- **Swear score.** Someone who swears gets a small count and symbol beside their name. All in fun.
+- **No call.** If a station has not been heard giving a call sign for ten minutes, a small gray "no call" appears next to its name, and goes away when one is heard. It is only for information, since RigDeck may have missed it. Broadcast stations never get one.
+- **Graphics card option.** In Settings. RigDeck times your graphics card against the processor and keeps the faster one.
+- The Captions button is now called **Smart captioning**.
+
 ## [0.8.0](https://github.com/KV9O/rigdeck/releases/tag/v0.8.0) (December 16, 2026)
 
 - **Names on voices.** When a voice says "my name is Bob", its label changes from Voice 1 to Bob, and to Bob KV9O once it gives its call sign. Click a label to change either one.

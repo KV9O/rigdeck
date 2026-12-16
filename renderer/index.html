@@ -61,7 +61,8 @@
   </section>
 
   <section id="caps" class="caps" hidden aria-label="Live captions">
-    <div class="capshead"><b>Captions</b><span id="capSay" role="status"></span><b id="capCast" class="capcast" hidden title="A broadcast station, not a ham"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 6.5 4.5 15M8 6.5 11.5 15M6 11.5h4M5.3 13.500 9.200 9.300M10.700 13.500 6.800 9.300M5.600 6.800a3.200 3.200 0 0 1 0-4.600M10.400 6.800a3.200 3.200 0 0 0 0-4.600M3.500 8.600a5.800 5.800 0 0 1 0-8.200M12.500 8.600a5.800 5.800 0 0 0 0-8.200"/><circle cx="8" cy="4.500" r="1.300"/></svg><span role="status"></span></b><div id="capWho" class="capwho" hidden><b id="capCount" role="status"></b><span id="capNames"></span></div><span class="gap"></span>
+    <div class="capshead"><b>Captions</b><span id="capSay" role="status"></span><span id="capTongue" class="captongue" role="status" hidden><i></i><span></span></span><b id="capCast" class="capcast" hidden title="A broadcast station, not a ham"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 6.5 4.5 15M8 6.5 11.5 15M6 11.5h4M5.3 13.500 9.200 9.300M10.700 13.500 6.800 9.300M5.600 6.800a3.200 3.200 0 0 1 0-4.600M10.400 6.800a3.200 3.200 0 0 0 0-4.600M3.500 8.600a5.800 5.800 0 0 1 0-8.200M12.500 8.600a5.800 5.800 0 0 0 0-8.200"/><circle cx="8" cy="4.500" r="1.300"/></svg><span role="status"></span></b><div id="capWho" class="capwho" hidden><b id="capCount" role="status"></b><span id="capNames"></span></div><span class="gap"></span>
+      <button id="capBoost" type="button" class="plain" hidden title="Get the second reader, which makes far fewer mistakes">Sharper captions</button><button id="capTrans" type="button" class="plain" aria-pressed="false" title="Turn speech in other languages into English">Translate</button>
       <button id="capLess" type="button" class="plain" aria-label="Smaller letters" title="Smaller letters">A−</button><button id="capMore" type="button" class="plain big" aria-label="Larger letters" title="Larger letters">A+</button>
       <button id="capTall" type="button" class="plain" aria-pressed="false" title="Cover the spectrum with captions">Expand</button><button id="capCopy" type="button" class="plain">Copy</button><button id="capClear" type="button" class="plain">Clear</button></div>
     <div id="capLog" class="caplog" role="log" aria-live="polite" tabindex="0"></div>
@@ -72,7 +73,7 @@
     <button id="ptt" class="ptt">Transmit</button>
     <button id="micOn" class="key" title="Send this computer's microphone while transmitting">Microphone</button>
     <button id="tune" class="key">Tune antenna</button>
-    <button id="capOn" class="key" aria-pressed="false" title="Show what people are saying as text (C)">Captions</button>
+    <button id="capOn" class="key" aria-pressed="false" title="Show what people are saying as text (C)">Smart captioning</button>
     <span class="gap"></span>
     <label class="tcitx" title="Let other programs connected by TCI transmit"><input type="checkbox" id="tciTx"><span>TCI can transmit</span></label>
     <label class="vol"><span>Speaker</span><input type="range" id="volume" min="0" max="1" step="0.01"></label>
@@ -179,12 +180,13 @@
   <footer><button value="cancel" formnovalidate class="plain">Cancel</button><button type="button" id="whoQrz" class="plain">Open QRZ</button><button value="save" class="solid">Save</button></footer>
 </form></dialog>
 <dialog id="capGet" class="warn"><form method="dialog">
-  <h2>Live captions</h2>
-  <p>RigDeck can write out what people say on the air. It reads English, in voice modes and RADE.</p>
-  <p>It needs a speech file first, <span id="capSize"></span>. That is a one-time download from huggingface.co. After that, captions work without the internet, and nothing you hear leaves this computer.</p>
+  <h2>Smart captioning</h2>
+  <p>RigDeck can write out what people say on the air, in voice modes and RADE. Words appear as they are spoken, then correct themselves.</p>
+  <p id="capMany">It reads English and 13 other languages, and can translate them into English.</p>
+  <p>It needs speech files first, <span id="capSize"></span>. That is a one-time download from huggingface.co and github.com. After that, captions work without the internet, and nothing you hear leaves this computer. Translation fetches about 15 to 35 MB from Mozilla the first time it hears a language.</p>
   <p>Captions make mistakes, above all with weak signals, names and numbers. Do not rely on them for emergencies.</p>
   <div id="capBar" hidden><div class="track plainbar"><i></i></div><p id="capDone" role="status"></p></div>
-  <p class="legal">Speech model: Nemotron by NVIDIA, under the NVIDIA Open Model License.</p>
+  <p class="legal">Speech models: Nemotron by NVIDIA, under the NVIDIA Open Model License, and Cohere Transcribe by Cohere, under Apache 2.0. Translation: Firefox Translations by Mozilla, under MPL 2.0.</p>
   <footer><button type="button" id="capNo" class="plain">Not now</button><button type="button" id="capGo" class="solid">Download</button></footer>
 </form></dialog>
 
@@ -235,7 +237,11 @@
       <p>Click one in the captions to see the word that was heard.</p>
       <label class="check"><input type="checkbox" id="sVoices"><span>Give each voice its own color and name</span></label>
       <p>RigDeck tells voices apart only within one conversation. It stores nothing about them.</p>
-      <button type="button" id="capDrop" class="key" hidden>Delete the speech file</button>
+      <label class="check" data-smart><input type="checkbox" id="sSmart"><span>Read everything twice for fewer mistakes</span></label>
+      <p data-smart>Needs about 3 GB of memory. Turn it off if this computer gets slow.</p>
+      <label class="check" data-smart><input type="checkbox" id="sCard"><span>Use the graphics card if it is faster</span></label>
+      <p data-smart id="cardSay"></p>
+      <button type="button" id="capDrop" class="key" hidden>Delete the speech files</button>
     </fieldset>
     <fieldset class="wide" data-lan><legend>Power amplifier temperature</legend>
       <p>Icom lists no command for this; it shows on the radio's own TEMP meter. Checking asks the radio for unlisted readings and changes nothing.</p>

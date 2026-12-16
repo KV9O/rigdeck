@@ -3,7 +3,7 @@
 const { EventEmitter } = require('node:events');
 const path = require('node:path');
 class Captions extends EventEmitter {
-  constructor(fork) { super(); this.fork = fork; this.state = 'off'; this.buf = []; this.n = 0; }
+  constructor(fork) { super(); this.fork = fork; this.state = 'off'; this.smart = 'off'; this.translate = false; this.buf = []; this.n = 0; }
   get running() { return this.state !== 'off'; }
   start(dir, voices = '') {
     if (this.running) return;
@@ -11,19 +11,37 @@ class Captions extends EventEmitter {
     this.say('loading');
     p.on('message', (m) => {
       if (p !== this.child) return;
-      if (m.t === 'ready') { this.up = true; this.say('on'); }
+      if (m.t === 'ready') { this.up = true; this.say('on'); this.tune(); }
+      else if (m.ask) { if (this.smart === 'on') this.helper.postMessage({ t: 'read', ...m.ask }); }
       else if (m.late) this.emit('late', m.late);
       else if (m.people) this.emit('people', { list: m.people.map((v) => ({ ...v, id: this.tag(v.id) })), you: m.you });
       else if (m.again) this.emit('again', { id: this.tag(m.again), voices: m.voices.map((v) => v && this.tag(v)) });
-      else this.emit('line', { id: this.tag(m.id), segs: m.segs.map((s) => ({ parts: s.parts, voice: s.voice && this.tag(s.voice) })), done: m.done });
+      else this.emit('line', { id: this.tag(m.id), segs: m.segs.map((s) => ({ ...s, voice: s.voice && this.tag(s.voice) })), done: m.done, wait: m.wait });
     });
     p.on('exit', (code) => { if (p !== this.child) return; this.child = null; this.say('off'); this.emit('failed', new Error('The speech reader stopped, code ' + code)); });
     p.postMessage({ t: 'open', dir, voices });
   }
+  // The second reader: slower to start, so the first one does not wait for it.
+  startSecond(o) {
+    if (this.smart !== 'off') return;
+    const p = this.helper = this.fork(path.join(__dirname, 'second.js')); this.smart = 'loading'; this.emit('state');
+    p.on('message', (m) => {
+      if (p !== this.helper) return;
+      if (m.t === 'ready') { this.smart = 'on'; this.tune(); this.emit('second', m.gpu); this.emit('state'); }
+      else if (m.t === 'read') { this.tell({ t: 'answer', m }); this.emit('read', m); }
+      else if (m.t === 'need') this.emit('need', m.lang);
+      else if (m.t === 'trouble' || m.t === 'failed') this.emit('trouble', new Error(m.text), !!m.missing);
+    });
+    p.on('exit', (code) => { if (p !== this.helper) return; this.helper = null; this.smart = 'off'; this.tune(); this.emit('state'); this.emit('lost', new Error('The second reader stopped, code ' + code)); });
+    p.postMessage({ t: 'open', ...o });
+  }
+  stopSecond() { const p = this.helper; this.helper = null; if (this.smart !== 'off') { this.smart = 'off'; this.tune(); this.emit('state'); } p?.kill(); }
+  files(lang, files) { this.helper?.postMessage({ t: 'files', lang, files }); }
+  tune(translate = this.translate) { this.translate = translate; this.tell({ t: 'set', smart: this.smart === 'on', translate: !!translate }); }
   // Numbers start again with every new reader, so lines and voices carry its number too.
   tag(id) { return `${this.session}-${id}`; }
   own(id) { const [s, n] = String(id).split('-'); return +s === this.session ? +n : 0; }
-  tell(m) { if (this.up) this.child.postMessage(m); }
+  tell(m) { if (this.up && this.child) this.child.postMessage(m); }
   forget() { this.buf = []; this.n = 0; this.tell({ t: 'forget' }); this.emit('people', { list: [], you: false, over: true }); }
   rename(id, name, first) { this.tell({ t: 'name', id: this.own(id), name, first }); }
   join(id, other) { this.tell({ t: 'join', id: this.own(id), other: this.own(other) }); }

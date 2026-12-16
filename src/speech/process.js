@@ -19,9 +19,13 @@ port.on('message', ({ data: m }) => {
   else if (m.t === 'audio') {
     if (from !== m.rate) { from = m.rate; down = new Resampler(m.rate, RATE); }
     const f = Float32Array.from(down.process(m.f), (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0));
-    cap.push(m.clean || !clean ? f : cleaner.process(f)); run();      // a slow computer does without the cleaning
+    // Is someone talking? The cleaner can tell; digital voice is silent in between anyway.
+    let sum = 0; for (const v of f) sum += v * v; const loud = Math.sqrt(sum / (f.length || 1)) > 0.003;
+    if (m.clean || !clean) cap.push(f, loud ? 1 : 0); else { const y = cleaner.process(f); cap.push(y, cleaner.talk); } run();      // a slow computer does without the cleaning
   } else if (m.t === 'break') { cleaner.reset(); cap.finish(); if (m.sent) cap.sent(); }
   else if (m.t === 'forget') { cleaner.reset(); cap.finish(); cap.forget(); }
   else if (m.t === 'name') cap.rename(m.id, m.name, m.first);
+  else if (m.t === 'set') cap.set(m);
+  else if (m.t === 'answer') cap.answer(m.m);
   else if (m.t === 'join') cap.join(m.id, m.other);
 });

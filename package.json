@@ -1,8 +1,8 @@
 {
   "name": "rigdeck",
   "productName": "RigDeck",
-  "version": "0.8.0",
-  "description": "Run your Icom, Yaesu or Kenwood radio from your computer, with live captions, an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs",
+  "version": "0.9.0",
+  "description": "Run your Icom, Yaesu or Kenwood radio from your computer, with live captions that translate into English, an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs",
   "author": "KV9O",
   "license": "GPL-3.0-only",
   "private": true,
@@ -33,7 +33,14 @@
       "package.json",
       "!node_modules/@serialport/bindings-cpp/{src,build}",
       "!node_modules/@serialport/bindings-cpp/prebuilds/{android,linux}*",
-      "!node_modules/sherpa-onnx-*/**"
+      "!node_modules/sherpa-onnx-*/**",
+      "!node_modules/onnxruntime-node/{script,lib}",
+      "!node_modules/onnxruntime-node/bin/napi-v6/linux",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/x64/{DirectML,dxcompiler}.dll",
+      "!node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.31.1.dylib",
+      "!node_modules/onnxruntime-node/node_modules",
+      "!node_modules/{adm-zip,global-agent,globalthis,semver,roarr,matcher,serialize-error,boolean,es6-error,detect-node,json-stringify-safe,semver-compare,sprintf-js,type-fest,es-errors,es-define-property,define-properties,define-data-property,object-keys,gopd,has-property-descriptors}"
     ],
     "directories": {
       "output": "dist",
@@ -62,6 +69,10 @@
           "from": "LICENSE",
           "to": "LICENSE.txt"
         }
+      ],
+      "files": [
+        "package.json",
+        "!node_modules/onnxruntime-node/bin/napi-v6/darwin"
       ]
     },
     "nsis": {
@@ -91,7 +102,11 @@
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Used for your microphone when you transmit, and to hear a radio connected by USB.",
         "NSLocalNetworkUsageDescription": "Connects to a radio on your network."
-      }
+      },
+      "files": [
+        "package.json",
+        "!node_modules/onnxruntime-node/bin/napi-v6/win32"
+      ]
     },
     "dmg": {
       "artifactName": "RigDeck-${version}-${arch}.${ext}",
@@ -133,7 +148,8 @@
     "afterPack": "build/after-pack.js",
     "npmRebuild": false,
     "asarUnpack": [
-      "node_modules/@serialport/bindings-cpp/prebuilds/**"
+      "node_modules/@serialport/bindings-cpp/prebuilds/**",
+      "node_modules/onnxruntime-node/bin/**"
     ],
     "electronFuses": {
       "runAsNode": false,
@@ -159,6 +175,7 @@
     ]
   },
   "optionalDependencies": {
+    "onnxruntime-node": "1.31.1",
     "sherpa-onnx-darwin-arm64": "2.0.4",
     "sherpa-onnx-darwin-x64": "2.0.4",
     "sherpa-onnx-win-x64": "2.0.4"

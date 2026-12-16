@@ -59,10 +59,23 @@ of RigDeck. It is downloaded from huggingface.co when you ask for it: Nemotron
 Speech Streaming by NVIDIA, licensed by NVIDIA Corporation under the NVIDIA Open
 Model License, https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
 
+A second reader checks the captions: Cohere Transcribe 2.0 nano by Cohere, under the
+Apache License 2.0, converted to ONNX by the sherpa-onnx project. It is not part of
+RigDeck either, and is downloaded from github.com when you ask for it. It is run by
+ONNX Runtime and its package onnxruntime-node, by Microsoft, under the MIT license.
+
+Translation is by Firefox Translations, https://github.com/mozilla/translations, by
+Mozilla and the Bergamot project, under the Mozilla Public License 2.0,
+https://mozilla.org/MPL/2.0/. The file src/speech/vendor/bergamot-translator.js comes
+from there; its last line was added for RigDeck. The translator and its language files
+are downloaded from Mozilla when a language is first translated.
+
 The voice colors use ResNet34-LM from WeSpeaker, trained on VoxCeleb,
 https://github.com/wenet-e2e/wespeaker, under the Creative Commons Attribution
 4.0 license, https://creativecommons.org/licenses/by/4.0/. It was converted to
-ONNX by the WeSpeaker and sherpa-onnx projects and is otherwise unchanged.
+ONNX by the WeSpeaker and sherpa-onnx projects and is otherwise unchanged. The average
+voice in src/speech/average.json was worked out from recordings in LibriSpeech,
+https://www.openslr.org/12, under the same license. No recording is included.
 
 RigDeck includes Electron, serialport, ws, debug, ms, node-addon-api and
 node-gyp-build under the MIT license. Their license texts are inside the app.

@@ -17,7 +17,7 @@ const { Recorder } = require('./diag');
 const { Stations, goodCall } = require('./freedv');
 const { Cw } = require('./cw/cw');
 const { Captions } = require('./speech/captions');
-const { ModelStore } = require('./speech/model');
+const { ModelStore, SECOND, LANGUAGE } = require('./speech/model');
 const { isCall } = require('./speech/calls');
 const { wpmOf, rawOf, sendMs } = require('./cw/morse');
 
@@ -31,7 +31,7 @@ const dsp = new Dsp();
 const stations = new Stations({ isOnline: () => net.isOnline() });
 const cw = new Cw();
 const captions = new Captions((file) => utilityProcess.fork(file, [], { serviceName: 'RigDeck captions' }));
-let speech, fetching = null, capFreq = 0, capFails = 0;
+let speech, second, fetching = null, capFreq = 0, capFails = 0;
 let cwPage = false, cwUntil = 0, cwFreq = 0, cwSpeeds = [];
 let leaving = null;           // the station list stays connected for a minute after the page is left
 let tape, rade = 0, before = null, radeAt = 0, over = null, ending = null, conv = new Map(), radeSeen = null;
@@ -121,8 +121,11 @@ async function setRade(v) {
 
 // ---- live captions ---------------------------------------------------------
 // They follow the radio by themselves: on in voice modes, quiet while transmitting, a new line on every retune.
+// The second reader needs a 64-bit Windows computer or an Apple chip.
+const smartAble = process.platform === 'win32' || process.arch === 'arm64';
+let cardSaid = null, tongue = null, smartFails = 0, missing = false;
 const capWhy = () => (!rig.online ? 'offline' : rade ? '' : /^CW/.test(modeNow() || '') ? 'cw' : !VOICE.includes(modeNow()) || rig.state.data ? 'data' : '');
-const capInfo = () => ({ on: settings.data.capOn, ready: speech.ready, size: speech.total, state: captions.state, why: capWhy(), sending: !!rig.state.ptt, getting: fetching && { done: fetching.done, total: speech.total } });
+const capInfo = () => ({ on: settings.data.capOn, ready: speech.ready, size: (speech.ready ? 0 : speech.total) + (smartAble && !second.ready ? second.total : 0), better: smartAble ? second.ready : null, smart: captions.smart, missing, translate: settings.data.capTranslate, card: cardSaid, tongue, state: captions.state, why: capWhy(), sending: !!rig.state.ptt, getting: fetching && { done: fetching.done, total: fetching.total, unpack: fetching.unpack } });
 const voiceFile = app.isPackaged ? path.join(process.resourcesPath, 'speech', 'voices.onnx') : path.join(__dirname, '..', 'speech', 'voices.onnx');
 let capSaid = '', talkFreq = 0, talkTimer = null;
 // Moving to another frequency starts a new conversation, and everyone heard so far is forgotten. Small
@@ -130,7 +133,7 @@ let capSaid = '', talkFreq = 0, talkTimer = null;
 function newTalk() {
   clearTimeout(talkTimer);
   if (rig.state.ptt || !freqNow() || Math.abs(freqNow() - talkFreq) <= 1500) return;
-  talkTimer = setTimeout(() => { if (rig.state.ptt || !freqNow() || Math.abs(freqNow() - talkFreq) <= 1500) return; talkFreq = freqNow(); captions.forget(); }, 1000);
+  talkTimer = setTimeout(() => { if (rig.state.ptt || !freqNow() || Math.abs(freqNow() - talkFreq) <= 1500) return; talkFreq = freqNow(); captions.forget(); if (tongue) setTongue(null); }, 1000);
 }
 const tellCaptions = () => { const i = capInfo(), t = JSON.stringify(i); if (t !== capSaid) { capSaid = t; send('captions', i); } };
 function planCaptions() {
@@ -138,13 +141,43 @@ function planCaptions() {
   const d = settings.data, want = d.capOn && rig.online && speech.ready;
   // Once loaded it stays loaded through a visit to another mode, so coming back is instant.
   if (want && !captions.running && !capWhy()) captions.start(speech.dir, d.capVoices ? voiceFile : ''); else if (!want && captions.running) captions.stop();
+  const twice = want && d.capSmart && smartAble && second.ready && captions.running;
+  if (twice && captions.smart === 'off' && smartFails < 3) captions.startSecond({ dir: second.dir, gpu: d.capCard, wasm: tongues.get('engine').path('wasm') }); else if (!twice && captions.smart !== 'off') captions.stopSecond();
+  captions.tune(d.capTranslate);
   tellCaptions();
 }
+// ---- translation: files for a language are fetched when that language is first heard
+const tongues = { all: {}, get(lang) { return this.all[lang] ??= new ModelStore(path.join(app.getPath('userData'), 'speech'), (url, o) => net.fetch(url, o), LANGUAGE[lang]); } };
+const learning = new Map();
+async function learn(lang) {
+  if (learning.has(lang) || !LANGUAGE[lang]) return; learning.set(lang, 'getting'); setTongue(lang, 'getting');
+  try {
+    const engine = tongues.get('engine'), files = tongues.get(lang); await engine.get(() => {}); await files.get(() => {});
+    captions.files(lang, Object.fromEntries(Object.keys(LANGUAGE[lang].parts).map((k) => [k, files.path(k)]))); learning.delete(lang); setTongue(lang, 'on');
+  } catch (e) { diag.error(e); notice('The files for translating could not be downloaded. Check the internet. RigDeck tries again in a minute.'); setTimeout(() => learning.delete(lang), 60000); setTongue(lang, ''); }
+}
+// What the captions bar shows: the language heard, and whether it is being turned into English.
+function setTongue(lang, doing) { tongue = lang ? { lang, doing } : null; tellCaptions(); }
+captions.on('need', learn);
+captions.on('read', (m) => {
+  if (!m.text) return;
+  if (m.sure < (m.lang === 'en' ? 0.6 : 0.74) || m.known < 0.7) { if (m.final && m.lang !== 'en' && m.to > 3) setTongue('?', ''); return; }
+  if (learning.has(m.lang)) return;
+  if (m.final || m.lang === tongue?.lang || m.known > 0.95) setTongue(m.lang, m.english ? 'on' : '');
+});
+captions.on('second', (g) => { smartFails = 0; missing = false; cardSaid = g; if (g) diag.error(new Error('Graphics card test: ' + JSON.stringify(g))); });
+// On Windows the second reader needs Microsoft's runtime, which most computers have but RigDeck may not include.
+captions.on('trouble', (e, lacks) => { diag.error(e); if (lacks) { missing = true; smartFails = 9; } });
+captions.on('lost', (e) => {
+  diag.error(e); tongue = null; if (missing) return tellCaptions(); if (cardSaid === null && settings.data.capCard) { settings.save({ capCard: false }); cardSaid = { failed: true }; notice('The graphics card could not be used for captions, so RigDeck uses the processor.'); }
+  else if (++smartFails === 3) notice('The second reader stopped, so captions are less accurate. Turn captions off and on to try again.');
+  setTimeout(planCaptions, 1500);
+});
 const hearing = () => captions.running && !rig.state.ptt && !capWhy();
 captions.on('state', tellCaptions);
 const { Broadcast } = require('./broadcast');
 const station = new Broadcast((s) => send('station', s));
-captions.on('line', (l) => { capFails = 0; send('caption', l); if (l.done) station.listen(l.segs.map((s) => s.parts.map((p) => p.said ?? p.t).join('')).join('. ')); });
+captions.on('line', (l) => { capFails = 0; send('caption', l); if (l.done && !l.wait) station.listen(l.segs.map((s) => s.parts.map((p) => p.said ?? p.t).join('')).join('. ')); });
 captions.on('people', (p) => send('people', p));
 captions.on('again', (a) => send('again', a));
 captions.on('late', (n) => { if (n === 3) notice('This computer is falling behind, so some captions are missing. Close other programs.'); });
@@ -154,11 +187,12 @@ captions.on('failed', (e) => {
   capFails = 0; settings.save({ capOn: false }); tellCaptions(); notice('Captions stopped. You can turn them on again.');
 });
 async function fetchModel() {
-  if (fetching || speech.ready) return;
+  const need = [speech, ...(smartAble && settings.data.capSmart ? [second] : [])].filter((s) => !s.ready); if (fetching || !need.length) return;
   const stop = new AbortController(); let told = 0;
-  fetching = { stop, done: 0 }; tellCaptions();
+  fetching = { stop, done: 0, total: need.reduce((a, s) => a + s.total, 0) }; tellCaptions();
   try {
-    await speech.get((done) => { fetching.done = done; if (Date.now() - told > 300) { told = Date.now(); tellCaptions(); } }, stop.signal);
+    let before = 0;
+    for (const s of need) { await s.get((done, total, unpack) => { fetching.done = before + done; fetching.unpack = unpack; if (Date.now() - told > 300) { told = Date.now(); tellCaptions(); } }, stop.signal); before += s.total; }
     settings.save({ capOn: true });
   } catch (e) {
     if (!stop.signal.aborted) { diag.error(e); notice(e.code === 'ENOSPC' ? 'There is not enough free space on this computer for captions.' : e.code === 'DAMAGED' ? 'The caption download was damaged. Try again.' : 'The caption download stopped. Check the internet, then turn captions on again to carry on from there.'); }
@@ -357,10 +391,12 @@ const api = {
   cwChoose: (f) => cw.choose(+f || 0),
   captions: () => capInfo(),
   station: () => station.now,
-  setCaptions(on) { if (on && !speech.ready) return; settings.save({ capOn: !!on }); plan(); return settings.forUi(); },
-  getCaptions: () => { fetchModel(); },
+  setCaptions(on) { if (on && !speech.ready) return; smartFails = 0; settings.save({ capOn: !!on }); plan(); return settings.forUi(); },
+  getRuntime: () => shell.openExternal('https://aka.ms/vc14/vc_redist.x64.exe').catch(() => {}),
+  getCaptions: () => { settings.save({ capSmart: smartAble }); fetchModel(); },
+  translate(on) { settings.save({ capTranslate: !!on, ...(on ? { capSmart: true } : {}) }); plan(); tellCaptions(); return settings.forUi(); },
   stopCaptions: () => { fetching?.stop.abort(new Error('Stopped')); },
-  removeCaptions() { if (fetching) return; settings.save({ capOn: false }); captions.stop(); try { speech.remove(); } catch (e) { notice(`The caption files could not be deleted (${e.code || e.message}).`); } plan(); return settings.forUi(); },
+  removeCaptions() { if (fetching) return; settings.save({ capOn: false }); captions.stop(); captions.stopSecond(); tongues.all = {}; tongue = null; try { speech.remove(); } catch (e) { notice(`The caption files could not be deleted (${e.code || e.message}).`); } plan(); return settings.forUi(); },
   nameVoice: (id, name, first) => captions.rename(id, String(name || '').toUpperCase().replace(/[^A-Z0-9/]/g, '').slice(0, 12), String(first || '').replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 20)),
   joinVoices: (id, other) => captions.join(id, other),
   forgetVoices: () => captions.forget(),
@@ -443,6 +479,7 @@ const api = {
     plan();
     const s = settings.data;
     rig.txLimitMs = s.txLimitMin * 60000;
+    if (before.capCard !== s.capCard) { cardSaid = null; captions.stopSecond(); } if (before.capSmart !== s.capSmart || before.capCard !== s.capCard) { smartFails = 0; plan(); }
     if (before.capVoices !== s.capVoices && captions.running) { captions.stop(); send('people', { list: [], you: false, over: true }); plan(); }
     if (['tciOn', 'tciPort', 'tciLan'].some((k) => before[k] !== s[k])) await restartTci();
     else if (before.tciTx !== s.tciTx) tci.setAllowTx(s.tciTx);
@@ -486,6 +523,7 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   speech = new ModelStore(path.join(app.getPath('userData'), 'speech'), (url, o) => net.fetch(url, o));
+  second = new ModelStore(path.join(app.getPath('userData'), 'speech'), (url, o) => net.fetch(url, o), SECOND);
   settings = new Settings(app.getPath('userData'), safeStorage, ['TCI Console', 'IC-7700 Remote'].map((n) => path.join(app.getPath('appData'), n)));
   tape = new Tape(path.join(app.getPath('userData'), 'Recordings'));
   rig.select(settings.data.model);
@@ -512,7 +550,7 @@ app.on('before-quit', (e) => {
   const live = !!rig.lan;
   endTape();
   stations.close();
-  cw.stop(); captions.stop(); fetching?.stop.abort(new Error('Stopped'));
+  cw.stop(); captions.stop(); captions.stopSecond(); fetching?.stop.abort(new Error('Stopped'));
   rig.disconnect();
   tci.stop();
   dsp.stop();

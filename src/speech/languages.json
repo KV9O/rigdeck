@@ -1,0 +1,271 @@
+{
+ "from": "https://firefox-settings-attachments.cdn.mozilla.net/",
+ "engine": [
+  "main-workspace/translations-wasm-v2/a76f9efe-b185-4a7f-9c3b-5f5d216d12e6.zst",
+  1211955,
+  "327fcfc7b7e9d95f6fa0844ebf899cfc05469872ef02d3aef5783182839a6255",
+  "translator.wasm.zst"
+ ],
+ "files": {
+  "ar": {
+   "vocab": [
+    "main-workspace/translations-models-v2/324af319-7174-4574-a0e5-dc047a78aa33.zst",
+    349058,
+    "4e7256a9b84ae2773a5b32a234418d1c111a018b9e1bf2580ad83972d5166687",
+    "vocab.aren.spm.zst"
+   ],
+   "model": [
+    "main-workspace/translations-models-v2/c1fc44d3-7b80-415e-9b74-57c4ee027559.zst",
+    22770191,
+    "beed6b0da7378dfe256a9c0604a0d07dcb2b9ad4ce5295ac1ea6f1c5815eed65",
+    "model.aren.intgemm.alphas.bin.zst"
+   ],
+   "lex": [
+    "main-workspace/translations-models-v2/5fef8e32-9215-4eda-b63d-b4105b9820f6.zst",
+    1623998,
+    "0dc3d51a8e41da0ee6f53784e04b2cd044e20e15f15b09aa9c1d96047de803b4",
+    "lex.50.50.aren.s2t.bin.zst"
+   ]
+  },
+  "de": {
+   "vocab": [
+    "main-workspace/translations-models-v2/3187809f-ec68-4da1-8149-f9c4b0f36644.zst",
+    352776,
+    "688bd61fce9ff1a1f93b81f0f039f9a850a3f345b0a82e044a743ff48b71ffbc",
+    "vocab.deen.spm.zst"
+   ],
+   "lex": [
+    "main-workspace/translations-models-v2/87ba9213-f69e-4e31-9251-aa2e297d1f26.zst",
+    1953706,
+    "a308bd1cae2bf372a352d2e37b9ba286616d2cf386d14bdf848b54f8eb1d7408",
+    "lex.50.50.deen.s2t.bin.zst"
+   ],
+   "model": [
+    "main-workspace/translations-models-v2/172680a0-ffd1-4c00-8b35-216898c4f462.zst",
+    21611407,
+    "1a1d3db174f2e555a2d5d11abc303cc839a84dace2de1dcc46d65e3a217d3a7c",
+    "model.deen.intgemm.alphas.bin.zst"
+   ]
+  },
+  "el": {
+   "vocab": [
+    "main-workspace/translations-models-v2/53623f92-6485-4edd-ae6f-bb05dc2d002c.zst",
+    347452,
+    "73d30af1a6337f143bb42bc524b0b7edab17fdfc5934854caf26e4a44179ac3b",
+    "vocab.elen.spm.zst"
+   ],
+   "model": [
+    "main-workspace/translations-models-v2/17323a6c-24c0-41de-84ab-58643b4fb635.zst",
+    12486138,
+    "4681858a46f90c22fc02d89fc97c26a9301ac68f2ba21363c265fd0e846e9a4f",
+    "model.elen.intgemm.alphas.bin.zst"
+   ],
+   "lex": [
+    "main-workspace/translations-models-v2/41fb8a5c-6652-4c09-a3a4-8a2b81d73bde.zst",
+    1361262,
+    "82779368ff54c53cdaee7fedd47f6afd28cfb156ae34bf413f53c1731c789b07",
+    "lex.50.50.elen.s2t.bin.zst"
+   ]
+  },
+  "es": {
+   "lex": [
+    "main-workspace/translations-models-v2/64f16997-3cf3-4cc8-a069-b143760b1173.zst",
+    1880457,
+    "5c3aae52d8fddeb2e09098171cdecf059ea453474633edcebc77375b04cbcaee",
+    "lex.50.50.esen.s2t.bin.zst"
+   ],
+   "vocab": [
+    "main-workspace/translations-models-v2/2239f64b-dfc4-41c1-9e06-d532dce7b246.zst",
+    348996,
+    "76b9ef220b22cec379f097852ca6312cabf065d5ddfb05149d5af31aa050ec22",
+    "vocab.esen.spm.zst"
+   ],
+   "model": [
+    "main-workspace/translations-models-v2/fccccf6a-6d29-407d-82a5-0cf73b23d892.zst",
+    22849210,
+    "7d1a512f3d3c420a0d87e52dccf6c83bf7eba7f4c54608824d3f86b757993a3e",
+    "model.esen.intgemm.alphas.bin.zst"
+   ]
+  },
+  "fr": {
+   "lex": [
+    "main-workspace/translations-models-v2/7238348a-b118-40f8-9e17-327fb54b2dc8.zst",
+    1959170,
+    "97d54df5179b2c7909eb075367765829f6a17ac2304ba3dba28accff09fe26e2",
+    "lex.50.50.fren.s2t.bin.zst"
+   ],
+   "model": [
+    "main-workspace/translations-models-v2/3a84a714-bfc7-4e52-81a1-b08d5d9421d2.zst",
+    22712124,
+    "aba908645fa802706cf9ab0bcbf95a6b1ff1281e65402c9225893c923bd73f9a",
+    "model.fren.intgemm.alphas.bin.zst"
+   ],
+   "vocab": [
+    "main-workspace/translations-models-v2/671f09a0-12a2-436e-94d8-2575a4594c2a.zst",
+    348946,
+    "61c982758a3e7dc880a8dbc11aaf0fb04a1e4f5d2d7a36ee11bc419323f2ca80",
+    "vocab.fren.spm.zst"
+   ]
+  },
+  "it": {
+   "model": [
+    "main-workspace/translations-models-v2/24527d9a-7ab8-40e3-a240-f894e0244371.zst",
+    22858815,
+    "5d3d5a8c463cd9f3a35d99d72165281f66c4637d5297c15418fe1e7cda49856a",
+    "model.iten.intgemm.alphas.bin.zst"
+   ],
+   "vocab": [
+    "main-workspace/translations-models-v2/352a4445-9c4b-43df-a292-c76cb040f428.zst",
+    346942,
+    "ad75fd13305e6dc6ec6cc95e43fbb3cb2fe8b7ea60332f195785541325555db8",
+    "vocab.iten.spm.zst"
+   ],
+   "lex": [
+    "main-workspace/translations-models-v2/6a146710-1ffc-415e-995e-18588e56f40d.zst",
+    1878098,
+    "b5855a724527cb0a41dbe0b83de9682a389dab2300904ab84c2a12f4e9056c2e",
+    "lex.50.50.iten.s2t.bin.zst"
+   ]
+  },
+  "ja": {
+   "model": [
+    "main-workspace/translations-models-v2/74c6f502-909a-4683-a5f3-e1283ad086a9.zst",
+    31973916,
+    "dadb385632174c77ab57c130c9e3cab1cd1a6874fe85b799a8b0af439fe78c91",
+    "model.jaen.intgemm.alphas.bin.zst"
+   ],
+   "vocab": [
+    "main-workspace/translations-models-v2/9c331ae2-c079-425a-908b-c1a3192dcfaa.zst",
+    617539,
+    "f41f32e36f879643a47fedbd0616fa12f416da62e23af8620ee4fc7705217acc",
+    "vocab.jaen.spm.zst"
+   ],
+   "lex": [
+    "main-workspace/translations-models-v2/55f9a9f0-891f-448b-85b7-d62488b45b1e.zst",
+    3359102,
+    "571403c44adfa4d545e9e4d537e0e7e56ab6bc3858669db7545c70b0bf39f31e",
+    "lex.50.50.jaen.s2t.bin.zst"
+   ]
+  },
+  "ko": {
+   "model": [
+    "main-workspace/translations-models-v2/f4de8251-2ac0-4a4d-b0d4-d229ef050314.zst",
+    31458175,
+    "439031098a88a1975b0d3bfaccf99ea5a6c8448345a54e64ac9e1f032af07e7f",
+    "model.koen.intgemm.alphas.bin.zst"
+   ],
+   "lex": [
+    "main-workspace/translations-models-v2/fbd16dc3-f550-4754-9b0b-ba88120ff8cc.zst",
+    3119058,
+    "e09289af785ede03003a4ba0671095711211e203a0c10b966be0bb61d7c62010",
+    "lex.50.50.koen.s2t.bin.zst"
+   ],
+   "vocab": [
+    "main-workspace/translations-models-v2/38107fa5-ef4b-4eb8-b6a7-8ef468b61121.zst",
+    595536,
+    "0ada2b1c9fde85c727ee88d702d1444f9ae427fa85a5bc269035b936ba4a6673",
+    "vocab.koen.spm.zst"
+   ]
+  },
+  "nl": {
+   "model": [
+    "main-workspace/translations-models-v2/930af1f1-d3de-4e83-852c-81ffe530b8f1.zst",
+    22001741,
+    "4337cb340c250f93360af3449e32cbfe059d9ba655ac1f2226d16180b93e8bac",
+    "model.nlen.intgemm.alphas.bin.zst"
+   ],
+   "lex": [
+    "main-workspace/translations-models-v2/a74e89d6-f632-4f28-8218-450968b2e35c.zst",
+    1974176,
+    "1d739818fbc6bc2afeea12ecd382bfd22c5ec9847e26910080ef759ef5e047ce",
+    "lex.50.50.nlen.s2t.bin.zst"
+   ],
+   "vocab": [
+    "main-workspace/translations-models-v2/42020f06-3938-4cc4-952d-94acc032e5f0.zst",
+    349477,
+    "4e9d279e681372a4dd9b81a737a5a06692d08ed1ecad3b58067e0576e838e5cc",
+    "vocab.nlen.spm.zst"
+   ]
+  },
+  "pl": {
+   "lex": [
+    "main-workspace/translations-models-v2/bf697ced-51fc-43c9-8600-51d7e2109505.zst",
+    1809189,
+    "9ba237b1684337cd937e20205d2947fec2db65c08fa17b555e52236e87a41b09",
+    "lex.50.50.plen.s2t.bin.zst"
+   ],
+   "vocab": [
+    "main-workspace/translations-models-v2/a28acc03-8d4b-468e-a781-67f395ce66c6.zst",
+    351738,
+    "7926a0be1849310fe58241d9b9539fe65f796dffcc7a8c52daa4a78234ebb2c0",
+    "vocab.plen.spm.zst"
+   ],
+   "model": [
+    "main-workspace/translations-models-v2/5e139d66-ff65-435b-8b43-3602b0b492cf.zst",
+    21997629,
+    "bac2aaa11d0dd40aae999929702b3e97dd4c6e8780920a55edb58b40705593e5",
+    "model.plen.intgemm.alphas.bin.zst"
+   ]
+  },
+  "pt": {
+   "lex": [
+    "main-workspace/translations-models-v2/35d7b065-8aca-4f7e-82dd-9b2cc287a7f6.zst",
+    1850036,
+    "30d224e25a2e1bdc3aa31af7398f4e317d96d71d463efe3284d4aef230f951c7",
+    "lex.50.50.pten.s2t.bin.zst"
+   ],
+   "model": [
+    "main-workspace/translations-models-v2/193c17c2-1c17-4fd3-b810-7de7d376a4ea.zst",
+    22030075,
+    "f2543035eb4e0cf7814d373e7ae69a10d6b48bdcb47121b372ae7b796bbdf9e6",
+    "model.pten.intgemm.alphas.bin.zst"
+   ],
+   "vocab": [
+    "main-workspace/translations-models-v2/ae51a6b3-800f-4198-8b27-c805216f1979.zst",
+    348792,
+    "5b2ef32ade5c06aa3503186dc8c73e0ff21374e097a071f04d73f8bb1ab0e052",
+    "vocab.pten.spm.zst"
+   ]
+  },
+  "vi": {
+   "lex": [
+    "main-workspace/translations-models-v2/21949f07-8131-4ccb-8b47-3c8ad47371cf.zst",
+    1420635,
+    "58e1e76d4c74e19ada9e24a571104090b09df3cc785cfabbbb20f878bfe4bd56",
+    "lex.50.50.vien.s2t.bin.zst"
+   ],
+   "model": [
+    "main-workspace/translations-models-v2/39fe7f77-a90a-4954-b9d3-801e9a7e2049.zst",
+    12760071,
+    "eb86a2f722748313dc709baf74f8fdbcf75c1cd772d2d463d0f63d370addd495",
+    "model.vien.intgemm.alphas.bin.zst"
+   ],
+   "vocab": [
+    "main-workspace/translations-models-v2/58727ad3-0e4c-4eec-ad0e-26a0f6e3c6f0.zst",
+    318635,
+    "5d23256e5834fa7dbab6ad4c6a33f7482a4c3431b08e4ba10c3d9b79368cd9cb",
+    "vocab.vien.spm.zst"
+   ]
+  },
+  "zh": {
+   "vocab": [
+    "main-workspace/translations-models-v2/369efa59-d98e-4aa9-8a91-363ba16c3ba7.zst",
+    611595,
+    "4f9c18c3665d995845a4e3ff71476a881a2c4257a5caf88a042237f4d1f14e58",
+    "vocab.zhen.spm.zst"
+   ],
+   "lex": [
+    "main-workspace/translations-models-v2/a2261cbe-7fe7-498d-a128-c08d918b42fc.zst",
+    3427789,
+    "59d9e4341d8cd4403ea1d12fc54c6100c4f25a7529df1f21f3d35952808e7d45",
+    "lex.50.50.zhen.s2t.bin.zst"
+   ],
+   "model": [
+    "main-workspace/translations-models-v2/8bb74789-fad9-40e0-8f49-d3e017106138.zst",
+    32186434,
+    "37af47d465cd0bfdf5cf3c6452e860c6682519a7109f86c33cf5f332a3f4cfa4",
+    "model.zhen.intgemm.alphas.bin.zst"
+   ]
+  }
+ }
+}

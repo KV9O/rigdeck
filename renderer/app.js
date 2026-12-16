@@ -1046,7 +1046,7 @@ $('openSettings').onclick = () => {
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
   $('sCall').value = cfg.call;
-  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('capDrop').hidden = !cap.ready;
+  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; paintCard(); $('capDrop').hidden = !cap.ready;
   $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
   if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
   $('settings').returnValue = ''; $('settings').showModal();
@@ -1054,7 +1054,7 @@ $('openSettings').onclick = () => {
 $('settings').onclose = async () => {
   if ($('settings').returnValue !== 'save') return;
   const old = cfg;
-  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked }); capRedo();
+  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked }); capRedo();
   if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
   if (old.speaker !== cfg.speaker) out?.setSinkId(cfg.speaker).catch(() => notice('Could not switch to that speaker.'));
   paintCfg();
@@ -1067,6 +1067,11 @@ const capLines = new Map(), capLog = $('capLog'), capLow = () => capLog.scrollHe
 const voices = new Map(), COLORS = ['#8fd0ff', '#ffd27a', '#b5e88c', '#ffadc9', '#c8b5ff', '#ffb27d', '#7fe0cf', '#efeb90', '#ff9d94', '#aebfff', '#dcc09a', '#e6a6ff',
   '#4fa3e8', '#d99a1e', '#6fbf3f', '#f0619a', '#9474f0', '#e8772e', '#2fb3a0', '#c9c23a', '#e8554a', '#6f8cf5', '#b08a52', '#c45fe6'];
 let people = { list: [], you: false };
+// How many swear words, and what that has done to the radio.
+const RANKS = [[20, '☢️', 'Full meltdown'], [10, '🔥', 'Radio on fire'], [5, '💥', 'Blown fuse'], [2, '⚡', 'Sparks flying'], [1, '💨', 'Slightly singed']];
+const rudeTag = (n) => { const [, icon, rank] = RANKS.find(([x]) => n >= x); return el('span', { className: 'caprude', textContent: `${icon}${n}`, title: `${rank}: ${n} swear word${n === 1 ? '' : 's'} so far` }); };
+const quietTag = () => el('span', { className: 'capquiet', textContent: 'no call', title: 'No call sign heard for a while. RigDeck may have missed it.' });
+const TONGUES = { ar: 'Arabic', de: 'German', el: 'Greek', en: 'English', es: 'Spanish', fr: 'French', it: 'Italian', ja: 'Japanese', ko: 'Korean', nl: 'Dutch', pl: 'Polish', pt: 'Portuguese', vi: 'Vietnamese', zh: 'Chinese' };
 const voiceName = (v) => [v.first, v.name].filter(Boolean).join(' ') || 'Voice ' + v.num;
 const voiceTag = (id) => { const b = el('button', { type: 'button', className: 'capname' }); b.dataset.v = id; b.onclick = () => askWho(b.dataset.v); return b; };
 function paintVoices(root = capLog) {
@@ -1076,10 +1081,10 @@ function paintPeople() {
   const shown = people.list.filter((v) => v.known || v.name || v.first), n = shown.length + (people.you ? 1 : 0);
   $('capWho').hidden = !n || !cfg.capVoices; $('capCount').textContent = n === 1 ? '1 person' : n + ' people';
   $('capCount').title = 'Counted by voice, so it can be off by one or two';
-  $('capNames').replaceChildren(...shown.map((v) => el('span', {}, voiceTag(v.id))), ...(people.you ? [el('span', { className: 'you', textContent: cfg.call ? `${cfg.call} (you)` : 'You' })] : []));
+  $('capNames').replaceChildren(...shown.map((v) => el('span', {}, voiceTag(v.id), ...(v.silent && $('capCast').hidden ? [quietTag()] : []), ...(v.rude && cfg.capFun ? [rudeTag(v.rude)] : []))), ...(people.you ? [el('span', { className: 'you', textContent: cfg.call ? `${cfg.call} (you)` : 'You' })] : []));
   paintVoices($('capNames'));
 }
-const paintCast = (s) => { $('capCast').hidden = !s; $('capCast').lastChild.textContent = s ? s.name || 'Broadcast station' : ''; };
+const paintCast = (s) => { $('capCast').hidden = !s; $('capCast').lastChild.textContent = s ? s.name || 'Broadcast station' : ''; paintPeople(); };
 R.onStation(paintCast); R.call('station').then(paintCast);
 let asking = null;
 function askWho(id) {
@@ -1105,6 +1110,16 @@ R.onPeople((p) => {
 });
 // An earlier line turned out to be someone else.
 R.onAgain((a) => { const n = capLines.get(a.id); if (!n) return; const low = capLow(); a.voices.forEach((v, i) => { if (n.line.segs[i]) n.line.segs[i].voice = v; }); capLine(n.line, true); if (low) capShow(); });
+// A translated line carries a small tag; clicking it shows the words as they were spoken.
+function tongueTag(s) {
+  const b = el('button', { type: 'button', className: 'capfrom' }), paint = () => { b.textContent = s.open ? `${s.from} →` : s.lang.toUpperCase(); b.title = s.open ? 'Click to hide the original' : `Translated from ${TONGUES[s.lang]}. Click to see the original.`; };
+  b.onclick = () => { s.open = !s.open; paint(); }; paint(); return b;
+}
+function paintCard() {
+  for (const n of document.querySelectorAll('[data-smart]')) n.hidden = cap.better === null;
+  const c = cap.card; $('cardSay').hidden = cap.better === null;
+  $('cardSay').textContent = !c ? 'RigDeck times both on this computer and keeps the faster one.' : c.failed || c.error ? 'This graphics card did not work for captions. The processor is used.' : c.used ? `In use: ${(c.cpu / c.card).toFixed(1)} times as fast as the processor here.` : 'The processor is as fast or faster on this computer, so it is used.';
+}
 const capShow = () => { capLog.scrollTop = capLog.scrollHeight; $('capNew').hidden = true; };
 function capLine(l, again) {
   const low = capLow();
@@ -1114,7 +1129,7 @@ function capLine(l, again) {
     if (capLines.size > 400) { const [k, old] = capLines.entries().next().value; old.remove(); capLines.delete(k); }
   }
   n.line = l; n.className = l.done ? '' : 'now';
-  n.lastChild.replaceChildren(...l.segs.map((s) => el('div', {}, ...(s.voice && cfg.capVoices ? [voiceTag(s.voice), ' '] : []), ...s.parts.map((p) => {
+  n.lastChild.replaceChildren(...l.segs.map((s) => el('div', { hidden: !s.parts.length }, ...(s.voice && cfg.capVoices ? [voiceTag(s.voice), ' '] : []), ...(s.from ? [tongueTag(s)] : []), ...s.parts.map((p) => {
     if (p.call) { const b = el('button', { type: 'button', className: 'capcall', textContent: p.t, title: `Look up ${p.call} on QRZ.com` + (p.said ? `. Heard as "${p.said}"` : '') }); b.onclick = () => R.call('qrz', p.call); return b; }
     if (!p.fun) return p.t;
     if (!cfg.capFun) return p.said;
@@ -1129,15 +1144,24 @@ const capRedo = () => { for (const n of capLines.values()) capLine(n.line); pain
 function paintCap() {
   const on = cap.on && cap.ready, mb = (n) => Math.round(n / 1e6);
   $('capOn').classList.toggle('on', on); $('capOn').setAttribute('aria-pressed', on);
-  $('capOn').textContent = cap.getting ? `Captions ${Math.floor(100 * cap.getting.done / cap.getting.total)}%` : 'Captions';
+  $('capOn').textContent = cap.getting ? `Getting ${Math.floor(100 * cap.getting.done / cap.getting.total)}%` : 'Smart captioning';
   const was = $('caps').hidden; $('caps').hidden = !on; document.querySelector('main').classList.toggle('captall', on && capTall); document.body.classList.toggle('capped', on); if (was && on) requestAnimationFrame(capShow);
   $('capSay').textContent = cap.why === 'cw' ? 'Captions are for voice. For Morse, open the CW page.' : cap.why === 'data' ? 'Waiting for a voice mode' : cap.state === 'loading' ? 'Starting…' : cap.state !== 'on' ? '' : cap.sending ? 'Paused while you transmit' : 'Listening';
   $('capSay').classList.toggle('live', cap.state === 'on' && !cap.why && !cap.sending);
+  const t = cap.state === 'on' && !cap.why && cap.smart === 'on' ? cap.tongue : null, name = t && (TONGUES[t.lang] || 'Unrecognized language');
+  $('capTongue').hidden = !t; $('capTongue').classList.toggle('busy', !!t && !!t.doing && cap.translate);
+  $('capTongue').lastChild.textContent = !t ? '' : t.doing === 'getting' ? `Getting ${name}…` : t.doing === 'on' && cap.translate ? `${name} → English` : name;
+  $('capTongue').title = t?.lang === '?' ? 'RigDeck hears speech in a language it cannot read yet' : t?.doing && cap.translate ? 'Translating into English on this computer' : 'The language being spoken';
+  $('capTrans').hidden = $('capBoost').hidden = true; if (cap.better) $('capTrans').hidden = false; if (cap.better === false || (cap.better && cap.missing)) $('capBoost').hidden = false;
+  $('capBoost').title = cap.missing ? 'Windows lacks a free file from Microsoft that the second reader needs. Click to get it.' : 'Get the second reader, which makes far fewer mistakes';
+  $('capTrans').setAttribute('aria-pressed', !!cap.translate); $('capTrans').classList.toggle('lit', !!cap.translate); $('capTrans').textContent = cap.translate ? 'Translate: on' : 'Translate: off';
+  if (cap.better !== null && cap.state === 'on' && !cap.why && !cap.sending && cap.smart === 'loading') $('capSay').textContent = 'Listening, second reader starting…';
+  $('capMany').hidden = cap.better === null; if ($('settings').open) paintCard();
   if (cap.state !== 'on') capLog.querySelectorAll('.now').forEach((n) => { n.className = ''; });
   capLog.style.fontSize = cfg.capSize + 'px';
   $('capSize').textContent = `about ${mb(cap.size)} MB`;
   $('capBar').hidden = !cap.getting; $('capGo').textContent = cap.getting ? 'Hide' : 'Download'; $('capNo').textContent = cap.getting ? 'Stop' : 'Not now';
-  if (cap.getting) { const p = 100 * cap.getting.done / cap.getting.total; $('capBar').querySelector('i').style.cssText = `--red:100%;clip-path:inset(0 ${100 - p}% 0 0)`; $('capDone').textContent = `${mb(cap.getting.done)} of ${mb(cap.getting.total)} MB. Press Hide to keep using the radio. Captions start by themselves when it is done.`; }
+  if (cap.getting) { const p = 100 * cap.getting.done / cap.getting.total; $('capBar').querySelector('i').style.cssText = `--red:100%;clip-path:inset(0 ${100 - p}% 0 0)`; $('capDone').textContent = cap.getting.unpack != null ? `Unpacking, ${Math.floor(100 * cap.getting.unpack)}%. Press Hide to keep using the radio.` : `${mb(cap.getting.done)} of ${mb(cap.getting.total)} MB. Press Hide to keep using the radio. Captions start by themselves when it is done.`; }
 }
 R.onCaptions((c) => { const got = cap.getting && !c.getting; cap = c; paintCap(); if (got && $('capGet').open) $('capGet').close(); });
 R.onCaption(capLine);
@@ -1146,7 +1170,8 @@ async function capTurn() {
   const r = await R.call('setCaptions', !cap.on); if (r) cfg = r; paintCap();
 }
 async function capSize(by) { cfg = await R.call('save', { capSize: clamp(cfg.capSize + by, 14, 56) }); const low = capLow(); paintCap(); if (low) capShow(); }
-$('capOn').onclick = capTurn;
+$('capOn').onclick = capTurn; $('capBoost').onclick = () => { if (!cap.missing) return $('capGet').showModal(); R.call('getRuntime'); notice('Your browser is getting a free file from Microsoft. Run it, then turn Smart captioning off and on.'); };
+$('capTrans').onclick = async () => { const r = await R.call('translate', !cap.translate); if (r) cfg = r; };
 $('capGo').onclick = () => { if (cap.getting) $('capGet').close(); else R.call('getCaptions'); };
 $('capNo').onclick = () => { if (cap.getting) R.call('stopCaptions'); else $('capGet').close(); };
 $('capLess').onclick = () => capSize(-4); $('capMore').onclick = () => capSize(4);

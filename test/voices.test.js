@@ -17,7 +17,7 @@ test('voices: each person keeps one number, and short speech names nobody new', 
   v.clear(); const c = v.hear(at(3), 5); assert.equal(voice(v, c).num, 1); assert.notEqual(c.voice, a.voice, 'old lines keep their own voice');
 });
 test('voices: an early mistake is put right, and what the operator joined stays joined', () => {
-  const v = new Voices(), odd = at(0, 2), a = v.hear(at(0), 4), b = v.hear(odd, 4); assert.notEqual(a.voice, b.voice);
+  const v = new Voices({ SAME: 0.5, STRAY: 0 }), odd = at(0, 2), a = v.hear(at(0), 4), b = v.hear(odd, 4); assert.notEqual(a.voice, b.voice);
   for (const x of [0.6, 1, 1.4]) v.hear(at(0, x), 6);
   assert.equal(a.voice, b.voice, 'more speech showed they are one person');
   const w = new Voices(), p = w.hear(at(0), 4), q = w.hear(at(1), 4); w.join(voice(w, p), voice(w, q)); w.hear(at(2), 4); assert.equal(p.voice, q.voice); assert.equal(w.list.length, 2);
@@ -45,7 +45,7 @@ test('names: a first name counts only when the speaker gives it as their own', (
   for (const t of ['Thanks Bob, good to hear you', 'Your name is Bob, right?', 'Is this Bob?', "This is Bob's radio", 'This is Wisconsin', "I'm Good", 'Back to you Bob', 'His name is Bob', 'My name is not important', 'This is KV9O', 'Is Bob here?', 'My name is spelled wrong']) assert.equal(name(t), null, t);
 });
 test('names: a wrong one is corrected, two voices never share a call, and the operator has the last word', () => {
-  const v = new Voices(), a = v.hear(at(0), 4), b = v.hear(at(1), 4), hear = (who, call, sure = 2, first = null) => v.hear(at(who), 4, call && { call, sure }, first && { name: first, sure: 2 }), A = () => voice(v, a), B = () => voice(v, b);
+  const v = new Voices({ SAME: 0.5, STRAY: 0 }), a = v.hear(at(0), 4), b = v.hear(at(1), 4), hear = (who, call, sure = 2, first = null) => v.hear(at(who), 4, call && { call, sure }, first && { name: first, sure: 2 }), A = () => voice(v, a), B = () => voice(v, b);
   hear(0, 'W1AW', 1); assert.equal(A().name, '', 'a weak hint alone is not enough'); hear(0, 'W1AW', 2, 'Bob'); assert.deepEqual([A().name, A().first], ['W1AW', 'Bob']);
   hear(0, 'KV9O', 2, 'Rob'); assert.deepEqual([A().name, A().first], ['W1AW', 'Bob'], 'one mishearing changes nothing'); hear(0, 'KV9O'); hear(0, 'KV9O', 2, 'Rob'); assert.deepEqual([A().name, A().first], ['KV9O', 'Rob']);
   hear(1, 'KV9O'); assert.equal(B().name, '', 'already taken by the voice that said it more');

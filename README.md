@@ -1,6 +1,6 @@
 # RigDeck
 
-**Run your Icom, Yaesu or Kenwood radio from your computer, with live captions that show who is talking, an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs.**
+**Run your Icom, Yaesu or Kenwood radio from your computer, with live captions that show who is talking and translate into English, an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs.**
 
 KV9O
 
@@ -8,10 +8,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.8.0.exe](https://github.com/KV9O/rigdeck/releases/download/v0.8.0/RigDeck-Setup-0.8.0.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.8.0-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.8.0/RigDeck-0.8.0-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.8.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.8.0/RigDeck-0.8.0-x64.dmg) |
-| Source code | [RigDeck-0.8.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.8.0/RigDeck-0.8.0-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.9.0.exe](https://github.com/KV9O/rigdeck/releases/download/v0.9.0/RigDeck-Setup-0.9.0.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.9.0-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.0/RigDeck-0.9.0-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.9.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.0/RigDeck-0.9.0-x64.dmg) |
+| Source code | [RigDeck-0.9.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.9.0/RigDeck-0.9.0-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -20,7 +20,8 @@ See [what is new](CHANGELOG.md) in each version. Older versions are under [Relea
 RigDeck puts your radio on your computer screen, with the meters, controls and scales of the model you own. Listen, tune, talk and record from one window.
 
 - **TCI server.** Logging and digital-mode programs can control the radio and share its audio through one connection.
-- **Live captions.** Turns speech on the air into large, easy-to-read text, made with hard-of-hearing operators in mind. Click a call sign to look it up on QRZ.com.
+- **Smart captioning.** Turns speech on the air into large, easy-to-read text as it is spoken, made with hard-of-hearing operators in mind. Click a call sign to look it up on QRZ.com.
+- **Live translation.** Understands 14 languages, shows which one is being spoken, and can turn it into English on the spot.
 - **Who is talking.** Captions give each voice its own color, name it after the name and call sign it gives, and count the people in the conversation.
 - **CW reader and chat.** Reads every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
 - **RADE digital voice,** receive and transmit, with live signal readings.
@@ -57,9 +58,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.8.0.exe` |
-| Mac, Apple silicon | `RigDeck-0.8.0-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.8.0-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.9.0.exe` |
+| Mac, Apple silicon | `RigDeck-0.9.0-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.9.0-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -100,7 +101,7 @@ RigDeck has no accounts, tracking, advertising or update checks. It connects to 
 
 Only if you turn on "List my station", RigDeck also sends that site your call sign, grid square, frequency, sideband, RADE version, RigDeck version, operating system, and when you transmit. Anyone can see them. It does so only while RADE is on, and never for a simulated radio.
 
-Captions are made on your computer. What you hear is not sent anywhere, and the text is kept only until you press Clear or quit. The description of each voice that RigDeck uses to color the captions stays in memory for that conversation only and is never saved. The one-time speech file comes from huggingface.co, only when you press Download. Clicking a call sign opens QRZ.com in your browser, so that site sees which one you looked up.
+Captions are made on your computer. What you hear is not sent anywhere, and the text is kept only until you press Clear or quit. The description of each voice that RigDeck uses to color the captions stays in memory for that conversation only and is never saved. The one-time speech files come from huggingface.co and github.com, only when you press Download. With Translate on, the files for a language come from Mozilla the first time that language is heard, so Mozilla's site sees a request for that language, but nothing of what was said. Clicking a call sign opens QRZ.com in your browser, so that site sees which one you looked up.
 
 Your settings stay on your computer. Network passwords are stored encrypted by Windows or the Mac keychain, and only if you choose to remember them.
 
@@ -159,24 +160,33 @@ It switches between its voice and CW filters by itself, and pauses for data mode
 
 It runs on the processor, so any supported computer can use it and no graphics card is needed.
 
-## Live captions
+## Smart captioning
 
-1. Press **Captions** at the bottom of the main window, or the C key. The first time, RigDeck asks before downloading a speech file of about 660 MB. That happens once.
-2. Read. Press Captions again to turn it off.
+1. Press **Smart captioning** at the bottom of the main window, or the C key. The first time, RigDeck asks before downloading its speech files, about 1.2 GB in all. That happens once. If you already had captions, press **Sharper captions** in the captions bar to get the 516 MB that is new.
+2. Read. Press Smart captioning again to turn it off.
 
 Everything else is automatic. RigDeck reduces noise for the captions, starts a new line when someone stops talking or you retune, and pauses while you transmit. It works in LSB, USB, AM and FM, and with RADE. For Morse, use the CW page.
 
+Words appear about half a second after they are spoken. A second, stronger reader then checks them about once a second, so expect words to correct themselves while the person is still talking, and once more when they stop.
+
+- **Languages.** RigDeck understands Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. The captions bar shows which one is being spoken, or "Unrecognized language" for others.
+- **Translate** turns other languages into English as they are spoken. The bar then shows, for example, "Spanish → English", and each translated line has a small tag such as ES. Click the tag to see the original words. The first time a language is heard, RigDeck fetches 15 to 35 MB for it.
 - **A+ and A−** change the letter size. **Expand** covers the spectrum with captions. **Copy** copies the text.
 - **Call signs** are underlined, also when spoken as "kilo victor nine oscar". Click one to open its QRZ.com page in your browser.
 - **Voices.** Each person gets a color and a label, such as Voice 1. When a voice says "my name is Bob" or "this is KV9O", its label changes to Bob, then to Bob KV9O. Click a label to correct it, or to join two labels that are the same person. The number of people heard is shown at the top.
+- **No call** in gray means no call sign has been heard from that station for ten minutes. It is only for information: RigDeck may have missed it. It goes away when a call is heard, and broadcast stations never get one.
 - **Broadcast stations** show a little tower and, once the station says who it is, its name in bold. This works in AM on the broadcast bands, and for the time signals WWV and CHU. It starts over when you change frequency.
-- **Swear words** are covered by a cartoon. Click it to see the word that was heard. You can turn this off in Settings.
+- **Swear words** are covered by a cartoon. Click it to see the word that was heard. You can turn this off in Settings. Whoever says them gets a small score beside their name, just for fun.
 
 RigDeck tells voices apart only within one conversation, and forgets them when you tune more than 1.5 kHz away, press Clear, turn captions off or quit. After 15 minutes of silence it forgets them too. It looks at the whole conversation again after every line, so an earlier line can change color as it learns. It needs about 3 seconds of speech to know a voice, so short replies may stay unmarked. Similar voices can be mixed up, and fading can turn one person into two, so a name or the number of people is a good guess, not proof. You can turn voice colors off in Settings.
 
-Captions are in English only. They make mistakes, above all with weak or fading signals, names, numbers and call signs, so check a call sign before you log it. Do not rely on captions for emergencies. They use about 1 GB of memory while on.
+Captions and translations make mistakes, above all with weak or fading signals, names, numbers and call signs, so check a call sign before you log it. Do not rely on captions for emergencies.
 
-To get the disk space back, choose "Delete the speech file" in Settings. Delete it before you remove RigDeck, or delete the `speech` folder inside RigDeck's settings folder.
+**Speed and memory.** Smart captioning uses about 3 GB of memory while on. If your computer gets slow, turn off "Read everything twice for fewer mistakes" in Settings; it then uses about 1 GB, in English only. "Use the graphics card if it is faster" makes RigDeck time your graphics card against the processor and keep the faster one. On many computers that is the processor.
+
+Macs with an Intel processor have the first reader only: English, without translation. On a few Windows computers the second reader needs a free file from Microsoft, the Visual C++ runtime. The **Sharper captions** button then opens the download. Run it, then turn Smart captioning off and on.
+
+To get the disk space back, choose "Delete the speech files" in Settings. Delete them before you remove RigDeck, or delete the `speech` folder inside RigDeck's settings folder.
 
 ## Read and chat in CW
 
@@ -263,6 +273,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.8.0-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.9.0-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
-Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.
+Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.
