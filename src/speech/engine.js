@@ -19,10 +19,21 @@ function load(dir, threads = 2) {
       const s = x.createOnlineStream(h), hear = (f) => {
         x.acceptWaveformOnline(s, { sampleRate: 16000, samples: f });
         while (x.isOnlineStreamReady(h, s)) x.decodeOnlineStream(h, s);
-        return JSON.parse(x.getOnlineStreamResultAsJson(h, s)).text.trim();
+        const r = JSON.parse(x.getOnlineStreamResultAsJson(h, s));
+        return { text: r.text.trim(), tokens: r.tokens, times: r.timestamps };
       };
       return { hear, end: () => hear(new Float32Array(16000)) };   // a second of silence brings out the last word
     }
   };
 }
-module.exports = { load };
+// Describes a voice as a list of numbers, close together for the same person.
+function loadVoices(file) {
+  const x = addon(), h = x.createSpeakerEmbeddingExtractor({ model: file, numThreads: 1, debug: false, provider: 'cpu' });
+  if (!h) throw new Error('The voice model could not be opened');
+  return (f) => {
+    const s = x.speakerEmbeddingExtractorCreateStream(h);
+    x.acceptWaveformOnline(s, { sampleRate: 16000, samples: f }); x.inputFinished(s);
+    return x.speakerEmbeddingExtractorComputeEmbedding(h, s, false);
+  };
+}
+module.exports = { load, loadVoices };

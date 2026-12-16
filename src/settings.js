@@ -11,7 +11,7 @@ const DEFAULTS = {
   rxRate: 16000, txRate: 8000, volume: 0.6, speaker: '', mic: '', useMic: true,
   tciOn: true, tciPort: 50001, tciLan: false, tciTx: false,
   cwRead: true, cwAuto: false,  // read Morse in CW mode; match the other station's speed
-  capOn: false, capSize: 22, capFun: true,   // live captions: on, letter size, radio mishaps for swear words
+  capOn: false, capSize: 22, capFun: true, capVoices: true,   // live captions: on, letter size, radio mishaps for swear words
   fdvShow: false, grid: '',     // show this station on FreeDV Reporter
   nr: 0, nrStrength: 50,        // AI noise reduction: off, standard, premium
   txLimitMin: 3, spaceTalk: false, step: 100,

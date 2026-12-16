@@ -123,18 +123,28 @@ async function setRade(v) {
 // They follow the radio by themselves: on in voice modes, quiet while transmitting, a new line on every retune.
 const capWhy = () => (!rig.online ? 'offline' : rade ? '' : /^CW/.test(modeNow() || '') ? 'cw' : !VOICE.includes(modeNow()) || rig.state.data ? 'data' : '');
 const capInfo = () => ({ on: settings.data.capOn, ready: speech.ready, size: speech.total, state: captions.state, why: capWhy(), sending: !!rig.state.ptt, getting: fetching && { done: fetching.done, total: speech.total } });
-let capSaid = '';
+const voiceFile = app.isPackaged ? path.join(process.resourcesPath, 'speech', 'voices.onnx') : path.join(__dirname, '..', 'speech', 'voices.onnx');
+let capSaid = '', talkFreq = 0, talkTimer = null;
+// Moving to another frequency starts a new conversation, and everyone heard so far is forgotten. Small
+// corrections do not count, nor does the transmit frequency showing for a moment when working split.
+function newTalk() {
+  clearTimeout(talkTimer);
+  if (rig.state.ptt || !freqNow() || Math.abs(freqNow() - talkFreq) <= 1500) return;
+  talkTimer = setTimeout(() => { if (rig.state.ptt || !freqNow() || Math.abs(freqNow() - talkFreq) <= 1500) return; talkFreq = freqNow(); captions.forget(); }, 1000);
+}
 const tellCaptions = () => { const i = capInfo(), t = JSON.stringify(i); if (t !== capSaid) { capSaid = t; send('captions', i); } };
 function planCaptions() {
   if (!speech) return;
   const d = settings.data, want = d.capOn && rig.online && speech.ready;
   // Once loaded it stays loaded through a visit to another mode, so coming back is instant.
-  if (want && !captions.running && !capWhy()) captions.start(speech.dir); else if (!want && captions.running) captions.stop();
+  if (want && !captions.running && !capWhy()) captions.start(speech.dir, d.capVoices ? voiceFile : ''); else if (!want && captions.running) captions.stop();
   tellCaptions();
 }
 const hearing = () => captions.running && !rig.state.ptt && !capWhy();
 captions.on('state', tellCaptions);
 captions.on('line', (l) => { capFails = 0; send('caption', l); });
+captions.on('people', (p) => send('people', p));
+captions.on('same', (s) => send('same', s));
 captions.on('late', (n) => { if (n === 3) notice('This computer is falling behind, so some captions are missing. Close other programs.'); });
 captions.on('failed', (e) => {
   diag.error(e);
@@ -267,7 +277,7 @@ rig.on('change', (c) => {
   }
   plan();
   // A new station, or our own turn: the next words start a new line.
-  if (c.ptt !== undefined || 'modeA' in c || 'modeB' in c || 'vfo' in c || Math.abs((freqNow() || 0) - capFreq) > 400) { capFreq = freqNow() || 0; captions.break(); }
+  if (c.ptt !== undefined || 'modeA' in c || 'modeB' in c || 'vfo' in c || Math.abs((freqNow() || 0) - capFreq) > 400) { capFreq = freqNow() || 0; captions.break(!!c.ptt); newTalk(); }
   // Tuning moves every pitch, so start listening afresh.
   if (Math.abs((freqNow() || 0) - cwFreq) > 15 || 'modeA' in c || 'modeB' in c || 'vfo' in c) { cwFreq = freqNow() || 0; if (cw.on_) { cw.reset(); send('cw', { state: cw.state, list: [], moved: true }); } }
   if ('link' in c) {
@@ -347,6 +357,9 @@ const api = {
   getCaptions: () => { fetchModel(); },
   stopCaptions: () => { fetching?.stop.abort(new Error('Stopped')); },
   removeCaptions() { if (fetching) return; settings.save({ capOn: false }); captions.stop(); try { speech.remove(); } catch (e) { notice(`The caption files could not be deleted (${e.code || e.message}).`); } plan(); return settings.forUi(); },
+  nameVoice: (id, name) => { name = String(name || '').toUpperCase().replace(/[^A-Z0-9/ ]/g, '').trim().slice(0, 12); captions.rename(id, name); },
+  joinVoices: (id, other) => captions.join(id, other),
+  forgetVoices: () => captions.forget(),
   qrz: (call) => { if (isCall(call)) return shell.openExternal('https://www.qrz.com/db/' + encodeURIComponent(call.split('/')[0])).catch(() => {}); },
   noise(nr, strength) { settings.save({ nr, nrStrength: strength }); plan(); return settings.forUi(); },
   record(source) {
@@ -426,6 +439,7 @@ const api = {
     plan();
     const s = settings.data;
     rig.txLimitMs = s.txLimitMin * 60000;
+    if (before.capVoices !== s.capVoices && captions.running) { captions.stop(); send('people', { list: [], you: false, over: true }); plan(); }
     if (['tciOn', 'tciPort', 'tciLan'].some((k) => before[k] !== s[k])) await restartTci();
     else if (before.tciTx !== s.tciTx) tci.setAllowTx(s.tciTx);
     send('tci', tci.status());

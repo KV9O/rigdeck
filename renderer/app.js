@@ -94,7 +94,7 @@ const watts = (v) => Math.round(v / 255 * M.watts) + ' W';
 // ---------- AI noise reduction and RADE ----------
 // These belong to RigDeck, not to the radio, so they repaint from D and cfg.
 let D = { rade: 0, nr: 0, strength: 50, nrOn: false, on: false }, mine = [];
-const nrHint = el('p'), radeHint = el('p');
+const nrHint = el('p');
 function choiceOf(name, options, get, set) {
   const bs = options.map(([t, v]) => { const b = el('button', { textContent: t }); b.onclick = () => set(v); return [b, v]; });
   const g = el('div', { className: 'keys' }, ...bs.map((x) => x[0]));
@@ -115,7 +115,8 @@ function paintDsp() {
   mine.forEach((f) => f());
   nrHint.textContent = !cfg.nr ? 'Trained on real shortwave noise, for voice and CW. TCI programs always get the original sound.'
     : D.rade ? 'Paused while RADE is on.' : !online() ? '' : D.nrOn ? (/^CW/.test(mode()) ? 'Using the CW filter.' : 'Using the voice filter.') : 'Paused: this mode carries data, which the filter would damage.';
-  radeHint.textContent = D.rade ? (S.canTx === false ? '' : cfg.useMic ? 'Press Transmit and talk. Keep ALC near zero, with compression off.' : 'Turn on Microphone to send your voice.') : 'Clear speech on weak signals, in a narrow channel. Most stations use V1 today; V2 is new.';
+  for (const b of $('radeKeys').children) { const on = D.rade === +b.dataset.rade; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = !online(); }
+  $('radeSay').textContent = S.canTx === false ? 'This radio is set to receive only.' : cfg.useMic ? 'To talk, press Transmit. Keep ALC near zero, with compression off.' : 'To talk, turn on Microphone first.';
   const was = $('rade').hidden;
   $('rade').hidden = !D.rade;
   document.querySelector('.scope').classList.toggle('digital', !!D.rade);
@@ -123,6 +124,7 @@ function paintDsp() {
 }
 R.onDsp((d) => { D = d; if (cfg.nr !== d.nr) cfg.nr = d.nr; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); paintCw(); });
 track($('rade'), ['modeA', 'modeB', 'vfo', 'data', 'link', 'canTx'], paintDsp);
+for (const b of $('radeKeys').children) b.onclick = () => { if (S.ptt) return notice('Stop transmitting first.'); R.call('rade', D.rade === +b.dataset.rade ? 0 : +b.dataset.rade); };
 let snrs = [], cells = null, wasSending = false;
 function buildStats() {
   cells = {};
@@ -166,7 +168,6 @@ function buildPages() {
 mine = [];
 $('tab-rx').replaceChildren(
   ...part('AI noise reduction', choiceOf('AI filter', [['Off', 0], ['Standard', 1], ['Premium', 2]], () => cfg.nr, (v) => setNoise(v, cfg.nrStrength)), strengthControl(), nrHint),
-  ...part('RADE digital voice', choiceOf('RADE', [['Off', 0], ['V2', 2], ['V1', 1]], () => D.rade, (v) => { if (S.ptt) return notice('Stop transmitting first.'); R.call('rade', v); }), radeHint),
   ...part('Receiver', knob('afGain', 'AF gain'), knob('rfGain', 'RF gain'), knob('squelch', 'Squelch'),
     opts('preamp', 'Preamp'), opts('att', 'Attenuator'), opts('agc', 'AGC'), opts('ant', 'Antenna', null, (v) => rig('setAntenna', v, S.rxAnt))),
   ...part('Filter', has('pbtIn') && passband(), opts('filter', 'Filter', [['1', 1], ['2', 2], ['3', 3]], (v) => rig('setMode', mode(), v)),
@@ -1045,7 +1046,7 @@ $('openSettings').onclick = () => {
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
   $('sCall').value = cfg.call;
-  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('capDrop').hidden = !cap.ready;
+  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('capDrop').hidden = !cap.ready;
   $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
   if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
   $('settings').returnValue = ''; $('settings').showModal();
@@ -1053,7 +1054,7 @@ $('openSettings').onclick = () => {
 $('settings').onclose = async () => {
   if ($('settings').returnValue !== 'save') return;
   const old = cfg;
-  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked }); capRedo();
+  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked }); capRedo();
   if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
   if (old.speaker !== cfg.speaker) out?.setSinkId(cfg.speaker).catch(() => notice('Could not switch to that speaker.'));
   paintCfg();
@@ -1062,6 +1063,49 @@ $('settings').onclose = async () => {
 // ---------- live captions ----------
 let cap = await R.call('captions'), capTall = false;
 const capLines = new Map(), capLog = $('capLog'), capLow = () => capLog.scrollHeight - capLog.scrollTop - capLog.clientHeight < 40;
+// Everyone heard. Voices of earlier conversations stay known here so that their lines keep name and color.
+const voices = new Map(), COLORS = ['#8fd0ff', '#ffd27a', '#b5e88c', '#ffadc9', '#c8b5ff', '#ffb27d', '#7fe0cf', '#efeb90', '#ff9d94', '#aebfff', '#dcc09a', '#e6a6ff',
+  '#4fa3e8', '#d99a1e', '#6fbf3f', '#f0619a', '#9474f0', '#e8772e', '#2fb3a0', '#c9c23a', '#e8554a', '#6f8cf5', '#b08a52', '#c45fe6'];
+let people = { list: [], you: false };
+const voiceName = (v) => v.name || 'Voice ' + v.num;
+const voiceTag = (id) => { const b = el('button', { type: 'button', className: 'capname' }); b.dataset.v = id; b.onclick = () => askWho(b.dataset.v); return b; };
+function paintVoices(root = capLog) {
+  for (const b of root.querySelectorAll('[data-v]')) { const v = voices.get(b.dataset.v); if (!v) continue; b.textContent = voiceName(v); b.title = 'Click to change the name'; b.parentNode.style.setProperty('--who', COLORS[v.color % COLORS.length]); }
+}
+function paintPeople() {
+  const shown = people.list.filter((v) => v.known || v.name), n = shown.length + (people.you ? 1 : 0);
+  $('capWho').hidden = !n || !cfg.capVoices; $('capCount').textContent = n === 1 ? '1 person' : n + ' people';
+  $('capCount').title = 'Counted by voice, so it can be off by one or two';
+  $('capNames').replaceChildren(...shown.map((v) => el('span', {}, voiceTag(v.id))), ...(people.you ? [el('span', { className: 'you', textContent: cfg.call ? `${cfg.call} (you)` : 'You' })] : []));
+  paintVoices($('capNames'));
+}
+let asking = null;
+function askWho(id) {
+  const v = people.list.find((x) => x.id === id);
+  if (!v) { const old = voices.get(id); if (old?.name) R.call('qrz', old.name); else notice('That conversation is over, so this voice can no longer be named.'); return; }
+  asking = v; const others = people.list.filter((x) => x !== v), calls = new Set();
+  for (const n of capLines.values()) for (const s of n.line?.segs || []) for (const p of s.parts) if (p.call) calls.add(p.call.split('/')[0]);
+  $('whoSay').textContent = v.mine ? 'You gave this voice its name.' : v.name ? `RigDeck heard this voice say it is ${v.name}.` : 'RigDeck fills this in when the voice gives its call sign. You can type it yourself.';
+  $('whoName').value = v.name; $('whoCalls').replaceChildren(...[...calls].map((c) => el('option', { value: c })));
+  $('whoJoinRow').hidden = !others.length; $('whoJoin').replaceChildren(el('option', { value: '', textContent: 'Nobody else' }), ...others.map((x) => el('option', { value: x.id, textContent: voiceName(x) })));
+  $('whoQrz').hidden = !v.name; $('whoIs').returnValue = ''; $('whoIs').showModal(); $('whoName').select();
+}
+$('whoIs').onclose = () => {
+  if ($('whoIs').returnValue !== 'save' || !asking) return;
+  const name = $('whoName').value.trim().toUpperCase();
+  if ($('whoJoin').value) R.call('joinVoices', $('whoJoin').value, asking.id); else if (name !== asking.name) R.call('nameVoice', asking.id, name);
+};
+$('whoQrz').onclick = () => R.call('qrz', $('whoName').value.trim().toUpperCase());
+R.onPeople((p) => {
+  people = p; for (const v of p.list) voices.set(v.id, v);
+  if (p.over && capLog.lastChild && !capLog.lastChild.matches('.capover')) { const low = capLow(); capLog.append(el('p', { className: 'capover', textContent: 'New conversation' + (freq() ? `, ${(freq() / 1e6).toFixed(3)} MHz` : '') })); if (low) capShow(); }
+  paintPeople(); paintVoices();
+});
+R.onSame(([kept, gone]) => {
+  for (const n of capLines.values()) for (const s of n.line.segs) if (s.voice === gone) s.voice = kept;
+  for (const b of capLog.querySelectorAll('[data-v]')) if (b.dataset.v === gone) b.dataset.v = kept;
+  voices.delete(gone); paintVoices();
+});
 const capShow = () => { capLog.scrollTop = capLog.scrollHeight; $('capNew').hidden = true; };
 function capLine(l) {
   const low = capLow();
@@ -1071,17 +1115,18 @@ function capLine(l) {
     if (capLines.size > 400) { const [k, old] = capLines.entries().next().value; old.remove(); capLines.delete(k); }
   }
   n.line = l; n.className = l.done ? '' : 'now';
-  n.lastChild.replaceChildren(...l.parts.map((p) => {
+  n.lastChild.replaceChildren(...l.segs.map((s) => el('div', {}, ...(s.voice && cfg.capVoices ? [voiceTag(s.voice), ' '] : []), ...s.parts.map((p) => {
     if (p.call) { const b = el('button', { type: 'button', className: 'capcall', textContent: p.t, title: `Look up ${p.call} on QRZ.com` + (p.said ? `. Heard as "${p.said}"` : '') }); b.onclick = () => R.call('qrz', p.call); return b; }
     if (!p.fun) return p.t;
     if (!cfg.capFun) return p.said;
     const b = el('button', { type: 'button' }), paint = () => { b.className = p.open ? 'capfun open' : 'capfun'; b.title = p.open ? 'Click to cover it again' : 'Click to see the word that was heard'; if (p.open) { b.textContent = p.said; b.removeAttribute('aria-label'); } else { b.innerHTML = MISHAPS[p.t]; b.setAttribute('aria-label', `swear word, covered by a cartoon: ${p.t}`); } };
     b.onclick = () => { p.open = !p.open; paint(); }; paint();
     return b;
-  }));
+  }))));
+  paintVoices(n);
   if (low) capShow(); else $('capNew').hidden = false;
 }
-const capRedo = () => { for (const n of capLines.values()) capLine(n.line); };
+const capRedo = () => { for (const n of capLines.values()) capLine(n.line); paintPeople(); };
 function paintCap() {
   const on = cap.on && cap.ready, mb = (n) => Math.round(n / 1e6);
   $('capOn').classList.toggle('on', on); $('capOn').setAttribute('aria-pressed', on);
@@ -1107,8 +1152,8 @@ $('capGo').onclick = () => { if (cap.getting) $('capGet').close(); else R.call('
 $('capNo').onclick = () => { if (cap.getting) R.call('stopCaptions'); else $('capGet').close(); };
 $('capLess').onclick = () => capSize(-4); $('capMore').onclick = () => capSize(4);
 $('capTall').onclick = () => { capTall = !capTall; $('capTall').textContent = capTall ? 'Shrink' : 'Expand'; $('capTall').setAttribute('aria-pressed', capTall); paintCap(); requestAnimationFrame(capShow); };
-$('capClear').onclick = () => { capLines.clear(); capLog.replaceChildren(); $('capNew').hidden = true; };
-$('capCopy').onclick = () => navigator.clipboard.writeText([...capLines.values()].map((n) => n.firstChild.textContent + ' UTC  ' + n.line.parts.map((p) => (p.fun && cfg.capFun && !p.open ? `[${p.t}]` : p.fun ? p.said : p.t)).join('')).join('\n')).then(() => notice('Captions copied.'), () => notice('Could not copy the captions.'));
+$('capClear').onclick = () => { capLines.clear(); voices.clear(); capLog.replaceChildren(); $('capNew').hidden = true; R.call('forgetVoices'); };
+$('capCopy').onclick = () => navigator.clipboard.writeText([...capLines.values()].map((n) => n.firstChild.textContent + ' UTC  ' + n.line.segs.map((s) => (voices.has(s.voice) ? voiceName(voices.get(s.voice)) + ': ' : '') + s.parts.map((p) => (p.fun && cfg.capFun && !p.open ? `[${p.t}]` : p.fun ? p.said : p.t)).join('')).join(' / ')).join('\n')).then(() => notice('Captions copied.'), () => notice('Could not copy the captions.'));
 $('capNew').onclick = capShow; capLog.onscroll = () => { if (capLow()) $('capNew').hidden = true; };
 $('capDrop').onclick = async () => { const r = await R.call('removeCaptions'); if (r) cfg = r; $('capDrop').hidden = true; };
 

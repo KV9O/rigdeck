@@ -26,14 +26,15 @@ test('captions: swear words are covered, harmless words that contain them are no
 });
 
 // A stand-in for the engine: each piece of sound is one word, 0 is silence.
-const engine = { open() { const said = []; return { hear(x) { if (x[0]) said.push('w' + x[0]); return said.join(' '); }, end: () => said.join(' ') }; } };
+const engine = { open() { const said = []; return { hear(x) { if (x[0]) said.push('w' + x[0]); return { text: said.join(' ') }; }, end: () => ({ text: said.join(' ') }) }; } };
+const words = (o) => o.segs.map((x) => x.parts.map((p) => p.t ?? p.call).join('')).join('|');
 const piece = (v) => Float32Array.from({ length: 1600 }, () => v), drain = (c) => { while (c.step()); };
 test('captions: a pause ends the line, and so does retuning', () => {
   const out = [], c = new Captioner(engine, (o) => out.push(o));
   for (const v of [1, 2, ...Array(17).fill(0), 3]) c.push(piece(v)); drain(c);
-  const done = out.filter((o) => o.done); assert.deepEqual(done.map((o) => o.text), ['w1 w2']);
-  assert.deepEqual([out.at(-1).text, out.at(-1).done, out.at(-1).id], ['w3', false, 2]);
-  c.finish(); c.push(piece(4)); drain(c); assert.deepEqual(out.slice(-2).map((o) => [o.text, o.done, o.id]), [['w3', true, 2], ['w4', false, 3]]);
+  const done = out.filter((o) => o.done); assert.deepEqual(done.map(words), ['w1 w2']);
+  assert.deepEqual([words(out.at(-1)), out.at(-1).done, out.at(-1).id], ['w3', false, 2]);
+  c.finish(); c.push(piece(4)); drain(c); assert.deepEqual(out.slice(-2).map((o) => [words(o), o.done, o.id]), [['w3', true, 2], ['w4', false, 3]]);
 });
 test('captions: silence makes no lines, and falling behind skips ahead', () => {
   const out = [], c = new Captioner(engine, (o) => out.push(o));

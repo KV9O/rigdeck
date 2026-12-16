@@ -1,7 +1,7 @@
 {
   "name": "rigdeck",
   "productName": "RigDeck",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Run your Icom, Yaesu or Kenwood radio from your computer, with live captions, an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs",
   "author": "KV9O",
   "license": "GPL-3.0-only",
@@ -144,6 +144,10 @@
       "grantFileProtocolExtraPrivileges": false
     },
     "extraResources": [
+      {
+        "from": "speech/voices.onnx",
+        "to": "speech/voices.onnx"
+      },
       {
         "from": "speech/${os}-${arch}",
         "to": "speech",

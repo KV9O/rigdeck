@@ -42,7 +42,8 @@
   <section class="gauges" id="gauges" aria-label="Transmitter readings"></section>
   <section class="rows">
     <div class="keys" id="bands" role="group" aria-label="Band"></div>
-    <div class="keys" id="modes" role="group" aria-label="Mode"></div>
+    <div class="moderow"><div class="keys" id="modes" role="group" aria-label="Mode"></div>
+      <div class="keys" id="radeKeys" role="group" aria-label="RADE digital voice"><button type="button" data-rade="1" aria-pressed="false" title="RADE digital voice, for receiving and transmitting. Most stations use V1. Press again to turn it off.">RADE V1</button><button type="button" data-rade="2" aria-pressed="false" title="The new version of RADE digital voice, for receiving and transmitting. Press again to turn it off.">V2</button></div></div>
   </section>
 
   <section class="scope" aria-label="Spectrum">
@@ -52,6 +53,7 @@
       <span class="lab">Span</span><div class="keys small" id="spans" aria-label="Span" title="Span"></div>
     </div>
     <div id="rade" class="rade" hidden aria-label="RADE signal"></div>
+    <p id="radeSay" class="radesay"></p>
     <canvas id="spec"></canvas>
     <div id="cwTags" aria-label="CW signals"></div>
     <canvas id="fall"></canvas>
@@ -59,7 +61,7 @@
   </section>
 
   <section id="caps" class="caps" hidden aria-label="Live captions">
-    <div class="capshead"><b>Captions</b><span id="capSay" role="status"></span><span class="gap"></span>
+    <div class="capshead"><b>Captions</b><span id="capSay" role="status"></span><div id="capWho" class="capwho" hidden><b id="capCount" role="status"></b><span id="capNames"></span></div><span class="gap"></span>
       <button id="capLess" type="button" class="plain" aria-label="Smaller letters" title="Smaller letters">A−</button><button id="capMore" type="button" class="plain big" aria-label="Larger letters" title="Larger letters">A+</button>
       <button id="capTall" type="button" class="plain" aria-pressed="false" title="Cover the spectrum with captions">Expand</button><button id="capCopy" type="button" class="plain">Copy</button><button id="capClear" type="button" class="plain">Clear</button></div>
     <div id="capLog" class="caplog" role="log" aria-live="polite" tabindex="0"></div>
@@ -169,6 +171,13 @@
   <footer><button type="button" id="wQuit" class="plain">Quit</button><button type="button" id="wGo" class="solid" disabled>Continue</button></footer>
 </form></dialog>
 
+<dialog id="whoIs" class="warn"><form method="dialog">
+  <h2>Who is this?</h2>
+  <p id="whoSay"></p>
+  <div class="whoform"><label>Call sign or name<input id="whoName" maxlength="12" autocomplete="off" spellcheck="false" list="whoCalls"></label><datalist id="whoCalls"></datalist>
+  <label id="whoJoinRow">Same person as<select id="whoJoin"></select></label></div>
+  <footer><button value="cancel" formnovalidate class="plain">Cancel</button><button type="button" id="whoQrz" class="plain">Open QRZ</button><button value="save" class="solid">Save</button></footer>
+</form></dialog>
 <dialog id="capGet" class="warn"><form method="dialog">
   <h2>Live captions</h2>
   <p>RigDeck can write out what people say on the air. It reads English, in voice modes and RADE.</p>
@@ -224,6 +233,8 @@
     <fieldset><legend>Captions</legend>
       <label class="check"><input type="checkbox" id="sFun"><span>Cover swear words with a cartoon</span></label>
       <p>Click one in the captions to see the word that was heard.</p>
+      <label class="check"><input type="checkbox" id="sVoices"><span>Give each voice its own color and name</span></label>
+      <p>RigDeck tells voices apart only within one conversation. It stores nothing about them.</p>
       <button type="button" id="capDrop" class="key" hidden>Delete the speech file</button>
     </fieldset>
     <fieldset class="wide" data-lan><legend>Power amplifier temperature</legend>

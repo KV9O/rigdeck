@@ -1,7 +1,7 @@
 'use strict';
 // Speech to text runs in a program of its own. If it ever failed, the radio would not be affected.
 const port = process.parentPort;
-const { load } = require('./engine');
+const { load, loadVoices } = require('./engine');
 const { Captioner, RATE } = require('./captioner');
 const { Cleaner } = require('./cleaner');
 const { Resampler } = require('../audio/resample');
@@ -11,12 +11,17 @@ function run() {
   running = true;
   (function next() { if (cap.step()) setImmediate(next); else running = false; })();
 }
+// Captions matter more than colors: without the voice model they carry on in one color.
+const voicesFrom = (file) => { try { return file ? loadVoices(file) : null; } catch { return null; } };
 port.on('message', ({ data: m }) => {
-  if (m.t === 'open') { cleaner = new Cleaner(); cap = new Captioner(load(m.dir), (o) => { if (o.late && clean) { clean = false; return; } port.postMessage({ t: 'say', ...o }); }); port.postMessage({ t: 'ready' }); }
+  if (m.t === 'open') { cleaner = new Cleaner(); cap = new Captioner(load(m.dir), (o) => { if (o.late && clean) { clean = false; return; } port.postMessage({ t: 'say', ...o }); }, voicesFrom(m.voices)); port.postMessage({ t: 'ready' }); }
   else if (!cap) return;
   else if (m.t === 'audio') {
     if (from !== m.rate) { from = m.rate; down = new Resampler(m.rate, RATE); }
     const f = Float32Array.from(down.process(m.f), (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0));
     cap.push(m.clean || !clean ? f : cleaner.process(f)); run();      // a slow computer does without the cleaning
-  } else if (m.t === 'break') { cleaner.reset(); cap.finish(); }
+  } else if (m.t === 'break') { cleaner.reset(); cap.finish(); if (m.sent) cap.sent(); }
+  else if (m.t === 'forget') { cleaner.reset(); cap.finish(); cap.forget(); }
+  else if (m.t === 'name') cap.rename(m.id, m.name);
+  else if (m.t === 'join') cap.join(m.id, m.other);
 });
