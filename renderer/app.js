@@ -1,9 +1,10 @@
+import { MISHAPS } from './mishaps.js';
 import { splashDone, finish } from './splash.js';
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = window.radio;
-const rig = (name, ...a) => R.call('rig', name, ...a);
+const rig = (name, ...a) => { endTuning(); return R.call('rig', name, ...a); };
 
 const S = {};            // the radio, as the main process sees it
 let cfg = {};
@@ -312,7 +313,7 @@ function digits(box, v) {
   box.replaceChildren(...spans);
   box.classList.toggle('long', M.fmax >= 1e8);
   const name = () => (v === 'main' ? S.vfo : other());
-  box.onwheel = (e) => { e.preventDefault(); const p = +e.target.dataset?.p; if (p) nudge(p * wheel(e), name()); };
+  box.onwheel = (e) => { e.preventDefault(); const p = +e.target.dataset?.p; if (p) nudge(p * wheel(e, 1), name()); };
   box.onclick = (e) => { if (v === 'main') openEntry(); else rig('selectVfo', name()); };
   box.title = v === 'main' ? 'Scroll over a digit to tune. Click to type a frequency.' : 'Scroll over a digit to tune. Click to use this VFO.';
   return () => {
@@ -321,13 +322,34 @@ function digits(box, v) {
     spans.forEach((s) => { const p = +s.dataset.p; if (!p) { s.classList.toggle('lead', lead); return; } const d = Math.floor(f / p) % 10; if (d || p === 1e6) lead = false; s.textContent = d; s.classList.toggle('lead', lead); });
   };
 }
-let wheelSum = 0;
-function wheel(e) { wheelSum += e.deltaMode ? e.deltaY * 30 : e.deltaY; const n = Math.trunc(wheelSum / 30); wheelSum -= n * 30; return -n; }
+// A mouse click of the wheel is always one step, however fast the computer says it turned. A trackpad
+// slides, so its movement is added up; over a digit (most = 1) it counts every number in turn.
+const onMac = navigator.platform.startsWith('Mac');
+let wheelSum = 0, wheelAt = 0, wheelOn = null, stepAt = 0;
+function wheel(e, most = 20) {
+  if (!e.deltaY) return 0;
+  const way = -Math.sign(e.deltaY), now = e.timeStamp, wd = Math.abs(e.wheelDeltaY);
+  // macOS gives whole numbers only for a trackpad; Windows gives a mouse 120 for each click.
+  if (e.deltaMode || (onMac ? !Number.isInteger(e.deltaY) : wd >= 120 && wd % 120 === 0)) { wheelSum = 0; return way; }
+  if (now - wheelAt > 250 || e.target !== wheelOn || wheelSum * e.deltaY < 0) wheelSum = 0;
+  wheelAt = now; wheelOn = e.target; wheelSum += e.deltaY;
+  const n = Math.min(most, Math.trunc(Math.abs(wheelSum) / 30));
+  if (!n) return 0;
+  if (most === 1) { wheelSum = 0; if (now - stepAt < 35) return 0; stepAt = now; } else wheelSum += way * n * 30;
+  return way * n;
+}
+// While tuning here, an older frequency coming back from the radio must not move the dial back.
+const tuning = {};
+function keepMine(k) {
+  clearTimeout(tuning[k]?.timer);
+  tuning[k] = { timer: setTimeout(() => { const { late } = tuning[k]; delete tuning[k]; if (late !== undefined && late !== S[k]) { S[k] = late; dirty.add(k); queueDraw(); } }, 300) };
+}
+function endTuning() { for (const k in tuning) { clearTimeout(tuning[k].timer); delete tuning[k]; } }
 function nudge(hz, v = S.vfo) {
   if (!hz || !online() || S.dialLock || !freq(v)) return;
   const f = clamp(freq(v) + hz, M.fmin, M.fmax);
   S['freq' + v] = f;
-  rig('setFreq', f, v);
+  rig('setFreq', f, v); keepMine('freq' + v);
   dirty.add('freq' + v); queueDraw();
 }
 let drawMain, drawSub;
@@ -772,6 +794,7 @@ addEventListener('keydown', (e) => {
   if (!online() || typing() || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Space') { if (cfg.spaceTalk) { e.preventDefault(); if (!e.repeat) { spaceHeld = true; key(true); } } return; }
   const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+  if (e.key === 'c' || e.key === 'C') { if (!e.repeat) capTurn(); return; }
   if (d) { e.preventDefault(); nudge(d * cfg.step); }
   else if (/^[0-9.]$/.test(e.key)) { e.preventDefault(); openEntry(e.key); }
   else if (e.key === 'Escape' && S.ptt) key(false);
@@ -1022,7 +1045,7 @@ $('openSettings').onclick = () => {
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
   $('sCall').value = cfg.call;
-  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk;
+  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('capDrop').hidden = !cap.ready;
   $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
   if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
   $('settings').returnValue = ''; $('settings').showModal();
@@ -1030,11 +1053,64 @@ $('openSettings').onclick = () => {
 $('settings').onclose = async () => {
   if ($('settings').returnValue !== 'save') return;
   const old = cfg;
-  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked });
+  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked }); capRedo();
   if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
   if (old.speaker !== cfg.speaker) out?.setSinkId(cfg.speaker).catch(() => notice('Could not switch to that speaker.'));
   paintCfg();
 };
+
+// ---------- live captions ----------
+let cap = await R.call('captions'), capTall = false;
+const capLines = new Map(), capLog = $('capLog'), capLow = () => capLog.scrollHeight - capLog.scrollTop - capLog.clientHeight < 40;
+const capShow = () => { capLog.scrollTop = capLog.scrollHeight; $('capNew').hidden = true; };
+function capLine(l) {
+  const low = capLow();
+  let n = capLines.get(l.id);
+  if (!n) {
+    n = el('p', {}, el('time', { textContent: new Date().toISOString().slice(11, 16) }), el('span')); capLines.set(l.id, n); capLog.append(n);
+    if (capLines.size > 400) { const [k, old] = capLines.entries().next().value; old.remove(); capLines.delete(k); }
+  }
+  n.line = l; n.className = l.done ? '' : 'now';
+  n.lastChild.replaceChildren(...l.parts.map((p) => {
+    if (p.call) { const b = el('button', { type: 'button', className: 'capcall', textContent: p.t, title: `Look up ${p.call} on QRZ.com` + (p.said ? `. Heard as "${p.said}"` : '') }); b.onclick = () => R.call('qrz', p.call); return b; }
+    if (!p.fun) return p.t;
+    if (!cfg.capFun) return p.said;
+    const b = el('button', { type: 'button' }), paint = () => { b.className = p.open ? 'capfun open' : 'capfun'; b.title = p.open ? 'Click to cover it again' : 'Click to see the word that was heard'; if (p.open) { b.textContent = p.said; b.removeAttribute('aria-label'); } else { b.innerHTML = MISHAPS[p.t]; b.setAttribute('aria-label', `swear word, covered by a cartoon: ${p.t}`); } };
+    b.onclick = () => { p.open = !p.open; paint(); }; paint();
+    return b;
+  }));
+  if (low) capShow(); else $('capNew').hidden = false;
+}
+const capRedo = () => { for (const n of capLines.values()) capLine(n.line); };
+function paintCap() {
+  const on = cap.on && cap.ready, mb = (n) => Math.round(n / 1e6);
+  $('capOn').classList.toggle('on', on); $('capOn').setAttribute('aria-pressed', on);
+  $('capOn').textContent = cap.getting ? `Captions ${Math.floor(100 * cap.getting.done / cap.getting.total)}%` : 'Captions';
+  const was = $('caps').hidden; $('caps').hidden = !on; document.querySelector('main').classList.toggle('captall', on && capTall); document.body.classList.toggle('capped', on); if (was && on) requestAnimationFrame(capShow);
+  $('capSay').textContent = cap.why === 'cw' ? 'Captions are for voice. For Morse, open the CW page.' : cap.why === 'data' ? 'Waiting for a voice mode' : cap.state === 'loading' ? 'Starting…' : cap.state !== 'on' ? '' : cap.sending ? 'Paused while you transmit' : 'Listening';
+  $('capSay').classList.toggle('live', cap.state === 'on' && !cap.why && !cap.sending);
+  if (cap.state !== 'on') capLog.querySelectorAll('.now').forEach((n) => { n.className = ''; });
+  capLog.style.fontSize = cfg.capSize + 'px';
+  $('capSize').textContent = `about ${mb(cap.size)} MB`;
+  $('capBar').hidden = !cap.getting; $('capGo').textContent = cap.getting ? 'Hide' : 'Download'; $('capNo').textContent = cap.getting ? 'Stop' : 'Not now';
+  if (cap.getting) { const p = 100 * cap.getting.done / cap.getting.total; $('capBar').querySelector('i').style.cssText = `--red:100%;clip-path:inset(0 ${100 - p}% 0 0)`; $('capDone').textContent = `${mb(cap.getting.done)} of ${mb(cap.getting.total)} MB. Press Hide to keep using the radio. Captions start by themselves when it is done.`; }
+}
+R.onCaptions((c) => { const got = cap.getting && !c.getting; cap = c; paintCap(); if (got && $('capGet').open) $('capGet').close(); });
+R.onCaption(capLine);
+async function capTurn() {
+  if (!cap.ready) { paintCap(); return void $('capGet').showModal(); }
+  const r = await R.call('setCaptions', !cap.on); if (r) cfg = r; paintCap();
+}
+async function capSize(by) { cfg = await R.call('save', { capSize: clamp(cfg.capSize + by, 14, 56) }); const low = capLow(); paintCap(); if (low) capShow(); }
+$('capOn').onclick = capTurn;
+$('capGo').onclick = () => { if (cap.getting) $('capGet').close(); else R.call('getCaptions'); };
+$('capNo').onclick = () => { if (cap.getting) R.call('stopCaptions'); else $('capGet').close(); };
+$('capLess').onclick = () => capSize(-4); $('capMore').onclick = () => capSize(4);
+$('capTall').onclick = () => { capTall = !capTall; $('capTall').textContent = capTall ? 'Shrink' : 'Expand'; $('capTall').setAttribute('aria-pressed', capTall); paintCap(); requestAnimationFrame(capShow); };
+$('capClear').onclick = () => { capLines.clear(); capLog.replaceChildren(); $('capNew').hidden = true; };
+$('capCopy').onclick = () => navigator.clipboard.writeText([...capLines.values()].map((n) => n.firstChild.textContent + ' UTC  ' + n.line.parts.map((p) => (p.fun && cfg.capFun && !p.open ? `[${p.t}]` : p.fun ? p.said : p.t)).join('')).join('\n')).then(() => notice('Captions copied.'), () => notice('Could not copy the captions.'));
+$('capNew').onclick = capShow; capLog.onscroll = () => { if (capLow()) $('capNew').hidden = true; };
+$('capDrop').onclick = async () => { const r = await R.call('removeCaptions'); if (r) cfg = r; $('capDrop').hidden = true; };
 
 // ---------- drawing ----------
 const dirty = new Set(); let queued = false;
@@ -1052,7 +1128,9 @@ function build() {
 }
 R.onState((c) => {
   // A fresh connection: nothing known about the last radio applies any more.
-  if (c.epoch !== undefined && c.epoch !== S.epoch) { for (const k in S) { delete S[k]; dirty.add(k); } Object.assign(S, c); if (M?.id !== S.model.id) build(); dirty.add('unsupported'); }
+  if (c.epoch !== undefined && c.epoch !== S.epoch) { endTuning(); for (const k in S) { delete S[k]; dirty.add(k); } Object.assign(S, c); if (M?.id !== S.model.id) build(); dirty.add('unsupported'); }
+  if ('vfo' in c) endTuning();
+  for (const k in tuning) if (k in c) { tuning[k].late = c[k]; delete c[k]; }
   Object.assign(S, c); for (const k in c) dirty.add(k); if ('link' in c) linkChanged(); queueDraw(); });
 new ResizeObserver(() => { if (!M) return; scale(); drawAxis(); controls.find((c) => c.node.id === 'pass')?.draw(); }).observe(document.querySelector('main'));
 const clock = () => { $('utc').textContent = new Date().toISOString().slice(11, 19) + ' UTC'; }; clock(); setInterval(clock, 1000);
@@ -1066,7 +1144,7 @@ build();
 setTimeout(listDevices, 1500);
 document.body.classList.add(h.platform === 'darwin' ? 'mac' : 'win');
 if (h.problem) notice(h.problem);
-showList(); paintCfg(); paintTci(h.tci); D = h.dsp; linkChanged(); drawAll(); paintDsp(); paintTape(h.tape); loadRecs();
+showList(); paintCfg(); paintCap(); paintTci(h.tci); D = h.dsp; linkChanged(); drawAll(); paintDsp(); paintTape(h.tape); loadRecs();
 if (online()) finish('now');
 await splashDone;
 if (!cfg.agreed) $('welcome').showModal();

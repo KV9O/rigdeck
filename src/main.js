@@ -1,5 +1,5 @@
 'use strict';
-const { app, clipboard, dialog, shell, BrowserWindow, ipcMain, protocol, net, safeStorage, session, systemPreferences, powerMonitor, powerSaveBlocker, Menu } = require('electron');
+const { app, clipboard, dialog, shell, BrowserWindow, ipcMain, protocol, net, safeStorage, session, utilityProcess, systemPreferences, powerMonitor, powerSaveBlocker, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -16,6 +16,9 @@ const { Settings } = require('./settings');
 const { Recorder } = require('./diag');
 const { Stations, goodCall } = require('./freedv');
 const { Cw } = require('./cw/cw');
+const { Captions } = require('./speech/captions');
+const { ModelStore } = require('./speech/model');
+const { isCall } = require('./speech/calls');
 const { wpmOf, rawOf, sendMs } = require('./cw/morse');
 
 const UI = path.join(__dirname, '..', 'renderer');
@@ -27,6 +30,8 @@ const diag = new Recorder(rig);
 const dsp = new Dsp();
 const stations = new Stations({ isOnline: () => net.isOnline() });
 const cw = new Cw();
+const captions = new Captions((file) => utilityProcess.fork(file, [], { serviceName: 'RigDeck captions' }));
+let speech, fetching = null, capFreq = 0, capFails = 0;
 let cwPage = false, cwUntil = 0, cwFreq = 0, cwSpeeds = [];
 let leaving = null;           // the station list stays connected for a minute after the page is left
 let tape, rade = 0, before = null, radeAt = 0, over = null, ending = null, conv = new Map(), radeSeen = null;
@@ -71,7 +76,7 @@ function nrSlot() {
 const dspInfo = () => ({ rade, nr: settings.data.nr, strength: settings.data.nrStrength, nrOn: dsp.c.slot >= 0, on: dsp.active });
 function plan() {
   if (!settings) return;
-  planCw(); planReport();
+  planCw(); planReport(); planCaptions();
   const was = JSON.stringify(dspInfo());
   dsp.configure({ rxRate: rig.state.rxRate || 16000, txRate: rig.state.txRate || 8000, slot: nrSlot(), strength: settings.data.nrStrength, rade });
   if (JSON.stringify(dspInfo()) !== was || said !== was) send('dsp', dspInfo());
@@ -79,7 +84,7 @@ function plan() {
 }
 let said = '';
 let owed = 0;                 // received sound not yet heard as decoded speech
-dsp.on('voice', (f) => { if (!dsp.active) return; owed -= f.length; send('voice', f); if (!rig.state.ptt) keep(f, rig.state.rxRate); });
+dsp.on('voice', (f) => { if (!dsp.active) return; owed -= f.length; send('voice', f); if (rade && hearing()) captions.audio(f, rig.state.rxRate, true); if (!rig.state.ptt) keep(f, rig.state.rxRate); });
 dsp.on('air', (f) => { if (over?.rade && pacerFor === 'app') pacer.push(f); });
 dsp.on('stats', (s) => { if (!rade) return; if (s.sync) radeSeen = s; send('stats', { ...s, sending: !!over?.rade, queue: pacerFor === 'app' ? pacer.left / rig.state.txRate : 0 }); });
 dsp.on('slow', () => {
@@ -112,6 +117,41 @@ async function setRade(v) {
     const b = before; before = null;
     if (['LSB', 'USB'].includes(modeNow())) { await rig.setMode(b.mode, b.filter || null); if (VOICE.includes(b.mode)) await rig.setData(b.data); }
   }
+}
+
+// ---- live captions ---------------------------------------------------------
+// They follow the radio by themselves: on in voice modes, quiet while transmitting, a new line on every retune.
+const capWhy = () => (!rig.online ? 'offline' : rade ? '' : /^CW/.test(modeNow() || '') ? 'cw' : !VOICE.includes(modeNow()) || rig.state.data ? 'data' : '');
+const capInfo = () => ({ on: settings.data.capOn, ready: speech.ready, size: speech.total, state: captions.state, why: capWhy(), sending: !!rig.state.ptt, getting: fetching && { done: fetching.done, total: speech.total } });
+let capSaid = '';
+const tellCaptions = () => { const i = capInfo(), t = JSON.stringify(i); if (t !== capSaid) { capSaid = t; send('captions', i); } };
+function planCaptions() {
+  if (!speech) return;
+  const d = settings.data, want = d.capOn && rig.online && speech.ready;
+  // Once loaded it stays loaded through a visit to another mode, so coming back is instant.
+  if (want && !captions.running && !capWhy()) captions.start(speech.dir); else if (!want && captions.running) captions.stop();
+  tellCaptions();
+}
+const hearing = () => captions.running && !rig.state.ptt && !capWhy();
+captions.on('state', tellCaptions);
+captions.on('line', (l) => { capFails = 0; send('caption', l); });
+captions.on('late', (n) => { if (n === 3) notice('This computer is falling behind, so some captions are missing. Close other programs.'); });
+captions.on('failed', (e) => {
+  diag.error(e);
+  if (++capFails < 3) return void setTimeout(planCaptions, 1000);      // one more try before bothering anyone
+  capFails = 0; settings.save({ capOn: false }); tellCaptions(); notice('Captions stopped. You can turn them on again.');
+});
+async function fetchModel() {
+  if (fetching || speech.ready) return;
+  const stop = new AbortController(); let told = 0;
+  fetching = { stop, done: 0 }; tellCaptions();
+  try {
+    await speech.get((done) => { fetching.done = done; if (Date.now() - told > 300) { told = Date.now(); tellCaptions(); } }, stop.signal);
+    settings.save({ capOn: true });
+  } catch (e) {
+    if (!stop.signal.aborted) { diag.error(e); notice(e.code === 'ENOSPC' ? 'There is not enough free space on this computer for captions.' : e.code === 'DAMAGED' ? 'The caption download was damaged. Try again.' : 'The caption download stopped. Check the internet, then turn captions on again to carry on from there.'); }
+  }
+  fetching = null; plan();
 }
 
 // ---- reading and sending Morse ---------------------------------------------
@@ -226,6 +266,8 @@ rig.on('change', (c) => {
     reband = setTimeout(async () => { if (!rade || rig.state.ptt || !rig.online) return; await rig.setMode(sideFor(rade, freqNow()), 1); await rig.setData(1); }, 700);
   }
   plan();
+  // A new station, or our own turn: the next words start a new line.
+  if (c.ptt !== undefined || 'modeA' in c || 'modeB' in c || 'vfo' in c || Math.abs((freqNow() || 0) - capFreq) > 400) { capFreq = freqNow() || 0; captions.break(); }
   // Tuning moves every pitch, so start listening afresh.
   if (Math.abs((freqNow() || 0) - cwFreq) > 15 || 'modeA' in c || 'modeB' in c || 'vfo' in c) { cwFreq = freqNow() || 0; if (cw.on_) { cw.reset(); send('cw', { state: cw.state, list: [], moved: true }); } }
   if ('link' in c) {
@@ -236,6 +278,7 @@ rig.on('change', (c) => {
 rig.on('audio', (pcm) => {
   send('audio', pcm);
   if (cw.on_) { const f = pcmToFloat(pcm); cw.audio(rig.state.ptt || Date.now() < cwUntil ? new Float32Array(f.length) : Float32Array.from(f), rig.state.rxRate || 16000); }
+  if (!rade && hearing()) captions.audio(pcmToFloat(pcm), rig.state.rxRate || 16000);
   if (!dsp.active && !(tape?.on && tape.source === 'radio')) return;
   const f = pcmToFloat(pcm);
   if (dsp.active) {
@@ -256,7 +299,7 @@ stations.on('change', (s) => send('stations', s));
 tci.on('status', (s) => { reach = s.addresses.join(); send('tci', s); });
 // Changing Wi-Fi or plugging in a cable changes the address without telling us.
 setInterval(() => { const s = tci.status(); if (s.addresses.join() !== reach) { reach = s.addresses.join(); send('tci', s); } }, 5000).unref();
-tci.on('blocked', () => notice('A TCI program tried to transmit. Turn on "Let TCI programs transmit" to allow it.'));
+tci.on('blocked', () => notice('A TCI program tried to transmit. Turn on "TCI can transmit" to allow it.'));
 tci.on('frozen', () => notice('The TCI program stopped responding while transmitting, so the radio was put back to receive.'));
 tci.on('tx-audio-start', (id) => startAudio('tci:' + id));
 tci.on('tx-audio-stop', (id) => stopAudio('tci:' + id));
@@ -299,6 +342,12 @@ const api = {
   },
   cwPage(on) { cwPage = !!on; planCw(); },
   cwChoose: (f) => cw.choose(+f || 0),
+  captions: () => capInfo(),
+  setCaptions(on) { if (on && !speech.ready) return; settings.save({ capOn: !!on }); plan(); return settings.forUi(); },
+  getCaptions: () => { fetchModel(); },
+  stopCaptions: () => { fetching?.stop.abort(new Error('Stopped')); },
+  removeCaptions() { if (fetching) return; settings.save({ capOn: false }); captions.stop(); try { speech.remove(); } catch (e) { notice(`The caption files could not be deleted (${e.code || e.message}).`); } plan(); return settings.forUi(); },
+  qrz: (call) => { if (isCall(call)) return shell.openExternal('https://www.qrz.com/db/' + encodeURIComponent(call.split('/')[0])).catch(() => {}); },
   noise(nr, strength) { settings.save({ nr, nrStrength: strength }); plan(); return settings.forUi(); },
   record(source) {
     if (tape.on || (source === 'radio' && !rig.online) || !['radio', 'mic'].includes(source)) return;
@@ -418,6 +467,7 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  speech = new ModelStore(path.join(app.getPath('userData'), 'speech'), (url, o) => net.fetch(url, o));
   settings = new Settings(app.getPath('userData'), safeStorage, ['TCI Console', 'IC-7700 Remote'].map((n) => path.join(app.getPath('appData'), n)));
   tape = new Tape(path.join(app.getPath('userData'), 'Recordings'));
   rig.select(settings.data.model);
@@ -444,7 +494,7 @@ app.on('before-quit', (e) => {
   const live = !!rig.lan;
   endTape();
   stations.close();
-  cw.stop();
+  cw.stop(); captions.stop(); fetching?.stop.abort(new Error('Stopped'));
   rig.disconnect();
   tci.stop();
   dsp.stop();

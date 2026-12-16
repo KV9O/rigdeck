@@ -1,6 +1,6 @@
 # RigDeck
 
-**Run your Icom, Yaesu or Kenwood radio from your computer, with an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs.**
+**Run your Icom, Yaesu or Kenwood radio from your computer, with live captions, an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs.**
 
 KV9O
 
@@ -8,10 +8,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.5.0.exe](https://github.com/KV9O/rigdeck/releases/download/v0.5.0/RigDeck-Setup-0.5.0.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.5.0-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.5.0/RigDeck-0.5.0-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.5.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.5.0/RigDeck-0.5.0-x64.dmg) |
-| Source code | [RigDeck-0.5.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.5.0/RigDeck-0.5.0-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.6.0.exe](https://github.com/KV9O/rigdeck/releases/download/v0.6.0/RigDeck-Setup-0.6.0.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.6.0-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.6.0/RigDeck-0.6.0-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.6.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.6.0/RigDeck-0.6.0-x64.dmg) |
+| Source code | [RigDeck-0.6.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.6.0/RigDeck-0.6.0-source.zip) |
 
 Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -20,6 +20,7 @@ Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). S
 RigDeck puts your radio on your computer screen, with the meters, controls and scales of the model you own. Listen, tune, talk and record from one window.
 
 - **TCI server.** Logging and digital-mode programs can control the radio and share its audio through one connection.
+- **Live captions.** Turns speech on the air into large, easy-to-read text, made with hard-of-hearing operators in mind. Click a call sign to look it up on QRZ.com.
 - **CW reader and chat.** Reads every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
 - **RADE digital voice,** receive and transmit, with live signal readings.
 - **FreeDV station list.** See who is on the air with RADE, and click a station to tune to it.
@@ -55,9 +56,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.5.0.exe` |
-| Mac, Apple silicon | `RigDeck-0.5.0-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.5.0-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.6.0.exe` |
+| Mac, Apple silicon | `RigDeck-0.6.0-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.6.0-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -96,7 +97,11 @@ RigDeck may have changed settings in the radio, such as where transmit audio com
 
 RigDeck has no accounts, tracking, advertising or update checks. It connects to the radio you choose and to TCI programs that connect to it. While the FreeDV page is open, and for up to a minute after, it also connects to qso.freedv.org to get the station list. It joins as an anonymous viewer and sends nothing about you or your radio, though that site can see your internet address, as any website can.
 
-Only if you turn on "List my station", RigDeck also sends that site your call sign, grid square, frequency, sideband, RADE version, RigDeck version, operating system, and when you transmit. Anyone can see them. It does so only while RADE is on, and never for a simulated radio. Your settings stay on your computer. Network passwords are stored encrypted by Windows or the Mac keychain, and only if you choose to remember them.
+Only if you turn on "List my station", RigDeck also sends that site your call sign, grid square, frequency, sideband, RADE version, RigDeck version, operating system, and when you transmit. Anyone can see them. It does so only while RADE is on, and never for a simulated radio.
+
+Captions are made on your computer. What you hear is not sent anywhere, and the text is kept only until you press Clear or quit. The one-time speech file comes from huggingface.co, only when you press Download. Clicking a call sign opens QRZ.com in your browser, so that site sees which one you looked up.
+
+Your settings stay on your computer. Network passwords are stored encrypted by Windows or the Mac keychain, and only if you choose to remember them.
 
 Icom's network connection only scrambles the password and does not encrypt the audio, so anyone on the same network could read them. Use it on a network you trust.
 
@@ -153,6 +158,21 @@ It switches between its voice and CW filters by itself, and pauses for data mode
 
 It runs on the processor, so any supported computer can use it and no graphics card is needed.
 
+## Live captions
+
+1. Press **Captions** at the bottom of the main window, or the C key. The first time, RigDeck asks before downloading a speech file of about 660 MB. That happens once.
+2. Read. Press Captions again to turn it off.
+
+Everything else is automatic. RigDeck reduces noise for the captions, starts a new line when someone stops talking or you retune, and pauses while you transmit. It works in LSB, USB, AM and FM, and with RADE. For Morse, use the CW page.
+
+- **A+ and A−** change the letter size. **Expand** covers the spectrum with captions. **Copy** copies the text.
+- **Call signs** are underlined, also when spoken as "kilo victor nine oscar". Click one to open its QRZ.com page in your browser.
+- **Swear words** are covered by a cartoon. Click it to see the word that was heard. You can turn this off in Settings.
+
+Captions are in English only. They make mistakes, above all with weak or fading signals, names, numbers and call signs, so check a call sign before you log it. Do not rely on captions for emergencies. They use about 1 GB of memory while on.
+
+To get the disk space back, choose "Delete the speech file" in Settings. Delete it before you remove RigDeck, or delete the `speech` folder inside RigDeck's settings folder.
+
 ## Read and chat in CW
 
 1. Choose CW. Each signal you can hear gets a label on the spectrum showing what it is sending.
@@ -191,7 +211,7 @@ On the Record page, "Record the radio" keeps what you hear, and your own side wh
 
 ## TCI
 
-In the other program, use address `127.0.0.1` and port `50001`. To let it transmit, tick "Let TCI programs transmit". That box is cleared each time the app starts.
+In the other program, use address `127.0.0.1` and port `50001`. To let it transmit, tick "TCI can transmit". That box is cleared each time the app starts.
 
 If a program freezes while it is transmitting, RigDeck puts the radio back to receive after about 5 seconds.
 
@@ -238,6 +258,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.5.0-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.6.0-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
-Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, and the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.
+Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.
