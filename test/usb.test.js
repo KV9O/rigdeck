@@ -216,7 +216,7 @@ test('TCI gives the address other computers need, only when they are allowed in'
 
 test('only confirmed radios lose the untested mark, and accepted warnings are remembered', () => {
   const { LIST, profile } = require('../src/radio/models');
-  assert.deepEqual(LIST.filter((m) => m.tested).map((m) => [m.id, profile(m).tested]), [['ic7700', 'receive']]);
+  assert.deepEqual(LIST.filter((m) => m.tested).map((m) => [m.id, profile(m).tested]), [['ic7700', 'receive'], ['ic705net', 'receive']]);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-')), safe = { isEncryptionAvailable: () => false }, now = new Date().toISOString();
   const s = new Settings(dir, safe); assert.equal(s.data.agreed, ''); assert.deepEqual(s.data.understood, {});
   s.save({ agreed: now, understood: { ic7300: now, nosuch: now, ftdx10: 'yes' } });

@@ -45,6 +45,14 @@ later. Copyright 2026 Warren Pratt, NR0V. RigDeck uses the copy that ships with
 AetherSDR, https://github.com/aethersdr/AetherSDR, and takes its strength scale
 from there. It was changed for RigDeck; the changes are noted in the source.
 
+The Broadcast filter for AM is a small neural network made for RigDeck and run by
+engine/am.c. Like RigDeck, it is under the GNU GPL version 3. It was trained on music
+and speech from MUSAN, https://www.openslr.org/17, which is in the public domain or
+under Creative Commons Attribution licenses, and on speech from LibriSpeech,
+https://www.openslr.org/12, under the Creative Commons Attribution 4.0 license,
+https://creativecommons.org/licenses/by/4.0/. The recordings were changed to sound like
+radio reception, and none is included. The artists are named in src/dsp/am-credits.txt.
+
 RADE digital voice is rade_c from the FreeDV project,
 https://github.com/freedv/rade_c, and its speech coder is FARGAN from Opus,
 https://opus-codec.org. Their licenses are at the end of this file.

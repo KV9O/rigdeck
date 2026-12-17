@@ -171,7 +171,7 @@ const KAGC = [['Off', 0], ['Slow', 1], ['Mid', 2], ['Fast', 3]];
 const byNet = (m, way, level) => {
   const opt = m.controls.modOff.find(([n]) => n === 'LAN' || n === 'WLAN'), { usbModLevel, ...params } = m.params, { usbModLevel: _, ...controls } = m.controls;
   if (level) { params.lanModLevel = [level, C.CODEC.level]; controls.lanModLevel = true; }
-  return { ...m, id: m.id + 'net', name: `${m.name} by ${way}`, link: 'lan', params, controls, netSrc: opt[1],
+  return { ...m, id: m.id + 'net', name: `${m.name} by ${way}`, link: 'lan', params, controls, netSrc: opt[1], ...(m.id === 'ic705' ? { tested: 'receive' } : {}),
     setup: way === 'Wi-Fi' ? 'On the radio, open Menu, Set, WLAN Set: turn WLAN on and join your network. Then in Remote Settings turn Network Control on and set a user ID and password under Network User1. The address is in WLAN Set too. Switch the radio off and on afterwards.'
       : 'On the radio, open Menu, Set, Network: turn Network Control on and set a user ID and password under Network User1. The IP address is there too. Switch the radio off and on afterwards.' };
 };

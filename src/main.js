@@ -9,6 +9,7 @@ const { listPorts } = require('./radio/usb-link');
 const { TciServer } = require('./tci/server');
 const { Resampler, TxPacer, pcmToFloat, floatToPcm } = require('./audio/resample');
 const { Dsp } = require('./dsp/dsp');
+const { AM } = require('./dsp/engine');
 const { Tape, levels } = require('./tape');
 const { SimRadio } = require('./sim/icom');
 const { simUsb } = require('./sim/usb');
@@ -68,12 +69,13 @@ function stopAudio(who) { if (pacerFor === who) { pacer.stop(); pacerFor = null;
 const VOICE = ['LSB', 'USB', 'AM', 'FM'], modeNow = () => rig.state['mode' + rig.state.vfo];
 // The filter is trained on speech or on CW, and would wreck data signals, so the mode decides.
 function nrSlot() {
-  const n = settings.data.nr, s = rig.state;
+  const s = rig.state, am = modeNow() === 'AM' && !s.data, a = am ? settings.data.nrAm : -1, n = a < 0 ? settings.data.nr : a && (settings.data.nr || 1);
   if (!n || rade || !rig.online) return -1;
+  if (a === 2) return AM;
   if (VOICE.includes(modeNow())) return s.data ? -1 : n - 1;
   return /^CW/.test(modeNow() || '') ? n + 1 : -1;
 }
-const dspInfo = () => ({ rade, nr: settings.data.nr, strength: settings.data.nrStrength, nrOn: dsp.c.slot >= 0, on: dsp.active });
+const dspInfo = () => ({ rade, nr: settings.data.nr, strength: settings.data.nrStrength, nrAm: settings.data.nrAm, nrOn: dsp.c.slot >= 0, am: dsp.c.slot === AM, on: dsp.active });
 function plan() {
   if (!settings) return;
   planCw(); planReport(); planCaptions();
@@ -89,14 +91,15 @@ dsp.on('air', (f) => { if (over?.rade && pacerFor === 'app') pacer.push(f); });
 dsp.on('stats', (s) => { if (!rade) return; if (s.sync) radeSeen = s; send('stats', { ...s, sending: !!over?.rade, queue: pacerFor === 'app' ? pacer.left / rig.state.txRate : 0 }); });
 dsp.on('slow', () => {
   if (rade) return notice('This computer is falling behind, so RADE sound may break up. Close other programs.');
-  const down = settings.data.nr === 2 ? 1 : 0;
+  if (dsp.c.slot === AM) { settings.save({ nrAm: 1 }); plan(); return notice('This computer is too slow for the Broadcast filter, so it was changed to Voice.'); }
+  const down = settings.data.nr === 2 ? 1 : 0; if (!down && settings.data.nrAm > 0) settings.save({ nrAm: 0 });
   settings.save({ nr: down }); plan();
   notice(down ? 'This computer is too slow for Premium noise reduction, so it was changed to Standard.' : 'This computer is too slow for AI noise reduction, so it was turned off.');
 });
 dsp.on('failed', (e) => {
   diag.error(e);
   if (over?.rade) rig.setPtt(false, 'app');
-  rade = 0; settings.save({ nr: 0 }); send('dsp', dspInfo());
+  rade = 0; settings.save({ nr: 0, nrAm: 0 }); send('dsp', dspInfo());
   notice('The signal engine stopped, so RADE and AI noise reduction were turned off. You hear the plain radio now.');
 });
 // V2 is always upper sideband. V1 follows the voice custom, with 60 m the exception.
@@ -417,7 +420,7 @@ const api = {
   },
   forgetVoices: () => captions.forget(),
   qrz: (call) => { if (isCall(call)) return shell.openExternal('https://www.qrz.com/db/' + encodeURIComponent(call.split('/')[0])).catch(() => {}); },
-  noise(nr, strength) { settings.save({ nr, nrStrength: strength }); plan(); return settings.forUi(); },
+  noise(nr, strength, nrAm = settings.data.nrAm) { settings.save({ nr, nrStrength: strength, nrAm }); plan(); return settings.forUi(); },
   record(source) {
     if (tape.on || (source === 'radio' && !rig.online) || !['radio', 'mic'].includes(source)) return;
     const s = rig.state, label = source === 'mic' ? 'My voice' : `${(s['freq' + s.vfo] / 1e6).toFixed(3)} ${modeNow()}${rade ? ' RADE' : ''}`;

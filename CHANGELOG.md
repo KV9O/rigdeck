@@ -2,6 +2,13 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.9.3](https://github.com/KV9O/rigdeck/releases/tag/v0.9.3) (December 17, 2026)
+
+- **Broadcast filter for AM.** A new AI filter made for AM stations. It keeps music as well as speech, and removes noise, static and whistles. Tune to a station in AM, open the Receive page and choose **Broadcast**. RigDeck remembers the choice for AM.
+- **Tested before release.** On recordings made to sound like AM reception, it came out cleaner than no filter on weak and strong stations alike, and speech was as easy to recognize as before. The older filters damage music.
+- **Strength.** The middle of the slider is the best start. Further right is quieter, but on very weak stations it can cost words.
+- **IC-705 by Wi-Fi works for receiving** on a real radio. Transmitting has not been confirmed.
+
 ## [0.9.2](https://github.com/KV9O/rigdeck/releases/tag/v0.9.2) (December 16, 2026)
 
 - **Less work for the processor.** The second reader now reads only the newest words instead of the whole line again and again. In a lab test it worked about a quarter less. Finished captions were exactly as accurate; words still being spoken had slightly more mistakes (22.3% instead of 21.5%) until the line was done.

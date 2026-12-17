@@ -3,16 +3,19 @@
 const { EventEmitter } = require('node:events');
 const { Worker } = require('node:worker_threads');
 const path = require('node:path');
+const { AM } = require('./engine');
 
 // 0 passes the most noise, 100 removes the most. The scale follows AetherSDR.
 const floorDb = (s) => (s <= 50 ? -10 - s * 0.3 : -25 - (s - 50) * 0.5);
+// The Broadcast filter is gentler up to the middle: in tests, more than about 10 dB cost words on very weak stations.
+const amFloorDb = (s) => (s <= 50 ? -4 - s * 0.12 : -10 - (s - 50) * 0.8);
 
 class Dsp extends EventEmitter {
   constructor() { super(); this.c = { slot: -1, rade: 0 }; this.ends = new Map(); this.id = 0; this.late = 0; }
   get active() { return this.c.slot >= 0 || this.c.rade > 0; }
 
   configure({ rxRate, txRate, slot = -1, strength = 50, rade = 0 }) {
-    const c = { rxRate, txRate, slot: rade ? -1 : slot, floor: floorDb(strength), rade, nrRate: rxRate % 16000 ? 16000 : Math.min(rxRate, 48000) };
+    const c = { rxRate, txRate, slot: rade ? -1 : slot, floor: (slot === AM ? amFloorDb : floorDb)(strength), rade, nrRate: slot === AM || rxRate % 16000 ? 16000 : Math.min(rxRate, 48000) };
     if (JSON.stringify(c) === JSON.stringify(this.c)) return;
     this.c = c; this.late = 0;
     if (!this.active && !this.worker) return;
@@ -58,4 +61,4 @@ class Dsp extends EventEmitter {
   }
   stop() { const w = this.worker; this.worker = null; this.c = { slot: -1, rade: 0 }; return w?.terminate(); }
 }
-module.exports = { Dsp, floorDb };
+module.exports = { Dsp, floorDb, amFloorDb };

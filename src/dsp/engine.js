@@ -4,6 +4,23 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// The AM broadcast filter: a network of its own, made for speech and music. It looks like the others from outside.
+function broadcast(dir = __dirname) {
+  const mod = new WebAssembly.Module(fs.readFileSync(path.join(dir, 'am.wasm'))), imports = {};
+  for (const { module, name } of WebAssembly.Module.imports(mod)) (imports[module] ??= {})[name] = name === 'proc_exit' ? () => { throw new Error('The AM filter stopped'); } : () => 8;
+  const x = new WebAssembly.Instance(mod, imports).exports; x._initialize?.();
+  const b = fs.readFileSync(path.join(dir, 'am.bin')), w = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), p = x.am_weights(w.length);
+  new Float32Array(x.memory.buffer, p, w.length).set(w);
+  if (x.am_ready()) throw new Error('The AM filter file does not fit this version');
+  const h = x.am_new(), io = x.am_io(h), size = 256; let keep = 0.05;
+  return {
+    am: true, rate: 16000, size, delayMs: 1000 * 1536 / 16000,
+    set(slot, floorDb) { keep = 10 ** (floorDb / 20); },
+    flush: () => x.am_flush(h),
+    run(block) { new Float32Array(x.memory.buffer, io, size).set(block); x.am_run(h, keep); return new Float32Array(x.memory.buffer, io, size).slice(); }
+  };
+}
+
 function load(file = path.join(__dirname, 'engine.wasm')) {
   const mod = new WebAssembly.Module(fs.readFileSync(file));
   // The engine needs nothing from the system: no files, no network. "8" answers "there is no such file".
@@ -52,4 +69,4 @@ function load(file = path.join(__dirname, 'engine.wasm')) {
     }
   };
 }
-module.exports = { load };
+module.exports = { load, broadcast, AM: 4 };

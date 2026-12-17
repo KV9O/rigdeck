@@ -2,10 +2,10 @@
 // Runs the signal engine on its own thread, so heavy decoding can never delay
 // the radio link or the command that stops a transmission.
 const { parentPort } = require('node:worker_threads');
-const { load } = require('./engine');
+const { load, broadcast, AM } = require('./engine');
 const { Resampler } = require('../audio/resample');
 
-const engine = load();
+const engine = load(), made = new Map();      // each filter is made once and kept
 const now = () => performance.timeOrigin + performance.now();
 const peakOf = (f) => { let m = 0; for (const v of f) m = Math.max(m, Math.abs(v)); return m; };
 const out = (m, f) => parentPort.postMessage(f ? { ...m, f } : m, f ? [f.buffer] : []);
@@ -15,7 +15,9 @@ let busy = 0, since = performance.now(), lag = 0, lockedAt = 0, frames = 0, spee
 function setup(c) {
   const rate = cfg.rxRate !== c.rxRate;
   if (c.slot >= 0) {
-    if (!noise || noise.rate !== c.nrRate) { noise = engine.noise(c.nrRate); }
+    const kind = c.slot === AM ? 'am' : c.nrRate;
+    if (!made.has(kind)) made.set(kind, c.slot === AM ? broadcast() : engine.noise(c.nrRate));
+    const other = noise !== made.get(kind); noise = made.get(kind); if (other) { noise.flush(); noise.up = null; quiet = new Float32Array(0); }
     if (cfg.slot !== c.slot || rate) { noise.flush(); quiet = new Float32Array(0); }
     noise.set(c.slot, c.floor);
     if (rate || cfg.nrRate !== c.nrRate || !noise.up) { noise.up = new Resampler(c.rxRate, c.nrRate); noise.down = new Resampler(c.nrRate, c.rxRate); }

@@ -14,6 +14,7 @@ const DEFAULTS = {
   capOn: false, capSize: 22, capFun: true, capVoices: true, capSmart: true, capTranslate: false, capCard: false, capWork: 2, capStrict: 0,   // live captions: on, letter size, radio mishaps for swear words
   fdvShow: false, grid: '',     // show this station on FreeDV Reporter
   nr: 0, nrStrength: 50,        // AI noise reduction: off, standard, premium
+  nrAm: -1,                     // in AM mode: off, voice, broadcast; -1 follows `nr`
   txLimitMin: 3, spaceTalk: false, step: 100,
   agreed: '', understood: {}     // when the warnings were accepted; `understood` is per radio
 };
@@ -39,7 +40,7 @@ const CHECK = {
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
   rxRate: (v) => [8000, 16000, 24000, 48000].includes(v), txRate: (v) => [8000, 16000, 24000, 48000].includes(v),
   capWork: (v) => [0, 1, 2].includes(v), capStrict: (v) => [-2, -1, 0, 1, 2].includes(v), capSize: (v) => v >= 14 && v <= 56,
-  nr: (v) => [0, 1, 2].includes(v), nrStrength: (v) => v >= 0 && v <= 100,
+  nr: (v) => [0, 1, 2].includes(v), nrAm: (v) => [-1, 0, 1, 2].includes(v), nrStrength: (v) => v >= 0 && v <= 100,
   volume: (v) => v >= 0 && v <= 1, txLimitMin: (v) => v >= 1 && v <= 30
 };
 

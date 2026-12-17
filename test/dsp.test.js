@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { load } = require('../src/dsp/engine');
-const { Dsp, floorDb } = require('../src/dsp/dsp');
+const { Dsp, floorDb, amFloorDb } = require('../src/dsp/dsp');
 const { Tape, levels } = require('../src/tape');
 const { Settings } = require('../src/settings');
 const { TxPacer } = require('../src/audio/resample');
@@ -55,6 +55,7 @@ test('the engine thread: turns on and off, closes an over, and says so if it die
   const pending = d.finish(5000); d.worker.terminate(); const r = await pending;
   await wait(100); assert.ok(r === null || r.length); assert.equal(seen.failed, 1); assert.equal(d.active, false); assert.equal(await d.finish(), null);
   assert.deepEqual([0, 50, 100].map(floorDb), [-10, -25, -50]);
+  assert.deepEqual([0, 50, 100].map(amFloorDb), [-4, -10, -50]);
 });
 test('recordings: true length and level, readable by others, and only our own folder', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tape')); t.after(() => fs.rmSync(dir, { recursive: true }));
@@ -98,4 +99,15 @@ test('saved radios: carried over, added, changed, removed, each with its own pas
   s = open(); assert.deepEqual(s.profiles, []); assert.equal(s.data.rigs.ic7300, undefined); assert.equal(s.data.host, ''); assert.ok(!fs.readFileSync(s.file, 'utf8').includes('secret'));
   assert.equal(s.saveProfile({ model: 'nope' }), null); for (let i = 0; i < 45; i++) s.saveProfile({ model: 'ic7300', path: 'COM' + i }); assert.equal(s.profiles.length, 40);
   fs.writeFileSync(s.file, JSON.stringify({ profiles: [null, 5, { model: 'x' }, { id: '../<b>', model: 'ic7300', baud: 'q', name: 7 }], profile: 'none' })); s = open(); assert.equal(s.profiles.length, 1); assert.match(s.profile.id, /^[\w-]+$/); assert.equal(s.profile.baud, 115200);
+});
+test('Broadcast filter: keeps time, quiets noise between programs, and leaves a clean tune alone', () => {
+  const am = require('../src/dsp/engine').broadcast(), n = 16000 * 6, x = new Float32Array(n); let s = 1; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 32 - 0.5; };
+  const run = (f, floor = -50) => { am.flush(); am.set(4, floor); const o = new Float32Array(n); for (let i = 0; i + am.size <= n; i += am.size) o.set(am.run(f.subarray(i, i + am.size)), i); return o; };
+  const power = (f, a = 48000) => { let p = 0; for (let i = a; i < n; i++) p += f[i] * f[i]; return 10 * Math.log10(p / (n - a) + 1e-20); };
+  for (let i = 0; i < n; i++) x[i] = rnd() * 0.2;
+  const kept = run(x, 0), d = Math.round(am.delayMs * 16); let e = 0; for (let i = 20000; i < n; i++) e += (kept[i] - x[i - d]) ** 2; assert.ok(Math.sqrt(e / n) < 1e-4, 'with everything let through, only the delay is left');
+  assert.ok(power(run(x)) < power(x) - 10, 'noise alone gets much quieter');
+  for (let i = 0; i < n; i++) { const t = i / 16000, b = Math.floor(t * 2) % 4, f = [262, 330, 392, 523][b], k = (t * 2) % 1; x[i] = 0; for (let h = 1; h < 7; h++) x[i] += 0.06 / h * Math.sin(6.28318 * f * h * t) * Math.exp(-k * 2) * Math.min(1, k * 50); }
+  const tune = run(x); assert.ok(Math.abs(power(tune) - power(x)) < 3, `a clean tune keeps its level: ${power(tune) - power(x)}`);
+  assert.ok(tune.every(Number.isFinite)); assert.ok(run(new Float32Array(n)).every((v) => v === 0 || Math.abs(v) < 1e-6));
 });

@@ -110,10 +110,14 @@ function strengthControl() {
   mine.push(() => { if (!r.matches(':active')) r.value = cfg.nrStrength; paint(); });
   return el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: 'Strength' }), el('div', { className: 'slide' }, r, out));
 }
-async function setNoise(nr, strength) { cfg.nr = nr; cfg.nrStrength = strength; paintDsp(); const c = await R.call('noise', nr, strength); cfg = c; paintDsp(); }
+let nrPick, nrPickAm;      // the filter choice, and the one for AM
+const inAm = () => mode() === 'AM' && !S.data, amKind = () => (cfg.nrAm >= 0 ? cfg.nrAm : cfg.nr ? 1 : 0);
+async function setNoise(nr, strength, am = cfg.nrAm) { cfg.nr = nr; cfg.nrStrength = strength; cfg.nrAm = am; paintDsp(); const c = await R.call('noise', nr, strength, am); cfg = c; paintDsp(); }
 function paintDsp() {
   mine.forEach((f) => f());
-  nrHint.textContent = !cfg.nr ? 'Trained on real shortwave noise, for voice and CW. TCI programs always get the original sound.'
+  if (nrPick) { nrPick.hidden = inAm(); nrPickAm.hidden = !inAm(); }
+  nrHint.textContent = inAm() && D.nrOn ? (D.am ? 'Made for AM stations: keeps music and speech, and removes noise, static and whistles.' : 'Best for talk. Music sounds damaged, so choose Broadcast for stations that play it.')
+    : inAm() && !D.rade ? 'Voice is for talk, Broadcast for AM stations with music. TCI programs always get the original sound.' : !cfg.nr ? 'Trained on real shortwave noise, for voice and CW. TCI programs always get the original sound.'
     : D.rade ? 'Paused while RADE is on.' : !online() ? '' : D.nrOn ? (/^CW/.test(mode()) ? 'Using the CW filter.' : 'Using the voice filter.') : 'Paused: this mode carries data, which the filter would damage.';
   for (const b of $('radeKeys').children) { const on = D.rade === +b.dataset.rade; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = !online(); }
   $('radeSay').textContent = S.canTx === false ? 'This radio is set to receive only.' : cfg.useMic ? 'To talk, press Transmit. Keep ALC near zero, with compression off.' : 'To talk, turn on Microphone first.';
@@ -122,7 +126,7 @@ function paintDsp() {
   document.querySelector('.scope').classList.toggle('digital', !!D.rade);
   if (was && D.rade) { snrs = []; paintStats({ sync: false }); }
 }
-R.onDsp((d) => { D = d; if (cfg.nr !== d.nr) cfg.nr = d.nr; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); paintCw(); });
+R.onDsp((d) => { D = d; if (cfg.nr !== d.nr) cfg.nr = d.nr; cfg.nrAm = d.nrAm; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); paintCw(); });
 track($('rade'), ['modeA', 'modeB', 'vfo', 'data', 'link', 'canTx'], paintDsp);
 for (const b of $('radeKeys').children) b.onclick = () => { if (S.ptt) return notice('Stop transmitting first.'); R.call('rade', D.rade === +b.dataset.rade ? 0 : +b.dataset.rade); };
 let snrs = [], cells = null, wasSending = false;
@@ -167,7 +171,8 @@ R.onStats((s) => { if (D.rade && !document.hidden) paintStats(s); });
 function buildPages() {
 mine = [];
 $('tab-rx').replaceChildren(
-  ...part('AI noise reduction', choiceOf('AI filter', [['Off', 0], ['Standard', 1], ['Premium', 2]], () => cfg.nr, (v) => setNoise(v, cfg.nrStrength)), strengthControl(), nrHint),
+  ...part('AI noise reduction', nrPick = choiceOf('AI filter', [['Off', 0], ['Standard', 1], ['Premium', 2]], () => cfg.nr, (v) => setNoise(v, cfg.nrStrength)),
+    nrPickAm = choiceOf('AI filter', [['Off', 0], ['Voice', 1], ['Broadcast', 2]], amKind, (v) => setNoise(cfg.nr, cfg.nrStrength, v)), strengthControl(), nrHint),
   ...part('Receiver', knob('afGain', 'AF gain'), knob('rfGain', 'RF gain'), knob('squelch', 'Squelch'),
     opts('preamp', 'Preamp'), opts('att', 'Attenuator'), opts('agc', 'AGC'), opts('ant', 'Antenna', null, (v) => rig('setAntenna', v, S.rxAnt))),
   ...part('Filter', has('pbtIn') && passband(), opts('filter', 'Filter', [['1', 1], ['2', 2], ['3', 3]], (v) => rig('setMode', mode(), v)),
