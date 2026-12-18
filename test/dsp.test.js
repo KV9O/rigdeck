@@ -111,3 +111,20 @@ test('Broadcast filter: keeps time, quiets noise between programs, and leaves a 
   const tune = run(x); assert.ok(Math.abs(power(tune) - power(x)) < 3, `a clean tune keeps its level: ${power(tune) - power(x)}`);
   assert.ok(tune.every(Number.isFinite)); assert.ok(run(new Float32Array(n)).every((v) => v === 0 || Math.abs(v) < 1e-6));
 });
+
+test('AM sound: steady volume evens out fading without pulling up the noise in pauses, and warmth keeps the sound whole', () => {
+  globalThis.AudioWorkletProcessor ??= class {}; globalThis.registerProcessor ??= () => {};
+  const { AmSound } = require('../renderer/worklets'), fsr = 16000, n = fsr * 60, sp = speech();
+  let s = 7; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 32; };
+  const pts = Array.from({ length: 40 }, () => -20 * rnd()), fade = (i) => { const t = i / fsr / 1.5, k = Math.floor(t), u = t - k, w = (1 - Math.cos(Math.PI * u)) / 2; return pts[k % 40] * (1 - w) + pts[(k + 1) % 40] * w; };
+  const clean = new Float32Array(n), x = new Float32Array(n);
+  for (let i = 0; i < n; i++) { clean[i] = (i % (fsr * 8.5) < fsr * 6 ? sp[i % (fsr * 8.5) % sp.length] : 0) * 0.25; x[i] = clean[i] * 10 ** (fade(i) / 20) + (rnd() - 0.5) * 0.004; }
+  const db = (p) => 10 * Math.log10(p + 1e-12), play = (o) => { const a = new AmSound(fsr), L = new Float32Array(n), R = new Float32Array(n); a.set(o); for (let i = 0; i < n; i += 128) { const l = new Float32Array(128), r = new Float32Array(128); a.run(x.slice(i, i + 128), l, r); L.set(l, i); R.set(r, i); } return [L, R]; };
+  const judge = (o) => { const talk = [], quiet = []; for (let i = fsr * 3; i + 6400 < n; i += 6400) { let c = 0, p = 0; for (let j = i; j < i + 6400; j++) { c += clean[j] ** 2; p += o[j] ** 2; } c /= 6400; p /= 6400; (c > 2e-4 ? talk : c < 1e-6 ? quiet : []).push(db(p)); } talk.sort((a, b) => a - b); const q = (f) => talk[Math.floor(f * (talk.length - 1))]; return { spread: q(0.95) - q(0.05), pause: quiet.reduce((a, b) => a + b) / quiet.length - q(0.5) }; };
+  const before = judge(x), gentle = judge(play({ on: true, level: 1 })[0]), strong = judge(play({ on: true, level: 2 })[0]);
+  assert.ok(gentle.spread < before.spread - 5 && strong.spread < gentle.spread, `fades: ${before.spread.toFixed(1)} → ${gentle.spread.toFixed(1)}, ${strong.spread.toFixed(1)} dB`);
+  assert.ok(gentle.pause < before.pause + 1 && strong.pause < before.pause + 1, `pauses: ${before.pause.toFixed(1)} → ${gentle.pause.toFixed(1)}, ${strong.pause.toFixed(1)} dB`);
+  const [L, R] = play({ on: true, level: 1, warm: 1 }); let side = 0, mid = 0; for (let i = 0; i < n; i++) { side += (L[i] - R[i]) ** 2; mid += (L[i] + R[i]) ** 2; }
+  assert.ok(L.every(Number.isFinite) && R.every(Number.isFinite) && db(side / mid) < -8, 'the width is a touch, and the two sides add back to the same sound');
+  const off = new AmSound(fsr), b = x.slice(0, 128), o = new Float32Array(128); off.run(b, o, null); assert.deepEqual(o, x.slice(0, 128), 'off changes nothing');
+});

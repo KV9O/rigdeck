@@ -2,6 +2,13 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.9.4](https://github.com/KV9O/rigdeck/releases/tag/v0.9.4) (December 17, 2026)
+
+- **Steady volume for AM.** Evens out fading, so a station no longer swells and sinks. Gentle or Strong, on the Receive page under AM sound. It lifts the quiet parts only, and lets go in pauses so noise is not pulled up. In tests with speech fading by up to 20 dB, the swings were cut from about 17 dB to 11 (Gentle) or 10 (Strong).
+- **A fading chart.** Under Steady volume, a small chart shows the station as it fades (gray) and what you hear (green), with the lift in dB.
+- **Warmth for AM.** Fuller bass, softer harsh highs, a touch of tube sound and a little stereo width. It cannot add highs the station never sent.
+- Both work with or without the AI filter, and change only what you hear. TCI programs and recordings do not get them.
+
 ## [0.9.3](https://github.com/KV9O/rigdeck/releases/tag/v0.9.3) (December 17, 2026)
 
 - **Broadcast filter for AM.** A new AI filter made for AM stations. It keeps music as well as speech, and removes noise, static and whistles. Tune to a station in AM, open the Receive page and choose **Broadcast**. RigDeck remembers the choice for AM.

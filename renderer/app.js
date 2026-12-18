@@ -111,11 +111,49 @@ function strengthControl() {
   return el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: 'Strength' }), el('div', { className: 'slide' }, r, out));
 }
 let nrPick, nrPickAm;      // the filter choice, and the one for AM
+// AM sound: steady volume through fading, and warmth. Both happen in the speaker, so only what you hear changes.
+let amPart = [], amTrace = [], amMeter = null, amDrawn = 0;
+const amOn = () => inAm() && !D.rade;
+function amPush() { player?.port.postMessage({ am: { on: amOn() && (cfg.amLevel > 0 || cfg.amWarmth > 0), level: cfg.amLevel || 0, warm: (cfg.amWarmth || 0) / 100 } }); }
+async function saveAm(p) { Object.assign(cfg, p); amPush(); paintDsp(); cfg = await R.call('save', p); }
+function warmthControl() {
+  const r = el('input', { type: 'range', min: 0, max: 100, step: 5 }), out = el('output');
+  r.setAttribute('aria-label', 'Warmth');
+  const paint = () => { r.style.setProperty('--p', r.value + '%'); out.textContent = +r.value ? r.value + '%' : 'Off'; };
+  r.oninput = () => { paint(); cfg.amWarmth = +r.value; amPush(); };
+  r.onchange = () => saveAm({ amWarmth: +r.value });
+  mine.push(() => { if (!r.matches(':active')) r.value = cfg.amWarmth || 0; paint(); });
+  return el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: 'Warmth' }), el('div', { className: 'slide' }, r, out));
+}
+// The last 12 seconds: the station as it fades, and what you hear after the lift.
+function amChart() {
+  const c = el('canvas'), lift = el('b'), box = el('div', { className: 'amchart' }, c,
+    el('div', { className: 'amkey' }, el('span', { className: 'st', textContent: 'Station' }), el('span', { className: 'hd', textContent: 'You hear' }), el('span', { textContent: 'Lift ' }, lift)));
+  amMeter = { c, lift, box };
+  return box;
+}
+function drawAm(m) {
+  // Smoothed over about a third of a second, so the fades show rather than every syllable.
+  const last = amTrace.at(-1), ease = (k) => (!last || last[k] < -90 || m[k] < -90 ? m[k] : last[k] + (m[k] - last[k]) * 0.15);
+  amTrace.push({ station: ease('station'), heard: ease('heard'), gain: m.gain }); if (amTrace.length > 240) amTrace.shift();
+  if (!amMeter || document.hidden || !amMeter.c.offsetParent || performance.now() - amDrawn < 90) return;
+  amDrawn = performance.now();
+  const [g, w, h] = fit(amMeter.c), v = amTrace.filter((t) => t.station > -90), top = Math.max(-60, ...v.map((t) => Math.max(t.station, t.heard))) + 2;
+  g.clearRect(0, 0, w, h);
+  const y = (d) => 2 + Math.min(1, Math.max(0, (top - d) / 32)) * (h - 4), line = (k, color) => {
+    g.strokeStyle = color; g.lineWidth = 1.5; g.beginPath(); let pen = false;
+    amTrace.forEach((t, i) => { const x = w - (amTrace.length - 1 - i) * w / 239; if (t[k] < -90) { pen = false; return; } if (pen) g.lineTo(x, y(t[k])); else g.moveTo(x, y(t[k])); pen = true; });
+    g.stroke();
+  };
+  line('station', '#6c6f6b'); line('heard', '#93c9ba');
+  amMeter.lift.textContent = (m.gain >= 0.5 ? '+' : '') + Math.round(m.gain) + ' dB';
+}
 const inAm = () => mode() === 'AM' && !S.data, amKind = () => (cfg.nrAm >= 0 ? cfg.nrAm : cfg.nr ? 1 : 0);
 async function setNoise(nr, strength, am = cfg.nrAm) { cfg.nr = nr; cfg.nrStrength = strength; cfg.nrAm = am; paintDsp(); const c = await R.call('noise', nr, strength, am); cfg = c; paintDsp(); }
 function paintDsp() {
   mine.forEach((f) => f());
-  if (nrPick) { nrPick.hidden = inAm(); nrPickAm.hidden = !inAm(); }
+  if (nrPick) { nrPick.hidden = inAm(); nrPickAm.hidden = !inAm(); for (const e of amPart) e.hidden = !amOn() || (e === amMeter?.box && !cfg.amLevel); }
+  amPush();
   nrHint.textContent = inAm() && D.nrOn ? (D.am ? 'Made for AM stations: keeps music and speech, and removes noise, static and whistles.' : 'Best for talk. Music sounds damaged, so choose Broadcast for stations that play it.')
     : inAm() && !D.rade ? 'Voice is for talk, Broadcast for AM stations with music. TCI programs always get the original sound.' : !cfg.nr ? 'Trained on real shortwave noise, for voice and CW. TCI programs always get the original sound.'
     : D.rade ? 'Paused while RADE is on.' : !online() ? '' : D.nrOn ? (/^CW/.test(mode()) ? 'Using the CW filter.' : 'Using the voice filter.') : 'Paused: this mode carries data, which the filter would damage.';
@@ -173,6 +211,8 @@ mine = [];
 $('tab-rx').replaceChildren(
   ...part('AI noise reduction', nrPick = choiceOf('AI filter', [['Off', 0], ['Standard', 1], ['Premium', 2]], () => cfg.nr, (v) => setNoise(v, cfg.nrStrength)),
     nrPickAm = choiceOf('AI filter', [['Off', 0], ['Voice', 1], ['Broadcast', 2]], amKind, (v) => setNoise(cfg.nr, cfg.nrStrength, v)), strengthControl(), nrHint),
+  ...(amPart = part('AM sound', choiceOf('Steady volume', [['Off', 0], ['Gentle', 1], ['Strong', 2]], () => cfg.amLevel || 0, (v) => saveAm({ amLevel: v })), warmthControl(), amChart(),
+    el('p', { textContent: 'Steady volume evens out fading. Warmth adds fuller bass and a little width. Only what you hear changes.' }))),
   ...part('Receiver', knob('afGain', 'AF gain'), knob('rfGain', 'RF gain'), knob('squelch', 'Squelch'),
     opts('preamp', 'Preamp'), opts('att', 'Attenuator'), opts('agc', 'AGC'), opts('ant', 'Antenna', null, (v) => rig('setAntenna', v, S.rxAnt))),
   ...part('Filter', has('pbtIn') && passband(), opts('filter', 'Filter', [['1', 1], ['2', 2], ['3', 3]], (v) => rig('setMode', mode(), v)),
@@ -616,6 +656,7 @@ async function openSpeaker() {
   player = new AudioWorkletNode(out, 'player', { numberOfInputs: 0, outputChannelCount: [2] });
   gain = new GainNode(out, { gain: cfg.volume ** 2 });
   player.connect(gain).connect(out.destination);
+  player.port.onmessage = ({ data }) => drawAm(data); amPush();
   if (D.rade) player.port.postMessage({ lead: D.rade === 1 ? 0.2 : 0.12 });
   if (cfg.speaker) await out.setSinkId(cfg.speaker).catch(() => notice('That speaker is gone, so using the default one.'));
   const mine = out;

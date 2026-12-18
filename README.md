@@ -8,10 +8,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.9.3.exe](https://github.com/KV9O/rigdeck/releases/download/v0.9.3/RigDeck-Setup-0.9.3.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.9.3-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.3/RigDeck-0.9.3-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.9.3-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.3/RigDeck-0.9.3-x64.dmg) |
-| Source code | [RigDeck-0.9.3-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.9.3/RigDeck-0.9.3-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.9.4.exe](https://github.com/KV9O/rigdeck/releases/download/v0.9.4/RigDeck-Setup-0.9.4.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.9.4-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.4/RigDeck-0.9.4-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.9.4-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.4/RigDeck-0.9.4-x64.dmg) |
+| Source code | [RigDeck-0.9.4-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.9.4/RigDeck-0.9.4-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -60,9 +60,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.9.3.exe` |
-| Mac, Apple silicon | `RigDeck-0.9.3-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.9.3-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.9.4.exe` |
+| Mac, Apple silicon | `RigDeck-0.9.4-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.9.4-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -168,6 +168,13 @@ If you used an earlier version, the radios you had set up are already in the lis
 On the Receive page, choose Standard or Premium, then set the strength. Premium works your computer about twice as hard and is not always better, so try both.
 
 **In AM** the choices are Voice and Broadcast. Broadcast is made for AM stations: it keeps music as well as speech, and removes noise, static and whistles. Voice is for talk and damages music. RigDeck remembers your choice for AM separately. The middle of the Strength slider is the best start. Further right is quieter, but on very weak stations it can cost words.
+
+**AM sound**, below the filter in AM:
+
+- **Steady volume** evens out fading. Gentle lifts fades part way, Strong nearly all the way. It lets go in pauses, so noise is not pulled up. The chart shows the station fading in gray and what you hear in green.
+- **Warmth** adds fuller bass, softens harsh highs and adds a little width. Too much bass can bring up hum.
+
+Both change only what you hear, with or without the AI filter.
 
 It switches between its voice and CW filters by itself, and pauses for data modes, which it would damage. You hear the cleaned sound; TCI programs and the spectrum still get the original. It adds about a twentieth of a second of delay. Broadcast adds about a tenth. Heavy static crashes are its weak point.
 
@@ -286,6 +293,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.9.3-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.9.4-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.
