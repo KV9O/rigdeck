@@ -101,10 +101,12 @@ export async function makeMap(canvas, { fit, onPick }) {
     dots = [];
     const order = [...state.stations].sort((a, b) => rank(a) - rank(b));
     for (const s of order) {
-      const [x, y] = at.get(s.id), live = s.mine?.live, color = s.tx ? '#ff6a50' : live ? '#c9f3e8' : s.heard?.live ? '#f0cf87' : s.mine ? '#93c9ba' : s.heard ? '#f0cf87' : '#8b8d89', r = s.tx || live ? 4.5 : s.mine || s.heard ? 4 : 3;
+      const [x, y] = at.get(s.id), live = s.mine?.live, color = s.tx ? '#ff6a50' : live ? '#c9f3e8' : s.heard?.live ? '#f0cf87' : s.mine ? '#93c9ba' : s.heard ? '#f0cf87' : s.here ? '#ffffff' : '#7d807c', r = s.tx || live ? 4.5 : s.mine || s.heard || s.here ? 4 : 2.5;
       if (s.tx || live) { const u = move ? (t / 1400 + x) % 1 : 0.4; busy ||= move; c.strokeStyle = color; c.globalAlpha = (1 - u) * 0.8; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 1 + u * 12, 0, TAU); c.stroke(); c.globalAlpha = 1; }
       c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
       if (s.id === state.picked) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 4, 0, TAU); c.stroke(); }
+      if (s.mine && s.heard && !s.tx) { c.fillStyle = '#f0cf87'; c.beginPath(); c.arc(x, y, r, -TAU / 4, TAU / 4); c.fill(); }       // heard both ways: half green, half gold
+      if (s.here) { c.strokeStyle = '#ffffffb3'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, r + 3, 0, TAU); c.stroke(); }
       dots.push({ s, x, y });
     }
     if (own) { c.fillStyle = '#fff'; c.beginPath(); c.arc(hx, hy, 4.5, 0, TAU); c.fill(); c.strokeStyle = state.sending ? '#ff6a50' : '#ffffff80'; c.lineWidth = 2; c.beginPath(); c.arc(hx, hy, 8, 0, TAU); c.stroke(); }
@@ -115,11 +117,11 @@ export async function makeMap(canvas, { fit, onPick }) {
       const top = rank(s) >= 2; c.font = (top ? '600 12px' : '11px') + ' system-ui'; const tw = c.measureText(s.call).width, left = x + 9 + tw > g.w - 4;
       const tx = left ? x - 9 - tw : x + 8, box = [tx - 2, y - 8, tx + tw + 2, y + 7];
       if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      taken.push(box); c.strokeText(s.call, tx, y + 4); c.fillStyle = top ? '#fff' : '#b9b8b2'; c.fillText(s.call, tx, y + 4);
+      taken.push(box); c.strokeText(s.call, tx, y + 4); c.fillStyle = top ? '#fff' : '#8f918d'; c.fillText(s.call, tx, y + 4);
     }
     last = t; if (busy) frame = setTimeout(() => requestAnimationFrame(draw), 33);
   }
-  const rank = (s) => (s.id === state.picked ? 5 : s.mine?.live ? 4 : s.heard?.live ? 4 : s.tx ? 3 : s.mine || s.heard ? 2 : 0);
+  const rank = (s) => (s.id === state.picked ? 5 : s.mine?.live ? 4 : s.heard?.live ? 4 : s.tx ? 3 : s.mine || s.heard || s.here ? 2 : 0);
   const again = () => { if (!frame) { frame = 1; requestAnimationFrame(draw); } };
   const zoom = (k) => { squeeze = Math.max(300, Math.min(9000, squeeze * k)); again(); };
   const find = (e) => { const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, far = 16; for (const d of dots) { const q = Math.hypot(d.x - x, d.y - y); if (q <= far) { far = q; best = d.s; } } return best; };

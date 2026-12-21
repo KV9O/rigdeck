@@ -2,6 +2,12 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.1](https://github.com/KV9O/rigdeck/releases/tag/v0.10.1) (December 21, 2026)
+
+- **RADE V2 locks on more easily.** V2 stayed silent when a station was more than about 30 Hz off your frequency. RigDeck now corrects stations up to about 90 Hz off by itself.
+- **Record, Listen, Play on air** are now all beside the frequency. Play on air transmits the last recording and returns to receive by itself.
+- **Here with you.** The map shows the stations on your frequency in bright white, with a count. Stations elsewhere are small and gray. A station that heard you and that you also heard is half green, half gold. **Tune here** no longer appears for a station already on your frequency.
+
 ## [0.10.0](https://github.com/KV9O/rigdeck/releases/tag/v0.10.0) (December 21, 2026)
 
 - **See who hears you.** With RADE on, the status row shows how many stations are hearing you, live as you talk. Click it for a map of the world centered on you, where stations light up as they hear you, with signal levels, distance and heading. Stations you hear show in gold. Click a station to read its message or tune to it.

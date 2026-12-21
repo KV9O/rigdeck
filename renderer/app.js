@@ -820,8 +820,10 @@ async function loadRecs() { recs = await R.call('recordings'); paintRecs(); }
 function paintQuick() {
   const say = (b, text) => { if (b.lastChild.textContent !== text) b.lastChild.textContent = text; }, r = $('qRec'), p = $('qPlay');
   r.classList.toggle('go', T.on); p.classList.toggle('go', !!listening);
-  say(r, T.on ? mmss(recSecs) : 'Record'); say(p, listening ? mmss(recSecs) : 'Play');
-  r.setAttribute('aria-label', T.on ? 'Stop recording' : 'Record the radio'); p.setAttribute('aria-label', listening ? 'Stop playing' : 'Play the last recording');
+  say(r, T.on ? mmss(recSecs) : 'Record'); say(p, listening ? mmss(recSecs) : 'Listen');
+  const a = $('qAir'), last = recs[0] && recs[0].name.replace(/\.wav$/i, ''); a.classList.toggle('go', !!T.air); say(a, T.air ? 'Stop ' + mmss(recSecs) : 'Play on air');
+  a.disabled = !T.air && (T.on || !!S.ptt || !recs.length || !online() || S.canTx === false); a.title = T.air ? 'Stop transmitting' : last ? `Transmit the last recording: ${last}` : 'Transmit the last recording, then return to receive';
+  r.setAttribute('aria-label', T.on ? 'Stop recording' : 'Record the radio'); p.setAttribute('aria-label', listening ? 'Stop listening' : 'Listen to the last recording');
   p.disabled = !listening && (T.on || !!T.air || !!S.ptt || !recs.length);
 }
 function paintRecs() {
@@ -863,6 +865,8 @@ function stopListening() {
 }
 $('qRec').onclick = () => (T.on ? R.call('stopRecord') : online() ? R.call('record', 'radio') : undefined);
 $('qPlay').onclick = () => (listening ? stopListening() : recs.length && listen(recs[0].name, recs[0].seconds));
+$('qAir').onclick = () => { if (T.air) return key(false); if (!recs.length) return; stopListening(); R.call('playOnAir', recs[0].name); };
+track($('qAir'), ['ptt', 'link', 'canTx'], paintQuick);
 $('recRadio').onclick = () => (online() ? R.call('record', 'radio') : undefined);
 $('recMic').onclick = async () => { if (S.ptt) return; recMic = true; if (await openMic()) R.call('record', 'mic'); else recMic = false; };
 $('recStop').onclick = () => R.call('stopRecord');
@@ -1078,7 +1082,7 @@ function paintStations() {
   $('fdvRetry').hidden = live || fdv.state === 'connecting' || fdv.state === 'off';
   $('fdvMore').textContent = fdv.others && n ? `${fdv.others} more ${fdv.others === 1 ? 'is' : 'are'} listed without RADE or a frequency.` : '';
   $('fdvList').classList.toggle('old', !live);
-  const want = new Set(), here = S['freq' + S.vfo];
+  const want = new Set();
   for (const s of fdv.list) {
     want.add(s.id);
     let r = fdvRows.get(s.id);
@@ -1089,7 +1093,7 @@ function paintStations() {
     call.textContent = s.call; hz.textContent = (s.freq / 1e6).toFixed(s.freq % 1000 ? 4 : 3); how.textContent = 'RADE V' + s.rade;
     last.textContent = s.tx ? 'Transmitting' : s.listens ? 'Listening only' : s.last ? 'Sent ' + ago(s.last) : 'Listening';
     r.b.title = s.grid;
-    r.b.classList.toggle('tx', s.tx); r.b.classList.toggle('here', Math.abs(s.freq - here) < 50);
+    r.b.classList.toggle('tx', s.tx); r.b.classList.toggle('here', withMe(s));
     r.b.disabled = !!S.ptt || s.freq < M.fmin || s.freq > M.fmax;
   }
   // Rows must not move or vanish under the pointer just before a click.
@@ -1129,6 +1133,8 @@ const ears = new Map();
 const allHeardMe = new Set(), allIHeard = new Set();
 const noteHeard = (call, snr) => { allIHeard.add(baseCall(call)); ears.set(baseCall(call), { call, snr: Math.round(snr), at: Date.now() }); };
 const iHear = (call) => { const h = ears.get(baseCall(call)); return h && Date.now() - h.at < 15 * 60000 ? { ...h, live: !S.ptt && Date.now() - h.at < LIVE } : null; };
+// On the frequency you are on, give or take what two radios differ by.
+const withMe = (s) => Math.abs(s.freq - S['freq' + S.vfo]) <= 300;
 const hearing = () => { const h = [...ears.values()].sort((a, b) => b.at - a.at)[0]; return h && iHear(h.call).live ? h : null; };
 function whoIsOn(s) {
   if (!s.sync || s.sending || !(s.locked > 1.5) || fdv.state !== 'live') return;
@@ -1159,29 +1165,30 @@ async function paintMap() {
     const at = place(s.grid); if (!at || baseCall(s.call) === me) continue;
     let n = 0; for (const c of s.call) n = (n * 31 + c.charCodeAt(0)) % 997;          // stations in one square stand slightly apart
     if (s.grid.length < 6) { at.lat += (n % 21 - 10) / 40; at.lon += (n % 23 - 11) / 25; }
-    list.push({ ...s, at, mine: hearsMe(s), heard: iHear(s.call), ...(home ? way(home, at) : {}) });
+    list.push({ ...s, at, mine: hearsMe(s), heard: iHear(s.call), here: withMe(s), ...(home ? way(home, at) : {}) });
   }
   const byCall = new Map(list.map((s) => [baseCall(s.call), s.id])), links = [];
   for (const s of list) for (const h of s.hears) if (now - h.at < LIVE && byCall.has(baseCall(h.call))) links.push({ from: byCall.get(baseCall(h.call)), to: s.id });
   if (spot && !list.some((s) => s.id === spot)) spot = null;
   (await map).show({ stations: list, links, home, picked: spot, miles: MILES, sending: !!S.ptt });
-  const from = hearing(), near = list.filter((s) => s.mine).sort((a, b) => b.mine.live - a.mine.live || b.mine.snr - a.mine.snr), live = near.filter((s) => s.mine.live), use = live.length ? live : near, top = home && use.length ? use.reduce((a, b) => (a.km > b.km ? a : b)) : null;
-  $('mapNum').textContent = live.length ? `${live.length} hearing you now` : from ? `Hearing ${from.call}` : near.length ? `Heard by ${near.length} station${near.length === 1 ? '' : 's'}` : fdv.state === 'live' ? `${list.length} on with RADE` : fdv.state === 'offline' ? 'No internet' : fdv.state === 'unreachable' ? 'Trying again soon' : 'Finding stations…';
+  const here = list.filter((s) => s.here).length, from = hearing(), near = list.filter((s) => s.mine).sort((a, b) => b.mine.live - a.mine.live || b.mine.snr - a.mine.snr), live = near.filter((s) => s.mine.live), use = live.length ? live : near, top = home && use.length ? use.reduce((a, b) => (a.km > b.km ? a : b)) : null;
+  $('mapNum').textContent = live.length ? `${live.length} hearing you now` : from ? `Hearing ${from.call}` : near.length ? `Heard by ${near.length} station${near.length === 1 ? '' : 's'}` : fdv.state === 'live' ? (here ? `${here} here with you` : `${list.length} on with RADE`) : fdv.state === 'offline' ? 'No internet' : fdv.state === 'unreachable' ? 'Trying again soon' : 'Finding stations…';
   $('mapSay').textContent = from ? [`${from.snr} dB`, home && byCall.has(baseCall(from.call)) && far(list.find((s) => s.id === byCall.get(baseCall(from.call))).km)].filter(Boolean).join(', ') : top ? `Farthest: ${top.call}, ${far(top.km)}` : fdv.state !== 'live' ? '' : !joined() ? 'Click a station to see more.' : !D.rade ? 'Turn on RADE to join them.' : S.ptt ? 'Stations light up as they hear you.' : 'Talk, and see who lights up.';
   // Green for those who hear you, gold for those you hear, the same as the lines on the map.
-  const bars = (title, kind, total, rows) => (total || rows.length ? [el('h4', { className: kind, title: 'Different stations since you opened RigDeck. The list below is the last 15 minutes.' }, el('b', { textContent: total }), title), ...rows.slice(0, 5).map(({ id, call, snr, live: on }) => {
+  const fits = clamp(Math.floor(($('mapView').clientHeight - 200) / 50), 1, 5);       // as many of each as there is room for
+  const bars = (title, kind, total, rows) => (total || rows.length ? [el('h4', { className: kind, title: 'Different stations since you opened RigDeck. The list below is the last 15 minutes.' }, el('b', { textContent: total }), title), ...rows.slice(0, fits).map(({ id, call, snr, live: on }) => {
     const b = el('button', { type: 'button', className: kind + (on ? ' live' : ''), disabled: !id }, el('b', { textContent: call }), el('i'), el('span', { textContent: snr + ' dB' }));
     b.children[1].style.setProperty('--n', clamp((snr + 5) / 30, 0.04, 1)); b.onclick = () => { spot = id; paintMap(); }; return b;
-  }), ...(rows.length > 5 ? [el('small', { textContent: `and ${rows.length - 5} more` })] : [])] : []);
+  }), ...(rows.length > fits ? [el('small', { textContent: `and ${rows.length - fits} more` })] : [])] : []);
   const gold = [...ears.keys()].map(iHear).filter(Boolean).map((h) => ({ ...h, id: byCall.get(baseCall(h.call)) })).sort((x, y) => y.at - x.at);
-  $('mapWho').replaceChildren(...bars(allHeardMe.size === 1 ? 'station heard you' : 'stations heard you', 'ear', allHeardMe.size, near.map((s) => ({ id: s.id, call: s.call, snr: s.mine.snr, live: s.mine.live }))), ...bars(allIHeard.size === 1 ? 'station you heard' : 'stations you heard', 'gold', allIHeard.size, gold));
+  $('mapWho').replaceChildren(...(here && (from || near.length) ? [el('h4', { className: 'with', title: 'Stations listed on the frequency you are on' }, el('b', { textContent: here }), 'here with you')] : []), ...bars(allHeardMe.size === 1 ? 'station heard you' : 'stations heard you', 'ear', allHeardMe.size, near.map((s) => ({ id: s.id, call: s.call, snr: s.mine.snr, live: s.mine.live }))), ...bars(allIHeard.size === 1 ? 'station you heard' : 'stations you heard', 'gold', allIHeard.size, gold));
   const p = list.find((s) => s.id === spot), card = $('mapCard'); card.hidden = !p;
   if (p) {
-    const k = JSON.stringify([p.id, p.call, p.freq, p.rade, p.note, p.tx, p.mine?.snr, p.mine?.live, p.heard?.snr, p.heard?.live, home, !!S.ptt]);
+    const k = JSON.stringify([p.id, p.call, p.freq, p.rade, p.note, p.tx, p.mine?.snr, p.mine?.live, p.heard?.snr, p.heard?.live, p.here, D.rade, home, !!S.ptt]);
     if (card.dataset.k !== k) {
       card.dataset.k = k;
-      const go = el('button', { type: 'button', className: 'solid', textContent: 'Tune here', disabled: !!S.ptt || p.freq < M.fmin || p.freq > M.fmax, onclick: () => R.call('tuneTo', p.freq, p.rade) });
-      card.replaceChildren(el('b', { textContent: p.call }), ...[p.mine && ['ear', `${p.mine.live ? 'Hearing' : 'Heard'} you at ${p.mine.snr} dB`], p.heard && ['gold', `You ${p.heard.live ? 'hear' : 'heard'} them at ${p.heard.snr} dB`], p.tx && ['air', 'Transmitting'], home && ['', `${far(p.km)}, heading ${Math.round(p.deg)}°`], ['', `${(p.freq / 1e6).toFixed(p.freq % 1000 ? 4 : 3)} MHz, RADE V${p.rade}`], p.note && ['note', p.note]].filter(Boolean).map(([className, textContent]) => el('span', { className, textContent })), go);
+      const go = el('button', { type: 'button', className: 'solid', textContent: p.here ? `Switch to RADE V${p.rade}` : 'Tune here', hidden: p.here && p.rade === D.rade, disabled: !!S.ptt || p.freq < M.fmin || p.freq > M.fmax, onclick: () => R.call('tuneTo', p.freq, p.rade) });
+      card.replaceChildren(el('b', { textContent: p.call }), ...[p.mine && ['ear', `${p.mine.live ? 'Hearing' : 'Heard'} you at ${p.mine.snr} dB`], p.heard && ['gold', `You ${p.heard.live ? 'hear' : 'heard'} them at ${p.heard.snr} dB`], p.tx && ['air', 'Transmitting'], p.here && ['with', 'On your frequency'], home && ['', `${far(p.km)}, heading ${Math.round(p.deg)}°`], ['', `${(p.freq / 1e6).toFixed(p.freq % 1000 ? 4 : 3)} MHz, RADE V${p.rade}`], p.note && ['note', p.note]].filter(Boolean).map(([className, textContent]) => el('span', { className, textContent })), go);
     }
   }
   const j = joined(), bad = !/^(?:[A-Z0-9]+\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?$/.test(cfg.call || ''), fill = (id, v) => { if (document.activeElement !== $(id) && $(id).dataset.was !== v) $(id).value = $(id).dataset.was = v; };
@@ -1202,7 +1209,7 @@ $('mapMe').onsubmit = async (e) => {
 $('mapIn').onclick = async () => (await map).zoom(1.4); $('mapOut').onclick = async () => (await map).zoom(1 / 1.4); $('mapShut').onclick = () => openMap(false); $('fdvMap').onclick = () => openMap(!mapOn);
 R.onHeard((h) => { noteHeard(h.call, h.snr); paintDsp(); paintMap(); });
 track($('map'), ['link', 'ptt'], () => { if (!online() && mapOn) openMap(false); else paintMap(); });
-track($('tab-fdv'), ['link', 'ptt', 'freqA', 'freqB', 'vfo'], () => { showStations(); paintStations(); });
+track($('tab-fdv'), ['link', 'ptt', 'freqA', 'freqB', 'vfo'], () => { showStations(); paintStations(); paintMap(); });
 for (const [id, kind] of [['ghProblem', 'problem'], ['ghFeature', 'feature']]) $(id).onclick = async () => { $('rOut').textContent = await R.call('github', kind) ? 'The form is opening in your browser.' : 'The browser could not be opened.'; };
 $('openReport').onclick = () => { $('rOut').textContent = ''; $('report').showModal(); };
 $('rSave').onclick = async () => {
