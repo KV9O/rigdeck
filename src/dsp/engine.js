@@ -46,18 +46,21 @@ function load(file = path.join(__dirname, 'engine.wasm')) {
       if (!h) throw new Error('RADE could not start');
       const io = x.ra_io(h);
       let wait = new Float32Array(0), closing = false, calls = 0;
+      const mover = v2 ? new Mover() : null;
       const bytes = (p, n) => new Uint8Array(x.memory.buffer, p, n), text = (p) => { const b = bytes(p, 40); return String.fromCharCode(...b.subarray(0, b.indexOf(0))); };
       return {
         v2, free: () => x.ra_free(h),
         // Modem audio at 8 kHz in; calls back with speech at 16 kHz and the receiver's state.
         receive(f, done) {
+          if (mover) f = mover.run(f);
           const all = new Float32Array(wait.length + f.length);
           all.set(wait); all.set(f, wait.length);
           let at = 0;
           for (let n = x.ra_nin(h); at + n <= all.length; n = x.ra_nin(h)) {
             view(io, n).set(all.subarray(at, at + n)); at += n;
             const got = x.ra_rx(h), s = view(x.ra_stats(h), 12);
-            done(got ? view(io, got).slice() : null, { sync: !!s[0], snr: s[1], offset: s[2], ppm: s[3], mistune: s[4], gain: s[5], timing: s[6], ended: !!s[7] && !closing, symbol: s[8], valid: !!s[9], heard: s[10] !== calls ? (calls = s[10], text(x.ra_heard(h))) : null });
+            done(got ? view(io, got).slice() : null, { sync: !!s[0], snr: s[1], offset: s[2] - (mover?.hz || 0), moved: mover?.hz || 0, ppm: s[3], mistune: s[4], gain: s[5], timing: s[6], ended: !!s[7] && !closing, symbol: s[8], valid: !!s[9], heard: s[10] !== calls ? (calls = s[10], text(x.ra_heard(h))) : null });
+            mover?.steer(!!s[0], s[4], n / 8000);
             if (s[7]) closing = true; else if (s[9]) closing = false;
           }
           wait = all.slice(at);
@@ -72,5 +75,32 @@ function load(file = path.join(__dirname, 'engine.wasm')) {
       };
     }
   };
+}
+// V2 only locks within 31 Hz of its own frequency, but two radios often differ by more. It can tell which
+// way it is off, so the sound is moved by one carrier spacing (62.5 Hz) to bring the station into reach.
+const STEP = 62.5, TAPS = 65, MID = 32;
+const HILBERT = Array.from({ length: TAPS }, (_, i) => { const k = i - MID; return k % 2 ? 2 / (Math.PI * k) * (0.54 + 0.46 * Math.cos(Math.PI * k / 33)) : 0; });
+class Mover {
+  constructor() { this.hz = 0; this.phase = 0; this.old = new Float32Array(TAPS - 1); this.off = 0; this.idle = 0; this.rest = 0; }
+  run(f) {
+    const x = new Float32Array(this.old.length + f.length), o = new Float32Array(f.length); x.set(this.old); x.set(f, this.old.length);
+    const w = 2 * Math.PI * this.hz / 8000;
+    for (let i = 0; i < f.length; i++) {
+      const c = x[i + TAPS - 1 - MID];
+      if (!this.hz) { o[i] = c; continue; }
+      let q = 0; for (let j = 1; j < TAPS; j += 2) q += HILBERT[j] * x[i + TAPS - 1 - j];
+      this.phase = (this.phase + w) % (2 * Math.PI); o[i] = c * Math.cos(this.phase) - q * Math.sin(this.phase);
+    }
+    this.old = x.slice(-(TAPS - 1)); return o;
+  }
+  // Each step of the receiver: `mistune` is 1 for a station too high, -1 for too low. `s` is the seconds it covered.
+  steer(sync, mistune, s) {
+    this.rest = Math.max(0, this.rest - s);
+    if (sync || !mistune) { this.off = 0; this.idle = sync ? 0 : this.idle + s; if (this.idle > 3) this.hz = 0; return; }
+    this.idle = 0; this.off += s;
+    // Its hint outlasts a move by up to two seconds, so wait before believing it again.
+    if (this.off < 0.25 || this.rest) return;
+    this.hz = Math.max(-STEP, Math.min(STEP, this.hz - Math.sign(mistune) * STEP)); this.off = 0; this.rest = 3;
+  }
 }
 module.exports = { load, broadcast, AM: 4 };

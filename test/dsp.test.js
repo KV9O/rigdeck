@@ -34,6 +34,14 @@ for (const [v2, call, comes] of [[false, 'KV9O', 'KV9O'], [false, 'VE3/KG6AOV', 
   for (let i = 0; i < hiss.length; i += 173) rx.receive(hiss.subarray(i, i + 173), (s, st) => { if (st.heard) heard.push(st.heard); });
   assert.ok(heard.length && heard.every((h) => h === comes), 'heard: ' + heard); tx.free(); rx.free();
 });
+for (const hz of [80, -45]) test(`RADE V2: a station ${hz} Hz off frequency is brought into reach`, () => {
+  const tx = engine.rade(true), rx = engine.rade(true), x = join([new Float32Array(4000), modulate(tx), modulate(tx), new Float32Array(4000)]), p = levels(x).rms;
+  // Move the whole signal by hz, as a radio that is off frequency would.
+  const h = Array.from({ length: 65 }, (_, i) => { const k = i - 32; return k % 2 ? 2 / (Math.PI * k) * (0.54 + 0.46 * Math.cos(Math.PI * k / 33)) : 0; });
+  const y = x.map((_, i) => { let q = 0; for (let j = 1; j < 65; j += 2) q += h[j] * (x[i - j] || 0); const w = 2 * Math.PI * hz * i / 8000; return (x[i - 32] || 0) * Math.cos(w) - q * Math.sin(w) + gauss() * p * 0.3; });
+  let locked = 0, all = 0, off = 0; for (let i = 0; i < y.length; i += 173) rx.receive(y.subarray(i, i + 173), (s, st) => { all++; if (st.sync) { locked++; off = st.offset; } });
+  assert.ok(locked / all > 0.5, 'locked ' + locked / all); assert.ok(Math.abs(off - hz) < 5, 'offset ' + off); tx.free(); rx.free();
+});
 test('RADE: noise alone is not mistaken for speech', () => {
   const rx = engine.rade(true); let said = 0;
   rx.receive(Float32Array.from({ length: 8000 * 20 }, () => gauss() * 0.1), (s) => { if (s) said += s.length; });

@@ -227,7 +227,7 @@ In tests with made-up signals it made almost no mistakes from 6 to 75 words a mi
 RADE, from the FreeDV project, sends clear speech in a narrow channel and can be understood on weak signals. Both stations need it.
 
 1. Open the FreeDV page and click a station, best one marked Transmitting. RigDeck tunes to it and turns on the right version of RADE. It never transmits by itself.
-2. To tune yourself, press **RADE V1** next to the mode buttons on the main window. Most stations use V1 today, so try that first, then **V2**. The same button covers receiving and transmitting, and pressing it again turns RADE off. RigDeck sets the radio's mode for you, and puts it back afterward.
+2. To tune yourself, press **RADE V1** next to the mode buttons on the main window. Most stations use V1 today, so try that first, then **V2**. The same button covers receiving and transmitting, and pressing it again turns RADE off. RigDeck sets the radio's mode for you, and puts it back afterward. V2 needs a station within about 90 Hz of your frequency. RigDeck corrects the rest by itself, which can take about 3 seconds.
 3. The strip above the spectrum shows whether it is locked, the signal to noise ratio, tuning error and more.
 
 The list comes from [qso.freedv.org](https://qso.freedv.org) and needs the internet. Without it, the page says so and reconnects by itself, the usual frequencies still work, and so does the rest of RigDeck.
