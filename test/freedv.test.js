@@ -55,3 +55,27 @@ test('FreeDV Reporter: lists the station only when asked, with RigDeck as its ve
   f.report(null, null); await until(() => s.wss.clients.size === 0); assert.equal(f.state, 'off');
 });
 test('call signs the site would refuse are not sent', () => { for (const c of ['KV9O', 'W1AW/4', 'DL/KV9O', '9A1A', 'JA1XYZ']) assert.ok(goodCall(c), c); for (const c of ['', 'HELLO', '1234', 'KV9', null]) assert.ok(!goodCall(c), String(c)); });
+test('FreeDV Reporter: the message and what is heard go out only while listed', async (t) => {
+  const s = await site(t, []), me = { call: 'KV9O', grid: 'EN53', version: 'RigDeck', os: 'macos' }, on = { freq: 14236000, side: 'USB', mode: 'RADEV1', tx: false, note: 'Hello' };
+  const f = new Stations({ url: s.url }); t.after(() => f.close());
+  f.open(); await until(() => f.state === 'live'); assert.equal(f.heard('W1AW', 5), false, 'a viewer reports nothing'); assert.equal(s.got.length, 1);
+  f.report(me, on); await until(() => f.info().listed);
+  const said = (n) => s.got.filter((m) => m.startsWith('42')).map((m) => JSON.parse(m.slice(2))).filter((m) => m[0] === n).map((m) => m[1]);
+  assert.ok(f.heard('', 7.6)); assert.equal(f.heard('', 7.6), false, 'once a second at most'); assert.ok(f.heard('W1AW', 7.6)); assert.equal(f.heard('NONSENSE', 5), false); assert.equal(f.heard('KV9O/P', 5), false, 'never itself');
+  await until(() => said('rx_report').length === 2);
+  assert.deepEqual(said('rx_report'), [{ callsign: '', mode: 'RADEV1', snr: 8 }, { callsign: 'W1AW', mode: 'RADEV1', snr: 8 }]); assert.deepEqual(said('message_update'), [{ message: 'Hello' }]);
+  f.report(me, { ...on, note: '' }); await until(() => said('message_update').length === 2); assert.deepEqual(said('message_update')[1], { message: '' });
+  f.report(me, { ...on, tx: true }); assert.equal(f.heard('W1AW', 5), false, 'not while transmitting');
+  f.report(null, null); assert.equal(f.heard('W1AW', 5), false);
+});
+test('FreeDV Reporter: finds out who hears whom, and never guesses between two', async (t) => {
+  const s = await site(t, [...person('a', 'W1AW', 14236000, 'RADEV1', false, null), ...person('b', 'K1ABC', 14236000, 'RADEV1', false, null), ...person('c', 'K2ABC', 7177000, 'RADEV1', false, null)]);
+  const f = new Stations({ url: s.url }), me = { call: 'KV9O/P', grid: 'EN53', version: 'RigDeck', os: 'macos' }, on = { freq: 14236050, side: 'USB', mode: 'RADEV1', tx: true }; t.after(() => f.close());
+  f.report(me, { ...on, tx: false }); await until(() => f.info().listed); f.report(me, on);
+  const rx = (sid, snr, callsign = '', more = {}) => s.say('rx_report', { sid, snr, callsign, mode: 'RADEV1', last_update: new Date().toISOString(), ...more }), hears = (id) => f.info().list.find((x) => x.id === id).hears.map((h) => [h.call, h.snr, h.sure]);
+  rx('a', 3); await until(() => f.map.get('a').snr === 3); assert.deepEqual(hears('a'), [], 'it may still be hearing the one before');
+  f.txAt -= 2000; rx('a', 4); rx('c', 9); await until(() => f.map.get('c').snr === 9); assert.deepEqual(hears('a'), [['KV9O', 4, false]]); assert.deepEqual(hears('c'), [], 'another frequency');
+  rx('a', 5, 'KV9O'); await until(() => hears('a')[0][1] === 5); assert.deepEqual(hears('a'), [['KV9O', 5, true]]);
+  s.say('tx_report', { sid: 'b', mode: 'RADEV1', transmitting: true }); await until(() => f.map.get('b').tx); f.map.get('b').txAt -= 2000; rx('a', 11); await until(() => f.map.get('a').snr === 11); assert.deepEqual(hears('a'), [['KV9O', 5, true]], 'two are transmitting');
+  rx('a', 'x'); rx('a', 6, 'junk'); rx('a', 7, 'KV9O', { last_update: '2020-01-01T00:00:00Z' }); await wait(50); assert.deepEqual(hears('a'), [['KV9O', 5, true]]);
+});

@@ -14,8 +14,8 @@ class Dsp extends EventEmitter {
   constructor() { super(); this.c = { slot: -1, rade: 0 }; this.ends = new Map(); this.id = 0; this.late = 0; }
   get active() { return this.c.slot >= 0 || this.c.rade > 0; }
 
-  configure({ rxRate, txRate, slot = -1, strength = 50, rade = 0 }) {
-    const c = { rxRate, txRate, slot: rade ? -1 : slot, floor: (slot === AM ? amFloorDb : floorDb)(strength), rade, nrRate: slot === AM || rxRate % 16000 ? 16000 : Math.min(rxRate, 48000) };
+  configure({ rxRate, txRate, slot = -1, strength = 50, rade = 0, call = '' }) {
+    const c = { rxRate, txRate, slot: rade ? -1 : slot, floor: (slot === AM ? amFloorDb : floorDb)(strength), rade, call: rade ? call : '', nrRate: slot === AM || rxRate % 16000 ? 16000 : Math.min(rxRate, 48000) };
     if (JSON.stringify(c) === JSON.stringify(this.c)) return;
     this.c = c; this.late = 0;
     if (!this.active && !this.worker) return;
@@ -29,6 +29,7 @@ class Dsp extends EventEmitter {
       if (w !== this.worker) return;
       if (m.t === 'voice') this.emit('voice', m.f);
       else if (m.t === 'air') this.emit('air', m.f);
+      else if (m.t === 'heard') this.emit('heard', m);
       else if (m.t === 'stats') this.emit('stats', m.s);
       else if (m.t === 'end') { this.ends.get(m.id)?.(m.f); this.ends.delete(m.id); }
       else if (m.t === 'load') {

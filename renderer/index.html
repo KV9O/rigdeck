@@ -25,10 +25,16 @@
 <main>
   <section class="vfos" aria-label="Frequency">
     <div class="vfo main"><div class="tag" id="tagA"></div><div class="digits" id="digA"></div></div>
+    <div class="mid">
+    <div class="quick" role="group" aria-label="Recorder">
+      <button type="button" id="qRec" title="Record what you hear, and your own side when you transmit"><i></i><span>Record</span></button>
+      <button type="button" id="qPlay" title="Play the last recording to yourself"><i></i><span>Play</span></button>
+    </div>
     <div class="vfobtns">
       <button data-act="swap" title="Exchange VFO A and B">A/B</button>
       <button data-act="equal" title="Copy this VFO to the other">A=B</button>
       <button data-act="split" id="split">Split</button>
+    </div>
     </div>
     <div class="vfo sub"><div class="tag" id="tagB"></div><div class="digits" id="digB"></div></div>
   </section>
@@ -58,6 +64,19 @@
     <div id="cwTags" aria-label="CW signals"></div>
     <canvas id="fall"></canvas>
     <canvas id="axis"></canvas>
+    <div id="map" class="map" hidden aria-label="Who hears you">
+      <canvas id="mapView" role="img" aria-label="Map of RADE stations, centered on yours"></canvas>
+      <div class="maphead"><b id="mapNum"></b><p id="mapSay"></p><div id="mapWho"></div></div>
+      <div class="maptools"><button type="button" id="mapIn" title="Zoom in" aria-label="Zoom in">+</button><button type="button" id="mapOut" title="Zoom out" aria-label="Zoom out">−</button><button type="button" id="mapShut" title="Back to the spectrum" aria-label="Close the map">✕</button></div>
+      <div id="mapCard" class="mapcard" hidden></div>
+      <form id="mapMe" class="mapme" autocomplete="off">
+        <label id="mapCallRow">Call sign<input id="mapCall" maxlength="12" spellcheck="false"></label>
+        <label id="mapGridRow">Grid square<input id="mapGrid" maxlength="6" spellcheck="false" placeholder="EN53"></label>
+        <button type="submit" id="mapJoin" class="solid">Put me on the map</button>
+        <label id="mapNoteRow" class="wide">Your message<input id="mapNote" maxlength="120" placeholder="Shown to everyone beside your call sign"></label>
+        <span id="mapHint" role="status"></span>
+      </form>
+    </div>
   </section>
 
   <section id="caps" class="caps" hidden aria-label="Live captions">
@@ -134,6 +153,7 @@
     <h3>On the air with RADE</h3>
     <p id="fdvSay" role="status"></p>
     <button id="fdvRetry" class="key" hidden>Try now</button>
+    <button id="fdvMap" class="key" type="button">Open the map</button>
     <div id="fdvList"></div>
     <p id="fdvMore"></p>
     <h3>Usual frequencies</h3>
@@ -142,6 +162,7 @@
     <h3>Show me on FreeDV Reporter</h3>
     <label class="check"><input type="checkbox" id="fdvShow"><span>List my station while RADE is on</span></label>
     <label id="fdvGridRow" class="grid" hidden>Grid square<input id="fdvGrid" maxlength="6" spellcheck="false" autocomplete="off" placeholder="EN53"></label>
+    <label id="fdvNoteRow" class="grid" hidden>Message<input id="fdvNote" maxlength="120" autocomplete="off" placeholder="Shown to everyone"></label>
     <p id="fdvShowSay" role="status"></p>
     <p>The list comes from qso.freedv.org.</p>
   </div>

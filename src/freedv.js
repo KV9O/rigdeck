@@ -1,7 +1,8 @@
 'use strict';
 // Who is on the air with FreeDV, from the project's public list at qso.freedv.org.
 // Normally RigDeck joins as an anonymous viewer, the way the web page does, and sends nothing
-// about the user. Only if the user turns that on does it also list them, while RADE is on.
+// about the user. Only if the user turns that on does it also list them, with their message and
+// what they hear, while RADE is on.
 // It connects only while needed, and slows down when it can't get through.
 const { EventEmitter } = require('node:events');
 const WebSocket = require('ws');
@@ -11,6 +12,9 @@ const text = (v, n) => (typeof v === 'string' ? v.replace(/[\p{C}\p{Zl}\p{Zp}]/g
 const time = (v) => { const t = Date.parse(v); return Number.isFinite(t) ? t : 0; };
 // The site turns away call signs that do not look like one.
 const goodCall = (c) => /^(([A-Z0-9]+\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](\/[A-Z0-9]+)?)$/.test(c || '');
+// W1AW/4 and W1AW are the same station; V1 has no room for the rest.
+const base = (c) => String(c || '').split('/').sort((a, b) => b.length - a.length)[0];
+const KEEP = 15 * 60000;      // how long a signal report stays on the map
 const version = (mode) => ({ RADEV1: 1, RADE: 1, RADEV2: 2 }[text(mode, 20).toUpperCase()] || 0);
 
 class Stations extends EventEmitter {
@@ -21,7 +25,7 @@ class Stations extends EventEmitter {
   }
   // state: off, connecting, live, offline (no internet here), unreachable (the site does not answer)
   info() {
-    const all = [...this.map.values()], list = all.filter((s) => s.rade && s.freq);
+    const now = Date.now(), all = [...this.map.values()], list = all.filter((s) => s.rade && s.freq).map(({ hears, txAt, ...s }) => ({ ...s, hears: [...hears].filter(([, h]) => now - h.at < KEEP).map(([call, h]) => ({ call, ...h })) }));
     list.sort((a, b) => b.tx - a.tx || b.last - a.last || a.call.localeCompare(b.call));
     return { state: this.state, listed: !!this.listed, updated: this.updated, retryAt: this.retryAt, others: all.length - list.length, list };
   }
@@ -38,13 +42,32 @@ class Stations extends EventEmitter {
       return;
     }
     if (!me) return;
+    if (now.tx && !this.now?.tx) this.txAt = Date.now();
     this.now = now; this.pass();
+  }
+  // This radio is hearing RADE at `snr` dB. `call` is '' until the signal has named itself. The site
+  // expects one report a second while a signal is there, which is how the sender sees it arrive.
+  heard(call, snr, now = Date.now()) {
+    if (!this.me || !this.listed || !this.now || this.now.tx || !Number.isFinite(snr) || this.ws?.readyState !== 1) return false;
+    if (call ? !goodCall(call) || base(call) === base(this.me.call) : now - (this.heardAt || 0) < 1000) return false;
+    this.heardAt = now;
+    this.ws.send('42' + JSON.stringify(['rx_report', { callsign: call, mode: this.now.mode, snr: Math.max(-99, Math.min(99, Math.round(snr))) }]));
+    return true;
+  }
+  // Most reports give a level but no call sign. If exactly one listed station is transmitting on the
+  // receiver's frequency, and has been for a moment, that is who it hears. Otherwise it stays unknown.
+  source(r, now, v) {
+    const near = (f) => Math.abs(f - r.freq) <= 300, me = this.me && base(this.me.call), on = [];
+    if (me && this.now?.tx && near(this.now.freq)) on.push([this.me.call, this.txAt, version(this.now.mode)]);
+    for (const s of this.map.values()) if (s !== r && s.tx && s.rade && near(s.freq) && base(s.call) !== me) on.push([s.call, s.txAt, s.rade]);
+    return on.length === 1 && (!v || on[0][2] === v) && now - on[0][1] > 1500 ? on[0][0] : '';
   }
   // Tell the site only what changed. Tuning settles first; transmitting is told at once.
   pass() {
     if (!this.me || !this.listed || !this.now || this.ws?.readyState !== 1) return;
     const say = (name, d) => { const j = JSON.stringify(d); if (this.sent[name] === j) return; this.sent[name] = j; this.ws.send('42' + JSON.stringify([name, d])); };
-    const { freq, side, mode, tx } = this.now;
+    const { freq, side, mode, tx } = this.now, note = this.now.note || '';
+    if (note || this.sent.message_update) say('message_update', { message: note });
     say('tx_report', { mode, transmitting: !!tx });
     const tune = () => { if (this.listed && this.now) say('freq_change', { freq: this.now.freq, sideband: this.now.side }); };
     if (this.sent.freq_change === undefined) tune(); else if (freq !== this.lastFreq || side !== this.lastSide) { clearTimeout(this.tuning); this.tuning = setTimeout(tune, 1000); }
@@ -101,15 +124,25 @@ class Stations extends EventEmitter {
     if (!id) return;
     if (name === 'new_connection') {
       const call = text(d.callsign, 16).toUpperCase();
-      if (/^[A-Z0-9/-]{3,16}$/.test(call) && (this.map.has(id) || this.map.size < 1000)) this.map.set(id, { id, call, grid: text(d.grid_square, 8), listens: d.rx_only === true, freq: 0, rade: 0, tx: false, last: 0, note: '' });
+      if (/^[A-Z0-9/-]{3,16}$/.test(call) && (this.map.has(id) || this.map.size < 1000)) this.map.set(id, { id, call, grid: text(d.grid_square, 8), listens: d.rx_only === true, freq: 0, rade: 0, tx: false, last: 0, note: '', snr: null, snrAt: 0, txAt: 0, hears: new Map() });
       return;
     }
     const s = this.map.get(id);
     if (!s) return;
     if (name === 'remove_connection') this.map.delete(id);
     else if (name === 'freq_change') s.freq = Number.isFinite(d.freq) && d.freq >= 1e5 && d.freq < 5e8 ? Math.round(d.freq) : 0;
-    else if (name === 'tx_report') { s.rade = version(d.mode); s.tx = d.transmitting === true; s.last = time(d.last_tx); }
+    else if (name === 'tx_report') { const tx = d.transmitting === true; if (tx && !s.tx) s.txAt = Date.now(); s.rade = version(d.mode); s.tx = tx; s.last = time(d.last_tx); }
     else if (name === 'message_update') s.note = text(d.message, 120);
+    else if (name === 'rx_report') {
+      const now = Date.now(), snr = Number(d.snr), named = text(d.callsign, 16).toUpperCase(), at = Math.min(now, time(d.last_update) || now);
+      if (typeof d.snr !== 'number' || !(Math.abs(snr) < 100) || now - at > KEEP) return;
+      s.snr = Math.round(snr); s.snrAt = at;
+      const call = named ? goodCall(named) && named : now - at < 5000 && this.source(s, now, version(d.mode));
+      if (!call) return;
+      const key = base(call), was = s.hears.get(key); s.hears.delete(key);
+      s.hears.set(key, { snr: s.snr, at, sure: !!named || !!was?.sure });
+      if (s.hears.size > 20) s.hears.delete(s.hears.keys().next().value);
+    }
   }
 }
-module.exports = { Stations, goodCall };
+module.exports = { Stations, goodCall, base };

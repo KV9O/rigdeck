@@ -27,6 +27,13 @@ for (const v2 of [true, false]) test(`RADE ${v2 ? 'V2' : 'V1'}: an over goes out
   assert.ok(snr > 0 && frames > 20); assert.equal(ended, 1);
   tx.free(); rx.free();
 });
+for (const [v2, call, comes] of [[false, 'KV9O', 'KV9O'], [false, 'VE3/KG6AOV', 'KG6AOV'], [true, 'KV9O', 'KV9O'], [true, 'KG6AOV/M', 'KG6AOV/M']]) test(`RADE ${v2 ? 'V2' : 'V1'}: ${call} is read out of the signal`, () => {
+  const tx = engine.rade(v2), rx = engine.rade(v2), heard = []; tx.call(call);
+  const x = speech(), parts = []; for (let k = 0; k < 2; k++) for (let i = 0; i + 160 <= x.length; i += 160) { const m = tx.send(x.subarray(i, i + 160)); if (m) parts.push(m); }
+  const m = join([new Float32Array(4000), ...parts, tx.finish(), new Float32Array(6000)]), p = levels(m).rms, hiss = m.map((v) => v + gauss() * p * 0.4);
+  for (let i = 0; i < hiss.length; i += 173) rx.receive(hiss.subarray(i, i + 173), (s, st) => { if (st.heard) heard.push(st.heard); });
+  assert.ok(heard.length && heard.every((h) => h === comes), 'heard: ' + heard); tx.free(); rx.free();
+});
 test('RADE: noise alone is not mistaken for speech', () => {
   const rx = engine.rade(true); let said = 0;
   rx.receive(Float32Array.from({ length: 8000 * 20 }, () => gauss() * 0.1), (s) => { if (s) said += s.length; });

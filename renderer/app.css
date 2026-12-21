@@ -250,3 +250,39 @@ header .stat,header .call{flex:none}header .link{flex:0 1 auto}
 
 /* Copy, Save and Clear share the second row with the names, so the first row never wraps. */
 #capCopy,#capSave,#capClear{order:10}#capCopy{margin-left:auto}
+
+/* Record and play, beside the frequency. */
+.mid{display:grid;gap:5px;padding-bottom:8px}.mid .vfobtns{padding:0}.mid .vfobtns button{flex:1}
+.quick{display:flex;gap:1px}.quick button{flex:1;min-width:76px;display:flex;align-items:center;justify-content:center;gap:7px;background:var(--key);color:var(--soft);padding:6px 9px;font-variant-numeric:tabular-nums}.quick button:hover{background:var(--key2);color:var(--ink)}.quick button:first-child{border-radius:3px 0 0 3px}.quick button:last-child{border-radius:0 3px 3px 0}
+.quick i{flex:none;width:9px;height:9px}#qRec i{border-radius:50%;background:var(--tx)}#qPlay i{width:0;height:0;border:5px solid transparent;border-left:8px solid var(--sea);border-right:0}
+.quick .go{color:var(--ink)}#qRec.go{background:#4a2420}#qRec.go i,#qPlay.go i{border:0;border-radius:1px;width:9px;height:9px;background:currentColor}
+/* RADE status: a voice meter, and the way to the map. */
+.rade{grid-template-columns:1.3fr 1.5fr 1.3fr 1.1fr .9fr .8fr .9fr .75fr 1.55fr}.rade.one{grid-template-columns:1.3fr 1.7fr 1.6fr 1.1fr .8fr 1.6fr}.rade.one .v2only{display:none}
+.rade .vubar{height:7px;margin-top:3px;border-radius:2px}
+.rade #heardBy{background:#1d2b28;color:var(--sea);text-align:left;padding:7px 12px 0;white-space:nowrap;overflow:hidden;position:relative;transition:background .3s}
+.rade #heardBy span{color:#93c9bab3}.rade #heardBy b{font-size:17px;font-weight:600;line-height:1.35}.rade #heardBy::after{content:'';position:absolute;right:13px;top:24px;width:7px;height:7px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+.rade #heardBy:hover{background:#27403a}.rade #heardBy.lit{background:var(--sea);color:#10201c}.rade #heardBy.lit span{color:#10201cb3}.rade #heardBy[aria-pressed=true]::after{transform:rotate(225deg);right:9px}
+@media(max-width:1240px){.rade{grid-template-columns:1.3fr 1.5fr 1.3fr 1.1fr .75fr 1.55fr}.rade .v2only{display:none}}
+/* The map takes the place of the spectrum. */
+.scope.mapped{grid-template-rows:minmax(0,1fr)}.scope.mapped.digital{grid-template-rows:58px minmax(0,1fr)}
+.mapped .scopehead,.mapped #spec,.mapped #fall,.mapped #axis,.mapped #cwTags,.mapped .radesay{display:none!important}
+.map{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;background:radial-gradient(circle at 50% 45%,#171c1e,#0d0e0f 75%);min-height:0;overflow:hidden}
+.mapped #mapView{width:100%;height:100%;display:block;min-height:0}
+.maphead{position:absolute;left:22px;top:16px;width:200px;pointer-events:none}.maphead>b{display:block;font-size:19px;font-weight:600;line-height:1.2;color:var(--ink)}.maphead p{margin:4px 0 12px;color:var(--soft);font-size:12px;line-height:1.4}
+#mapWho{display:grid;gap:2px;pointer-events:auto}#mapWho button{display:grid;grid-template-columns:62px 1fr 40px;gap:8px;align-items:center;text-align:left;padding:3px 0;color:var(--soft);font-size:12px}#mapWho button b{font-weight:600;overflow:hidden;text-overflow:ellipsis}#mapWho button span{text-align:right;font-variant-numeric:tabular-nums}
+#mapWho i{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--sea) calc(var(--n)*100%),#2b3032 0);opacity:.55}#mapWho .live{color:#fff}#mapWho .live i{opacity:1;box-shadow:0 0 8px #93c9ba66}#mapWho button:hover{color:#fff}
+.maptools{position:absolute;right:16px;top:14px;display:flex;gap:1px}.maptools button{width:30px;height:28px;background:#26282ad9;color:var(--soft);font-size:15px}.maptools button:hover{background:var(--key2);color:var(--ink)}.maptools button:first-child{border-radius:3px 0 0 3px}.maptools button:last-child{border-radius:0 3px 3px 0;font-size:12px}
+.mapcard{position:absolute;right:16px;bottom:62px;width:210px;display:grid;gap:3px;padding:13px 14px;background:#1c1e1ff2;border:1px solid var(--line);border-radius:4px;font-size:12px;color:var(--soft)}.mapcard b{font-size:18px;font-weight:600;color:var(--ink)}.mapcard .ear{color:var(--sea);font-weight:600}.mapcard .air{color:#ff9a87;font-weight:600}.mapcard .note{color:var(--ink);margin-top:4px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.mapcard button{margin-top:8px}
+.mapme{display:flex;align-items:center;gap:14px;padding:8px 22px;border-top:1px solid var(--line);background:#141617;color:var(--soft);min-height:46px}.mapme label{display:flex;align-items:center;gap:8px;white-space:nowrap}.mapme input{width:84px;background:var(--well);border:1px solid var(--line);border-radius:3px;padding:6px 9px;color:var(--ink)}#mapCall,#mapGrid{text-transform:uppercase}#mapGrid::placeholder{opacity:.5}.mapme .wide,.mapme .wide input{flex:1}.mapme .solid{flex:none;padding:7px 16px}.mapme>span{font-size:12px;color:var(--dim)}.mapme>span.ok{color:var(--sea)}
+
+.stn q{grid-column:1/-1;quotes:none;font-size:12px;color:var(--soft);line-height:1.35;overflow-wrap:anywhere}.stn u{grid-column:1/-1;text-decoration:none;font-size:11px;font-weight:600;color:var(--sea)}
+
+/* The TCI server's light: dark when off, green when ready, glowing while a program is connected. */
+#tciStat{display:flex;align-items:center;gap:7px;flex:none}#tciStat i{flex:none;width:8px;height:8px;border-radius:50%;background:#3a3e40}#tciStat span{color:var(--dim)}#tciStat.up{color:var(--soft)}#tciStat.up i{background:#5fae98}#tciStat.used{color:var(--ink)}#tciStat.used i{background:#7fe0cf;box-shadow:0 0 0 3px #7fe0cf2e,0 0 9px #7fe0cf}#tciStat.err i{background:var(--tx)}#tciStat:hover{color:var(--ink)}
+@media(max-width:1180px){#tciStat span{display:none}}
+
+.mapping .gauges{display:none}.rade #heardBy{display:flex;flex-direction:column;align-items:flex-start}.rade .vubar b{transition:none}
+#tab-fdv:not([hidden]){display:flex;flex-direction:column}#tab-fdv>*{flex:none}.stn>span{text-align:right}#fdvNoteRow{grid-template-columns:auto 1fr;gap:12px}#fdvMap{padding:9px}
+#mapWho h4{margin:0 0 2px;font-size:11px;font-weight:600;color:var(--sea)}#mapWho h4:not(:first-child){margin-top:10px}#mapWho h4.gold,.mapcard .gold{color:#f0cf87;font-weight:600}#mapWho .gold i{background:linear-gradient(90deg,#f0cf87 calc(var(--n)*100%),#2b3032 0)}#mapWho .gold.live i{box-shadow:0 0 8px #f0cf8766}#mapWho button:disabled{opacity:1}#mapWho small{font-size:11px;color:var(--dim)}
+@media(max-height:790px){#mapWho h4+button+button~button:not(h4+button):not(h4+button+button){display:none}#mapWho button{padding:1px 0}#mapWho small{display:none}#mapWho h4:not(:first-child){margin-top:5px}.maphead p{margin-bottom:6px}}
+#mapWho h4{display:flex;align-items:baseline;gap:7px;font-size:12px}#mapWho h4 b{font-size:20px;font-weight:600;line-height:1.2}

@@ -15,7 +15,7 @@ const { SimRadio } = require('./sim/icom');
 const { simUsb } = require('./sim/usb');
 const { Settings } = require('./settings');
 const { Recorder } = require('./diag');
-const { Stations, goodCall } = require('./freedv');
+const { Stations, goodCall, base } = require('./freedv');
 const { Cw } = require('./cw/cw');
 const { Captions } = require('./speech/captions');
 const { ModelStore, SECOND, LANGUAGE } = require('./speech/model');
@@ -80,7 +80,7 @@ function plan() {
   if (!settings) return;
   planCw(); planReport(); planCaptions();
   const was = JSON.stringify(dspInfo());
-  dsp.configure({ rxRate: rig.state.rxRate || 16000, txRate: rig.state.txRate || 8000, slot: nrSlot(), strength: settings.data.nrStrength, rade });
+  dsp.configure({ rxRate: rig.state.rxRate || 16000, txRate: rig.state.txRate || 8000, slot: nrSlot(), strength: settings.data.nrStrength, rade, call: goodCall(settings.data.call) ? settings.data.call : '' });
   if (JSON.stringify(dspInfo()) !== was || said !== was) send('dsp', dspInfo());
   said = JSON.stringify(dspInfo());
 }
@@ -88,7 +88,12 @@ let said = '';
 let owed = 0;                 // received sound not yet heard as decoded speech
 dsp.on('voice', (f) => { if (!dsp.active) return; owed -= f.length; send('voice', f); if (rade && hearing()) captions.audio(f, rig.state.rxRate, true); if (!rig.state.ptt) keep(f, rig.state.rxRate); });
 dsp.on('air', (f) => { if (over?.rade && pacerFor === 'app') pacer.push(f); });
-dsp.on('stats', (s) => { if (!rade) return; if (s.sync) radeSeen = s; send('stats', { ...s, sending: !!over?.rade, queue: pacerFor === 'app' ? pacer.left / rig.state.txRate : 0 }); });
+dsp.on('stats', (s) => { if (!rade) return; if (s.sync) { radeSeen = s; if (!rig.state.ptt) stations.heard('', s.snr); } send('stats', { ...s, sending: !!over?.rade, queue: pacerFor === 'app' ? pacer.left / rig.state.txRate : 0 }); });
+// Another station's call sign, read from inside its signal.
+dsp.on('heard', ({ call, snr }) => {
+  if (!rade || rig.state.ptt || !goodCall(call) || base(call) === base(settings.data.call)) return;
+  stations.heard(call, snr); send('heard', { call, snr });
+});
 dsp.on('slow', () => {
   if (rade) return notice('This computer is falling behind, so RADE sound may break up. Close other programs.');
   if (dsp.c.slot === AM) { settings.save({ nrAm: 1 }); plan(); return notice('This computer is too slow for the Broadcast filter, so it was changed to Voice.'); }
@@ -237,7 +242,7 @@ function planReport() {
   if (!settings) return;
   const s = rig.state, d = settings.data, on = d.fdvShow && rade && rig.online && !s.simulated && goodCall(d.call) && d.grid;
   const me = on ? { call: d.call, grid: d.grid, version: 'RigDeck ' + app.getVersion(), os: { darwin: 'macos', win32: 'windows' }[process.platform] || 'linux' } : null;
-  stations.report(me, on ? { freq: freqNow(), side: ['USB', 'LSB'].includes(modeNow()) ? modeNow() : '', mode: 'RADEV' + rade, tx: !!s.ptt } : null);
+  stations.report(me, on ? { freq: freqNow(), side: ['USB', 'LSB'].includes(modeNow()) ? modeNow() : '', mode: 'RADEV' + rade, tx: !!s.ptt, note: d.fdvNote } : null);
 }
 
 // ---- speaking: the microphone or a recording, plain or through RADE --------

@@ -12,7 +12,7 @@ const DEFAULTS = {
   tciOn: true, tciPort: 50001, tciLan: false, tciTx: false,
   cwRead: true, cwAuto: false,  // read Morse in CW mode; match the other station's speed
   capOn: false, capSize: 22, capFun: true, capVoices: true, capSmart: true, capTranslate: false, capCard: false, capWork: 2, capStrict: 0,   // live captions: on, letter size, radio mishaps for swear words
-  fdvShow: false, grid: '',     // show this station on FreeDV Reporter
+  fdvShow: false, grid: '', fdvNote: '',     // show this station on FreeDV Reporter, with a message
   nr: 0, nrStrength: 50,        // AI noise reduction: off, standard, premium
   nrAm: -1,                     // in AM mode: off, voice, broadcast; -1 follows `nr`
   amLevel: 0, amWarmth: 0,      // AM listening: steady volume off, gentle, strong; warmth 0 to 100
@@ -41,6 +41,7 @@ const CHECK = {
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
   rxRate: (v) => [8000, 16000, 24000, 48000].includes(v), txRate: (v) => [8000, 16000, 24000, 48000].includes(v),
   capWork: (v) => [0, 1, 2].includes(v), capStrict: (v) => [-2, -1, 0, 1, 2].includes(v), capSize: (v) => v >= 14 && v <= 56,
+  fdvNote: (v) => v.length <= 120 && !/[\p{C}\p{Zl}\p{Zp}]/u.test(v),
   nr: (v) => [0, 1, 2].includes(v), nrAm: (v) => [-1, 0, 1, 2].includes(v), nrStrength: (v) => v >= 0 && v <= 100,
   amLevel: (v) => [0, 1, 2].includes(v), amWarmth: (v) => Number.isInteger(v) && v >= 0 && v <= 100,
   volume: (v) => v >= 0 && v <= 1, txLimitMin: (v) => v >= 1 && v <= 30

@@ -25,6 +25,10 @@ for f in kiss_fft pitch celt_lpc mathops entcode cwrs bands rate laplace; do "$C
 for f in nnet nnio nnr; do "$CC" $C $NN -c -o o/n_$f.o ../nnr/$f.c & done; wait
 for i in 0 1 2 3; do "$CC" $C $NN -c -o o/n_model_$i.o nnr_model_$i.c & done; wait
 "$CC" $C $NN -c -o o/fft.o ../fft.c
-"$CC" $C "-D__declspec(x)=" $RA -I../nnr -c -o o/dsp.o ../dsp.c
-"$CC" -mexec-model=reactor -O3 -Wl,--gc-sections,--strip-all,--export=malloc,-z,stack-size=4194304,--initial-memory=134217728,--max-memory=1073741824 o/*.o -lm -o ../../src/dsp/engine.wasm
+# Call signs inside RADE, by the FreeDV project. Both versions use the same names, so V1's get a prefix.
+V1=""; for n in rade_text_create rade_text_destroy rade_text_generate_tx_string rade_text_rx rade_text_set_rx_callback rade_text_enable_stats_output encode; do V1="$V1 -D$n=v1_$n"; done
+for f in rade_text HRA_56_56 mpdecode_core gp_interleaver phi0 ldpc_codes; do "$CC" $C $V1 -I../text/v1 -c -o o/t1_$f.o ../text/v1/$f.c; done
+"$CC"++ $C -std=c++17 -fno-exceptions -fno-rtti -I../text/v2 -c -o o/t2_rade_text.o ../text/v2/rade_text.cpp
+"$CC" $C "-D__declspec(x)=" $RA -I../nnr -I../text/v2 -c -o o/dsp.o ../dsp.c
+"$CC"++ -mexec-model=reactor -O3 -Wl,--gc-sections,--strip-all,--export=malloc,-z,stack-size=4194304,--initial-memory=134217728,--max-memory=1073741824 o/*.o -lm -o ../../src/dsp/engine.wasm
 ls -l ../../src/dsp/engine.wasm

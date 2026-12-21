@@ -10,7 +10,7 @@ const now = () => performance.timeOrigin + performance.now();
 const peakOf = (f) => { let m = 0; for (const v of f) m = Math.max(m, Math.abs(v)); return m; };
 const out = (m, f) => parentPort.postMessage(f ? { ...m, f } : m, f ? [f.buffer] : []);
 let cfg = {}, noise = null, quiet = new Float32Array(0), modem = null, toModem, toEar, toAir, voice = new Float32Array(0);
-let busy = 0, since = performance.now(), lag = 0, lockedAt = 0, frames = 0, speech = 0, told = 0, seen = null, overs = 0, was = 0;
+let busy = 0, since = performance.now(), lag = 0, lockedAt = 0, frames = 0, speech = 0, told = 0, seen = null, overs = 0, was = 0, level = 0;
 
 function setup(c) {
   const rate = cfg.rxRate !== c.rxRate;
@@ -24,8 +24,8 @@ function setup(c) {
   }
   if (c.rade !== cfg.rade || rate || c.txRate !== cfg.txRate) {
     modem?.free(); modem = null; seen = null; overs = 0; lockedAt = 0;
-    if (c.rade) { modem = engine.rade(c.rade === 2); toModem = new Resampler(c.rxRate, 8000); toEar = new Resampler(16000, c.rxRate); toAir = new Resampler(8000, c.txRate); voice = new Float32Array(0); frames = 0; }
-  }
+    if (c.rade) { modem = engine.rade(c.rade === 2); toModem = new Resampler(c.rxRate, 8000); toEar = new Resampler(16000, c.rxRate); toAir = new Resampler(8000, c.txRate); voice = new Float32Array(0); frames = 0; modem.call(c.call); }
+  } else if (modem && c.call !== cfg.call) modem.call(c.call);
   cfg = c;
 }
 // Cut a stream into the fixed blocks the engine wants.
@@ -42,6 +42,8 @@ function receive(f) {
     modem.receive(toModem.process(f), (s, st) => {
       if (st.sync && !lockedAt) { lockedAt = now(); overs++; } else if (!st.sync) lockedAt = 0;
       seen = st;
+      if (st.sync && st.valid) level = st.snr;
+      if (st.heard) out({ t: 'heard', call: st.heard, snr: level });
       if (s) { speech = Math.max(speech, peakOf(s)); said.push(toEar.process(s)); }
     });
     for (const s of said) out({ t: 'voice' }, s);
@@ -56,7 +58,8 @@ function transmit(f) {
 }
 function finish(id) {
   if (!modem) return out({ t: 'end', id }, new Float32Array(0));
-  const last = modem.finish(), all = new Float32Array(last.length + 320);     // silence pushes the tail through the resampler
+  const last = modem.finish(); modem.call(cfg.call);        // the next over names us from its first word
+  const all = new Float32Array(last.length + 320);     // silence pushes the tail through the resampler
   all.set(last);
   const f = Float32Array.from(toAir.process(all));
   voice = new Float32Array(0); toAir.reset(); frames = 0;

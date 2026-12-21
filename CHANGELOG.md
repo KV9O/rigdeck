@@ -2,6 +2,16 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.0](https://github.com/KV9O/rigdeck/releases/tag/v0.10.0) (December 21, 2026)
+
+- **See who hears you.** With RADE on, the status row shows how many stations are hearing you, live as you talk. Click it for a map of the world centered on you, where stations light up as they hear you, with signal levels, distance and heading. Stations you hear show in gold. Click a station to read its message or tune to it.
+- **You show up for others.** Your call sign now travels inside the RADE signal, V1 and V2, and RigDeck reads the call signs of stations you receive. If you list your station, others also see your message and how well you hear them.
+- **Messages in the station list.** What each station has written is shown in the list, not hidden behind the mouse pointer.
+- **Voice meter for RADE.** Your voice while you talk, theirs while you listen.
+- **Two totals, kept apart.** The map counts the stations that heard you, in green, and the stations you heard, in gold, since you opened RigDeck.
+- **Quick Record and Play** beside the frequency. Play repeats the last recording. The Record page keeps everything else.
+- **TCI server light.** The top bar says when the TCI server is on, and glows when a program is connected.
+
 ## [0.9.4](https://github.com/KV9O/rigdeck/releases/tag/v0.9.4) (December 17, 2026)
 
 - **Steady volume for AM.** Evens out fading, so a station no longer swells and sinks. Gentle or Strong, on the Receive page under AM sound. It lifts the quiet parts only, and lets go in pauses so noise is not pulled up. In tests with speech fading by up to 20 dB, the swings were cut from about 17 dB to 11 (Gentle) or 10 (Strong).

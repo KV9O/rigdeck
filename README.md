@@ -8,10 +8,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.9.4.exe](https://github.com/KV9O/rigdeck/releases/download/v0.9.4/RigDeck-Setup-0.9.4.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.9.4-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.4/RigDeck-0.9.4-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.9.4-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.9.4/RigDeck-0.9.4-x64.dmg) |
-| Source code | [RigDeck-0.9.4-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.9.4/RigDeck-0.9.4-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.10.0.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.0/RigDeck-Setup-0.10.0.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.0-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.0/RigDeck-0.10.0-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.10.0-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.0/RigDeck-0.10.0-x64.dmg) |
+| Source code | [RigDeck-0.10.0-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.0/RigDeck-0.10.0-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -25,7 +25,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 - **Who is talking.** Captions give each voice its own color, name it after the name and call sign it gives, and count the people in the conversation.
 - **CW reader and chat.** Reads every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
 - **RADE digital voice,** receive and transmit, with live signal readings.
-- **FreeDV station list.** See who is on the air with RADE, and click a station to tune to it.
+- **Who hears you, live.** A world map centered on you, where RADE stations light up as they hear you. See who is on the air, read their messages, and click to tune.
 - **AI noise reduction** for voice, CW and AM broadcast stations.
 - **A recorder** for the radio or your own voice, with a level meter, and playback on the air.
 - **Saved radios.** Keep several, each with its own name, connection and password, and pick one when RigDeck opens. One is connected at a time.
@@ -60,9 +60,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.9.4.exe` |
-| Mac, Apple silicon | `RigDeck-0.9.4-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.9.4-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.10.0.exe` |
+| Mac, Apple silicon | `RigDeck-0.10.0-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.10.0-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -99,9 +99,9 @@ RigDeck may have changed settings in the radio, such as where transmit audio com
 
 ## Privacy
 
-RigDeck has no accounts, tracking, advertising or update checks. It connects to the radio you choose and to TCI programs that connect to it. While the FreeDV page is open, and for up to a minute after, it also connects to qso.freedv.org to get the station list. It joins as an anonymous viewer and sends nothing about you or your radio, though that site can see your internet address, as any website can.
+RigDeck has no accounts, tracking, advertising or update checks. It connects to the radio you choose and to TCI programs that connect to it. While the FreeDV page or the map is open, and for up to a minute after, it also connects to qso.freedv.org to get the station list. It joins as an anonymous viewer and sends nothing about you or your radio, though that site can see your internet address, as any website can.
 
-Only if you turn on "List my station", RigDeck also sends that site your call sign, grid square, frequency, sideband, RADE version, RigDeck version, operating system, and when you transmit. Anyone can see them. It does so only while RADE is on, and never for a simulated radio.
+Only if you turn on "List my station", RigDeck also sends that site your call sign, grid square, message, frequency, sideband, RADE version, RigDeck version, operating system, when you transmit, and the strength and call sign of RADE signals you receive. Anyone can see them. It does so only while RADE is on, and never for a simulated radio.
 
 Captions are made on your computer. What you hear is not sent anywhere, and the text is kept only until you press Clear or quit. The description of each voice that RigDeck uses to color the captions stays in memory for that conversation only and is never saved. The one-time speech files come from huggingface.co and github.com, only when you press Download. With Translate on, the files for a language come from Mozilla the first time that language is heard, so Mozilla's site sees a request for that language, but nothing of what was said. Clicking a call sign opens QRZ.com in your browser, so that site sees which one you looked up.
 
@@ -232,15 +232,17 @@ RADE, from the FreeDV project, sends clear speech in a narrow channel and can be
 
 The list comes from [qso.freedv.org](https://qso.freedv.org) and needs the internet. Without it, the page says so and reconnects by itself, the usual frequencies still work, and so does the rest of RigDeck.
 
-To be shown there yourself, turn on "List my station while RADE is on" at the bottom of the FreeDV page and type your grid square. It is off to begin with. RigDeck does not report which stations you hear.
+To be shown there yourself, turn on "List my station while RADE is on" at the bottom of the FreeDV page and type your grid square. It is off to begin with. While you are listed, RigDeck also reports the RADE signals you receive, so those stations can see how well you hear them.
 
-To transmit, turn on Microphone and press Transmit. Set the power so the ALC meter barely moves. RigDeck does not yet send or show call signs inside the RADE signal, so say yours.
+**Who hears you.** While RADE is on, **Heard by** at the right of the status row counts the stations hearing you. Click it for the map. If you are not listed yet, type your call sign and grid square there and press **Put me on the map**, and add a message if you like. Green is who hears you, and gold is whom you hear. Bright lines are happening now, and dim ones are from the last 15 minutes. The two totals, stations that heard you and stations you heard, count from when you opened RigDeck. Most stations report a signal without saying whose it is, so RigDeck matches each report to the one station transmitting on that frequency. If two are transmitting there, it does not guess. Only stations that report to FreeDV Reporter can appear, so others may hear you too. The map is built into RigDeck and uses no map service.
 
-**RADE transmit has been tested only with the simulator, not on the air.** Start with a dummy load and low power.
+To transmit, turn on Microphone and press Transmit. Set the power so the ALC meter barely moves. Your call sign from Settings goes out inside the RADE signal: all through each transmission in V2, and at the end of it in V1, where it can have 8 characters and no slash. Say it too, as your rules require. Call signs read from stations you receive appear under the status row.
+
+**RADE transmit has made a contact on the air, but the call signs, signal reports and map in this version have been tested only on recordings and with the simulator.** Start with a dummy load and low power.
 
 ## Record and play back
 
-On the Record page, "Record the radio" keeps what you hear, and your own side when you transmit through RigDeck. "Record my voice" makes a message to send later. The meter shows the level, and the top bar shows REC while recording.
+On the Record page, "Record the radio" keeps what you hear, and your own side when you transmit through RigDeck. "Record my voice" makes a message to send later. For quick use, **Record** and **Play** are also beside the frequency: Play repeats the last recording. The meter shows the level, and the top bar shows REC while recording.
 
 "Play on air" keys the transmitter, sends the recording and returns to receive by itself. Escape or Stop sending ends it early. Recordings are ordinary WAV files, up to 30 minutes each, and stay on your computer. Follow your country's rules on recording and retransmitting other stations.
 
@@ -289,10 +291,10 @@ npm run dist:win
 npm run dist:mac
 ```
 
-`src/dsp/engine.wasm` holds the RADE and noise reduction code. `engine/build.sh` rebuilds it from source. The Broadcast filter is `src/dsp/am.wasm`, rebuilt by `engine/build-am.sh`, and what it learned is in `src/dsp/am.bin`. The scripts that trained it are in `engine/am-training`.
+`src/dsp/engine.wasm` holds the RADE and noise reduction code. `engine/build.sh` rebuilds it from source. FreeDV's call sign code is in `engine/text`. `engine/map.py` makes the map outline. The Broadcast filter is `src/dsp/am.wasm`, rebuilt by `engine/build-am.sh`, and what it learned is in `src/dsp/am.bin`. The scripts that trained it are in `engine/am-training`.
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.9.4-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.0-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
-Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). RADE comes from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.
+Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.
