@@ -1,6 +1,8 @@
 # RigDeck
 
-**Run your Icom, Yaesu or Kenwood radio from your computer, with live captions that show who is talking and translate into English, an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs.**
+## FreeDV and TCI for the radio you already own
+
+**RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu and Kenwood radios.** One window on your computer, a USB cable or your network, and no extra box to buy. It also adds live captions with translation, an AI CW reader, AI noise reduction and recording. See the [supported radios](#radios).
 
 KV9O
 
@@ -17,15 +19,29 @@ See [what is new](CHANGELOG.md) in each version. Older versions are under [Relea
 
 ## What it does
 
+### FreeDV digital voice
+
+- **RADE V1 and V2,** receive and transmit, one click from the main window. No second program and no audio cables to set up inside the computer.
+- **See who hears you, live.** A world map centered on you, where stations light up as they hear you, with signal reports.
+- **See who is here.** The map marks the stations on your frequency, and keeps separate totals of who heard you and whom you heard.
+- **Be seen.** Your call sign goes out inside the signal. List your station and others see your message and your signal reports too.
+- **Find a contact.** Everyone on the air with RADE is in one list, with their messages. Click one to tune to it.
+
+### TCI server
+
+- **Gives your radio TCI,** the connection used by many logging and digital-mode programs, even if its maker never did.
+- **Control and sound through one connection.** Programs set the frequency and mode, transmit, and send and receive audio, with no virtual audio cable.
+- **Several programs at once,** while you keep using the radio in RigDeck. A light in the top bar shows when the server is on.
+- **You stay in charge.** Programs cannot transmit until you tick **TCI can transmit**. Setup for WSJT-X and MacLoggerDX is [below](#tci).
+
+### And the rest of the radio
+
 RigDeck puts your radio on your computer screen, with the meters, controls and scales of the model you own. Listen, tune, talk and record from one window.
 
-- **TCI server.** Logging and digital-mode programs can control the radio and share its audio through one connection.
 - **Smart captioning.** Turns speech on the air into large, easy-to-read text as it is spoken, made with hard-of-hearing operators in mind. Click a call sign to look it up on QRZ.com.
 - **Live translation.** Understands 14 languages, shows which one is being spoken, and can turn it into English on the spot.
 - **Who is talking.** Captions give each voice its own color, name it after the name and call sign it gives, and count the people in the conversation.
 - **CW reader and chat.** Reads every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
-- **RADE digital voice,** receive and transmit, with live signal readings.
-- **Who hears you, live.** A world map centered on you, where RADE stations light up as they hear you. See who is on the air, read their messages, and click to tune.
 - **AI noise reduction** for voice, CW and AM broadcast stations.
 - **A recorder** for the radio or your own voice, with a level meter, and playback on the air.
 - **Saved radios.** Keep several, each with its own name, connection and password, and pick one when RigDeck opens. One is connected at a time.
