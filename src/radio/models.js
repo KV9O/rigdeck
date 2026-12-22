@@ -185,7 +185,7 @@ const flex = (id, name, w) => ({
   params: FLEX, agc: { opts: FLEX_AGC, off: 0, fast: 3, normal: 2 }, scope: { max: 200 },
   controls: { ...Object.fromEntries(Object.keys(FLEX).filter((k) => !/Meter$/.test(k)).map((k) => [k, true])), agc: [['Off', 0], ['Slow', 1], ['Mid', 2], ['Fast', 3]], filter: [['Wide', 1], ['Normal', 2], ['Narrow', 3]], ant: [['ANT1', 0], ['ANT2', 1]], sdrSound: [['On', 1], ['Muted', 0]], breakIn: [['Off', 0], ['On', 1]] },
   // These readings already come in real units, so the scales only move them to a range from zero.
-  gauges: [{ name: 'Level', key: 'lvlMeter', cal: 'lvl', unit: ' dB', from: -40, to: 10, ticks: [-40, -20, 0], red: 0, hold: true }, G.swr(), G.volts(10, 16, [10, 12, 14, 16]), G.temp()],
+  gauges: [{ name: 'Level', key: 'lvlMeter', cal: 'lvl', unit: ' dB', from: -40, to: 10, ticks: [-40, -20, 0], red: 0, hold: true }, G.swr(), { ...G.volts(10, 16, [10, 12, 14, 16]), rx: true }, G.temp()],
   cal: { s: [[0, -54], [54, 0], [114, 60]], po: [[0, 0], [w * 1.2, w * 1.2]], swr: [[0, 1], [200, 3], [900, 10]], lvl: [[0, -40], [60, 20]], vd: [[0, 0], [200, 20]], temp: [[0, 32], [100, 212]] },
   setup: 'RigDeck works alongside SmartSDR or AetherSDR. Open yours first and connect it to the radio. RigDeck then follows the slice you select there.'
 });
