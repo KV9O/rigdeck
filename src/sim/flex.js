@@ -10,9 +10,11 @@ const HANDLE = 0x5a1c0de7, SDR = 0x2b1c0de7, PAN = 0x40000000, h = (n) => '0x' +
 const slice = (o) => ({ in_use: 1, client_handle: h(SDR), index_letter: 'A', RF_frequency: '14.236000', mode: 'USB', filter_lo: 100, filter_hi: 2800, pan: h(PAN), rxant: 'ANT1', txant: 'ANT1', tx: 0, active: 0, lock: 0, dax: 0, audio_level: 50, audio_mute: 0, agc_mode: 'med', agc_threshold: 60, squelch: 0, squelch_level: 20, nb: 0, nb_level: 50, nr: 0, nr_level: 50, anf: 0, rit_on: 0, rit_freq: 0, xit_on: 0, xit_freq: 0, ...o });
 
 class SimFlex {
-  // `slices` are those open in SmartSDR; `sdr: false` means it is not running; `lazy` joins sound only when the channel is set again; `max` is the widest DAX IQ; `deafPort` refuses "client udpport".
-  constructor({ model, slices = [{}], sdr = true, pan = {}, deafPort = false, program = 'SmartSDR-Win', lazy = false, max = 192000 } = {}) {
-    Object.assign(this, { model, sdr, deafPort, program, lazy, max, log: [], txAudio: [], cw: '', keyed: false, refuse: '', slices: {}, dead: false });
+  // `slices` are those open in SmartSDR; `sdr: false` means it is not running; `lazy` joins sound only when the channel is set again; `max` is the widest DAX IQ;
+  // `silent` does not report a change back to whoever made it, `stiff` leaves the panadapter where it is, and `recall`
+  // is the frequency put back by the radio on the first visit to a band (by MHz); `deafPort` refuses "client udpport".
+  constructor({ model, slices = [{}], sdr = true, pan = {}, deafPort = false, program = 'SmartSDR-Win', lazy = false, max = 192000, silent = false, stiff = false, recall = {} } = {}) {
+    Object.assign(this, { model, sdr, deafPort, program, lazy, max, silent, stiff, recall, log: [], txAudio: [], cw: '', keyed: false, refuse: '', slices: {}, dead: false });
     if (sdr) slices.forEach((o, i) => { this.slices[i] = slice({ index_letter: 'ABCDEFGH'[i], active: +!i, tx: +!i, ...o }); });
     this.tx = { rfpower: 50, mic_level: 40, speech_processor_enable: 1, vox_enable: 0, vox_level: 30, sb_monitor: 0, mon_gain_sb: 40, speed: 22, pitch: 600, break_in: 1, dax: 0 };
     this.inter = { state: 'READY', reason: '', tx_client_handle: '0x00000000' };
@@ -89,6 +91,8 @@ class SimFlex {
   _interlock(o) { Object.assign(this.inter, o); this.tell('interlock', { ...this.inter, tx_allowed: 1 }); }
   _unkey() { clearTimeout(this.keying); if (this.inter.state !== 'READY') { this.keyed = this.byUs = false; this._interlock({ state: 'READY', reason: '', tx_client_handle: '0x00000000' }); } }
 
+  // A change that RigDeck itself asked for.
+  back(name, o) { if (!this.silent) this.tell(name, o); }
   _do(n, text) {
     if (this.dead) return;
     if (text !== 'ping') this.log.push(text);
@@ -112,7 +116,7 @@ class SimFlex {
       return;
     }
     if (w[0] === 'slice') return this._sliceCmd(w, pairs, ok, no);
-    if (w[0] === 'filt') { const s = this.slices[w[1]]; s.filter_lo = w[2]; s.filter_hi = w[3]; ok(); return this.tell('slice ' + w[1], { filter_lo: w[2], filter_hi: w[3] }); }
+    if (w[0] === 'filt') { const s = this.slices[w[1]]; s.filter_lo = w[2]; s.filter_hi = w[3]; ok(); return this.back('slice ' + w[1], { filter_lo: w[2], filter_hi: w[3] }); }
     if (w[0] === 'dax') return ok();
     if (w[0] === 'stream') {
       if (w[1] === 'remove') { delete this.streams[+w[2]]; return ok(); }
@@ -132,14 +136,14 @@ class SimFlex {
     if (w[0] === 'transmit' || w[0] === 'cw') {
       const c = w[0] === 'cw' ? { [w[1] === 'wpm' ? 'speed' : w[1]]: w[2] } : Object.fromEntries(Object.entries(pairs).map(([k, v]) => [{ miclevel: 'mic_level', mon: 'sb_monitor' }[k] || k, v]));
       if (Object.keys(c).some((k) => !(k in this.tx))) return no('5000002D');
-      Object.assign(this.tx, c); ok(); return this.tell('transmit', c);
+      Object.assign(this.tx, c); ok(); return this.back('transmit', c);
     }
     if (w[0] === 'cwx') { if (w[1] === 'send') this.cw += /"(.*)"/.exec(text)[1].replace(/\x7f/g, ' '); else this.cw += '<stop>'; return ok(); }
     if (w[0] === 'atu') { ok(); if (w[1] === 'start') { this.status('atu status=TUNE_IN_PROGRESS'); setTimeout(() => this.status('atu status=TUNE_SUCCESSFUL'), 900); } else this.status('atu status=TUNE_BYPASS'); return; }
     if (w[0] === 'display') {
       const p = this.pans[+w[3]];
       if (w[1] !== 'pan' || w[2] !== 'set' || !p) return no('50000015');
-      Object.assign(p, pairs); ok(); return this.tell('display pan ' + w[3], pairs);
+      Object.assign(p, pairs); ok(); return this.back('display pan ' + w[3], pairs);
     }
     if (w[0] === 'xmit') {
       if (w[1] === '0') { if (this.deafTo?.()) return; ok(); return this._unkey(); }
@@ -167,13 +171,19 @@ class SimFlex {
     if (!s) return no('5000000D');
     if (+s.client_handle !== SDR) return no('50000033');
     let c;
-    if (w[1] === 'tune') { if (+w[3] > this.model.fmax / 1e6) return no('5000000C'); c = { RF_frequency: w[3] }; }
+    if (w[1] === 'tune') { if (+w[3] > this.model.fmax / 1e6) return no('5000000C'); 
+      if (+s.lock) return no('50000068');
+      c = { RF_frequency: w[3] };
+      const old = this.recall[Math.floor(+w[3])]; if (old) { delete this.recall[Math.floor(+w[3])]; ok(); s.RF_frequency = old; return this.tell('slice ' + w[2], { RF_frequency: old }); }
+      const p = this.pans[+s.pan]; if (p && !this.stiff && pairs.autopan !== '0' && Math.abs(p.center - w[3]) > p.bandwidth / 2) { p.center = w[3]; this.tell('display pan ' + s.pan, { center: w[3] }); }
+    }
     else if (w[1] === 'lock' || w[1] === 'unlock') c = { lock: +(w[1] === 'lock') };
-    else if (w[1] === 'set') { c = pairs; if (c.tx === '1') for (const [k, o] of Object.entries(this.slices)) if (o !== s && +o.tx) { o.tx = 0; this.tell('slice ' + k, { tx: 0 }); } }
+    else if (w[1] === 'set') { c = pairs; if (c.tx === '1') for (const [k, o] of Object.entries(this.slices)) if (o !== s && +o.tx) { o.tx = 0; this.back('slice ' + k, { tx: 0 }); } }
     else return no('50000015');
     if (c.dax) for (const x of Object.values(this.streams)) delete x.idle;
     if (c.mode) Object.assign(c, /L$|^LSB/.test(c.mode) ? { filter_lo: -2800, filter_hi: -100 } : c.mode === 'AM' ? { filter_lo: -4000, filter_hi: 4000 } : c.mode === 'CW' ? { filter_lo: -200, filter_hi: 200 } : { filter_lo: 100, filter_hi: 2800 });
-    Object.assign(s, c); ok(); this.tell('slice ' + w[2], c);
+    // The passband that comes with a mode is news even then.
+    Object.assign(s, c); ok(); if (!this.silent) this.tell('slice ' + w[2], c); else if (c.mode) this.tell('slice ' + w[2], { filter_lo: c.filter_lo, filter_hi: c.filter_hi });
   }
 }
 module.exports = { SimFlex, SDR, PAN };

@@ -4,6 +4,9 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 
 ## Next version (not released yet)
 
+- **FlexRadio: clicking a RADE station now moves both programs.** RigDeck could fall back to the old frequency after a click, because the radio does not always report a change back to the program that made it. SmartSDR's or AetherSDR's panadapter also moves along when the station is out of view.
+- **FlexRadio: the band scope** stays on your slice when it is away from the middle of the panadapter.
+- **FlexRadio:** a locked slice now says so when you try to tune it.
 - **FlexRadio: the voltage meter** now shows while receiving too, not only while transmitting.
 
 ## [0.10.6](https://github.com/KV9O/rigdeck/releases/tag/v0.10.6) (December 22, 2026)

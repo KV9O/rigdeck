@@ -42,7 +42,7 @@ class FlexRig extends Rig {
   _link(opts) { this.opts = opts; return new FlexLink(opts); }
   reset() {
     super.reset();
-    Object.assign(this, { slices: {}, sent: {}, inter: {}, meters: {}, pans: {}, got: {}, dat: { A: 0, B: 0 }, clients: {}, host: 0, rx: null, txs: null, dax: null, iq: null, half: 24000, mix: null, quiet: false, hushed: null, dax0: null, claimed: 0, app: 'SmartSDR', streams: {}, lent: 0, busy: new Map(), bandMem: {}, floorDb: null });
+    Object.assign(this, { slices: {}, sent: {}, inter: {}, meters: {}, pans: {}, got: {}, dat: { A: 0, B: 0 }, clients: {}, host: 0, rx: null, txs: null, dax: null, iq: null, half: 24000, mix: null, quiet: false, hushed: null, dax0: null, claimed: 0, app: 'SmartSDR', streams: {}, lent: 0, wanted: {}, setting: {}, mid: 0, top: 192000, busy: new Map(), bandMem: {}, floorDb: null });
   }
 
   // ---- commands ---------------------------------------------------------------
@@ -60,6 +60,12 @@ class FlexRig extends Rig {
     };
     if (key) this.busy.set(key, job);
     return job.promise = run(text);
+  }
+  // The radio does not always report a change back to the program that made it, so what it accepted
+  // is written down here. If it did report something meanwhile, that is the truth and stays.
+  _took(o, was, now) { if (o) for (const k of Object.keys(now)) if (o[k] === was[k]) o[k] = now[k]; }
+  _toTx(n) {
+    return this._cmd(`slice set ${n} tx=1`).then((r) => { if (r?.ok && this.slices[n] && this.slices[n].tx !== '1') { for (const k of Object.keys(this.slices)) if (this._own(this.slices[k])) this.slices[k].tx = k === String(n) ? '1' : '0'; this._roles(); } return r; });
   }
   // What a problem report may show: no names, call signs, serial numbers, addresses or typed text.
   _hide(t) {
@@ -119,7 +125,7 @@ class FlexRig extends Rig {
     this._tap();
     this.emit('online');
   }
-  _stop() { super._stop(); clearInterval(this.flush); clearTimeout(this.deaf); clearTimeout(this.again); clearTimeout(this.lonely); clearTimeout(this.rebind); clearTimeout(this.regrow); clearTimeout(this.push); }
+  _stop() { super._stop(); clearInterval(this.flush); clearTimeout(this.deaf); clearTimeout(this.again); clearTimeout(this.lonely); clearTimeout(this.rebind); clearTimeout(this.regrow); clearTimeout(this.push); clearTimeout(this.check); }
   disconnect() {
     const lan = this.lan;
     if (!lan) return;
@@ -217,7 +223,7 @@ class FlexRig extends Rig {
     if (hz > 0 && !this._keep('freq' + v)) this.patch({ ['freq' + v]: hz });
     if (m && !this._keep('mode' + v)) { this.dat[v] = m[1]; this.patch({ ['mode' + v]: m[0], ...(n === this.rx ? { data: m[1] } : {}) }); }
     if (n !== this.rx) return;
-    this._roles();
+    this._roles(); this._aim();
     const p = passes(m?.[0], m?.[1]);
     if (p && s.filter_hi !== undefined && !this._keep('filter')) { const w = s.filter_hi - s.filter_lo, d = p.map(([a, b]) => Math.abs(b - a - w)); this.patch({ filter: d.indexOf(Math.min(...d)) + 1 }); }
     if (/^ANT\d/.test(s.rxant || '')) this.patch({ ant: s.rxant[3] - 1 });
@@ -285,7 +291,22 @@ class FlexRig extends Rig {
     this.push = setTimeout(() => { if (this.lan === lan && lan.gotAudio === got && !this.state.ptt && this.slices[n] && this.dax?.n === n) this._cmd(`slice set ${n} dax=${ch}`); }, 1000);
     return lan.rx ? null : `The radio would not share the sound of this slice${r ? ` (code ${r.code})` : ''}. Try again.`;
   }
-  _rate() { return RATES.find((r) => r / 2 >= this.half) || 192000; }
+  // The middle of the picture: that of the panadapter, or nearer the slice if it would fall outside.
+  _aim() {
+    const c = Math.round(this.pans[this.iq?.pan]?.center * 1e6) || 0, f = Math.round(this.slices[this.rx]?.RF_frequency * 1e6) || 0;
+    if (!c || !f) return 0;
+    const seen = (m) => Math.abs(f - m) <= this.half * 0.9, room = Math.max(0, this.top / 2 - this.half), was = this._rate();
+    if (seen(c)) this.mid = c; else if (!seen(this.mid) || Math.abs(this.mid - c) > room) this.mid = Math.max(c - room, Math.min(c + room, f));
+    if (this.iq.ours && this.lan?.iq && this._rate() !== was) this._setRate();
+    return this.mid;
+  }
+  _rate() { const c = Math.round(this.pans[this.iq?.pan]?.center * 1e6) || 0, need = this.half + (c && this.mid ? Math.min(Math.abs(this.mid - c), 96000) : 0); return RATES.find((r) => r <= this.top && r / 2 >= need) || this.top; }
+  // After tuning from here, the slice has to be in view in the other program too.
+  _see(n) {
+    const s = this.slices[n], id = parseInt(s?.pan, 16), p = this.pans[id], f = +s?.RF_frequency, off = Math.abs(f - p?.center);
+    if (!(off >= 0) || n !== this.rx || (off <= (+p.bandwidth || 0.2) / 2 && off * 1e6 <= this.top / 2)) return;
+    const was = { center: p.center }; this._cmd(`display pan set ${hex(id)} center=${mhz(f * 1e6)}`, 'center').then((r) => { if (r?.ok) { this._took(p, was, { center: mhz(f * 1e6) }); this._aim(); } });
+  }
   async _scope() {
     const lan = this.lan, pan = parseInt(this.slices[this.rx]?.pan, 16) || 0, old = this.iq, p = this.pans[pan], set = +p?.daxiq_channel || 0;
     if (old && !old.dead && old.pan === pan && old.ch === set) return;
@@ -319,7 +340,7 @@ class FlexRig extends Rig {
   async _setRate() {
     const lan = this.lan, id = hex(lan.iq), r = this._rate();
     // Written in Hz or in kHz, depending on the radio software. Smaller models stop at 96 kHz.
-    for (const t of [r, r / 1000, ...(r > 96000 ? [96000, 96] : [])]) { const x = await this._cmd(`stream set ${id} daxiq_rate=${t}`, 'iq'); if (!x || x.ok || this.lan !== lan) return; }
+    for (const t of [r, r / 1000, ...(r > 96000 ? [96000, 96] : [])]) { const x = await this._cmd(`stream set ${id} daxiq_rate=${t}`, 'iq'); if (!x || this.lan !== lan) return; if (x.ok) { if (r > 96000 && t <= 96000 && t !== r / 1000) this.top = 96000; return; } }
   }
   _band(d, rate) {
     const p = this.pans[this.iq?.pan], c = Math.round(p?.center * 1e6), n = rate > 48000 ? 4096 : 2048, now = Date.now();
@@ -332,21 +353,21 @@ class FlexRig extends Rig {
     m.at = 0; m.shown = now;
     const y = spectrum(m.iq, n); m.y = m.y ? y.map((v, i) => m.y[i] * 0.4 + v * 0.6) : y;
     // Only the part asked for, in at most about a thousand points.
-    const half = Math.min(this.half, rate / 2), from = Math.round(n / 2 - half / rate * n), show = n - 2 * from, by = Math.ceil(show / 1200), out = new Float32Array(Math.floor(show / by)).fill(-300);
+    const half = Math.min(this.half, rate / 2), room = rate / 2 - half, mid = Math.max(c - room, Math.min(c + room, this._aim() || c)), from = Math.max(0, Math.round((mid - c - half) / rate * n + n / 2)), show = Math.min(n - from, Math.round(2 * half / rate * n)), by = Math.ceil(show / 1200), out = new Float32Array(Math.floor(show / by)).fill(-300);
     for (let i = 0; i < out.length * by; i++) out[i / by | 0] = Math.max(out[i / by | 0], m.y[from + i]);
     // Keep the noise near the bottom whatever the band or antenna.
     const low = Float32Array.from(out).sort()[out.length >> 2];
     if (!this.state.ptt) this.floorDb = this.floorDb === null || Math.abs(low - this.floorDb) > 15 ? low : this.floorDb + (low - this.floorDb) * 0.1;
     const base = (this.floorDb ?? low) - 6, max = this.model.scope.max;
-    this.emit('scope', { lo: Math.round(c - half), hi: Math.round(c + half), mode: 0, max, data: Buffer.from(out.map((v) => Math.max(0, Math.min(max, (v - base) / SPAN * max)))) });
+    this.emit('scope', { lo: Math.round(mid - half), hi: Math.round(mid + half), mode: 0, max, data: Buffer.from(out.map((v) => Math.max(0, Math.min(max, (v - base) / SPAN * max)))) });
   }
   // RADE replaces what is heard, so its raw signal is silenced in SmartSDR while it is on.
   hush(on) {
     if (on === this.quiet) return;
     this.quiet = on;
     if (!this.lan || (on && this.rx === null)) return;
-    if (on && this.hushed === null && this.slices[this.rx]?.audio_mute === '0') { this.hushed = this.rx; this.slices[this.rx].audio_mute = '1'; this._cmd(`slice set ${this.rx} audio_mute=1`); }
-    if (!on && this.hushed !== null) { const n = this.hushed; this.hushed = null; if (this.slices[n]) this._cmd(`slice set ${n} audio_mute=0`); }
+    if (on && this.hushed === null && this.slices[this.rx]?.audio_mute === '0') { this.hushed = this.rx; this.slices[this.rx].audio_mute = '1'; this._cmd(`slice set ${this.rx} audio_mute=1`); this._fields('slice', this.slices[this.rx]); }
+    if (!on && this.hushed !== null) { const n = this.hushed; this.hushed = null; if (this.slices[n]) { this.slices[n].audio_mute = '0'; this._cmd(`slice set ${n} audio_mute=0`); if (n === this.rx) this._fields('slice', this.slices[n]); } }
   }
 
   // ---- operator actions --------------------------------------------------------------------
@@ -363,8 +384,22 @@ class FlexRig extends Rig {
     if (n !== null) this._hold('freq' + vfo);
     this.patch({ ['freq' + vfo]: hz });
     if (n === null) return;
-    const r = this._cmd(`slice tune ${n} ${mhz(hz)}`, 'tune' + n);
-    return r.then((x) => { if (x && !x.ok) { this.recent.delete('freq' + vfo); this._slice(n); this.emit('notice', 'The radio cannot tune there.'); } });
+    // Every step of a turning wheel comes here; only the last one counts.
+    const s = this.slices[n], was = { RF_frequency: s.RF_frequency }, job = this.wanted[n] = { from: this.wanted[n]?.from ?? was.RF_frequency }, lan = this.lan, to = mhz(hz);
+    return this._cmd(`slice tune ${n} ${to} autopan=1`, 'tune' + n).then((x) => {
+      if (this.wanted[n] !== job || this.lan !== lan) return;
+      delete this.wanted[n];
+      if (!x) return;
+      if (!x.ok) { this.recent.delete('freq' + vfo); this._slice(n); return this.emit('notice', x.code === '50000068' ? 'The slice is locked. Unlock it to tune.' : 'The radio cannot tune there.'); }
+      this._took(s, { RF_frequency: job.from }, { RF_frequency: to }); this._slice(n);
+      clearTimeout(this.check);
+      this.check = setTimeout(async () => {
+        if (this.lan !== lan || this.wanted[n] || this.slices[n] !== s || this.state.ptt) return;
+        // On a jump to another band the radio may put back the frequency last used there. Ask once more.
+        if (Math.abs(hz / 1e6 - job.from) > 0.5 && Math.abs(s.RF_frequency - hz / 1e6) > 2e-6) { const had = { RF_frequency: s.RF_frequency }, y = await this._cmd(`slice tune ${n} ${to} autopan=1`, 'tune' + n); if (y?.ok && this.lan === lan) { this._took(s, had, { RF_frequency: to }); this._slice(n); } }
+        if (this.lan === lan) this._see(n);
+      }, 350);
+    });
   }
   async setMode(mode, filter = null, vfo = this.state.vfo, data = null) {
     if (!this.online || !TO[mode]) return;
@@ -374,8 +409,9 @@ class FlexRig extends Rig {
     if (n !== null) { this._hold('mode' + vfo); if (filter && mine) this._hold('filter'); }
     this.patch({ ['mode' + vfo]: mode, ...(mine ? { data: d, ...(filter ? { filter } : {}) } : {}) });
     if (n === null) return;
-    const jobs = [this._cmd(`slice set ${n} mode=${TO[mode][d]}`, 'mode' + n)];
-    if (filter && p?.[filter - 1]) jobs.push(this._cmd(`filt ${n} ${p[filter - 1].join(' ')}`, 'filt' + n));
+    const s = this.slices[n], was = { ...s }, w = filter && p?.[filter - 1], name = TO[mode][d];
+    const jobs = [this._cmd(`slice set ${n} mode=${name}`, 'mode' + n).then((r) => { if (r?.ok && this.state['mode' + vfo] === mode && this.dat[vfo] === d) this._took(s, was, { mode: name }); })];
+    if (w) jobs.push(this._cmd(`filt ${n} ${w.join(' ')}`, 'filt' + n).then((r) => { if (r?.ok) this._took(s, was, { filter_lo: String(w[0]), filter_hi: String(w[1]) }); }));
     await Promise.all(jobs);
   }
   setData(n) { const s = this.state, m = s['mode' + s.vfo]; return ['LSB', 'USB', 'FM'].includes(m) ? this.setMode(m, s.filter || 1, s.vfo, n ? 1 : 0) : undefined; }
@@ -392,7 +428,12 @@ class FlexRig extends Rig {
     const t = c.enc(value);
     this._hold(key);
     this.patch({ [key]: c.dec(t) });
-    return this._cmd(c.cmd(t, this.rx), 'set:' + key).then((r) => { if (r && !r.ok) { this.recent.delete(key); this._all(); } });
+    const o = c.on === 'slice' ? this.slices[this.rx] : this.sent, was = { [c.field]: o?.[c.field] }, mine = this.setting[key] = { from: this.setting[key]?.from ?? was };
+    return this._cmd(c.cmd(t, this.rx), 'set:' + key).then((r) => {
+      if (r && !r.ok) { this.recent.delete(key); this._all(); }
+      if (this.setting[key] !== mine) return;
+      delete this.setting[key]; if (r?.ok) this._took(o, mine.from, { [c.field]: t });
+    });
   }
   // Split is made of two slices, and those belong to SmartSDR. RigDeck only moves the transmitter between them.
   async _split(on) {
@@ -401,11 +442,11 @@ class FlexRig extends Rig {
     try {
       const f = +this.slices[this.rx]?.RF_frequency, n = on ? Object.keys(this.slices).find((k) => k !== this.rx && this._own(this.slices[k]) && Math.abs(this.slices[k].RF_frequency - f) < 0.5) : this.rx;
       if (n === undefined || n === null) return this.emit('notice', `For split, open a second slice in ${this.app} and choose TX on it.`);
-      const r = await this._cmd(`slice set ${n} tx=1`);
+      const r = await this._toTx(n);
       if (!r?.ok) this.emit('notice', 'The radio did not change split.');
     } finally { this.busyVfo = false; }
   }
-  setAntenna(n) { if (!this.online || this.state.ptt) return; this.patch({ ant: n }); for (const s of [this.rx, this.txs]) if (s !== null) this._cmd(`slice set ${s} rxant=ANT${n + 1} txant=ANT${n + 1}`); }
+  setAntenna(n) { if (!this.online || this.state.ptt) return; this.patch({ ant: n }); for (const s of [this.rx, this.txs]) if (s !== null) { const o = this.slices[s], was = { ...o }, a = 'ANT' + (n + 1); this._cmd(`slice set ${s} rxant=${a} txant=${a}`).then((r) => { if (r?.ok) this._took(o, was, { rxant: a, txant: a }); }); } }
   _load() { const s = this.state; for (const v of ['A', 'B']) { this.setMode(s['mode' + v], null, v, this.dat[v]); this.setFreq(s['freq' + v], v); } }
   selectVfo(v) {
     if (!this.online || this.state.ptt || v === this.state.vfo) return;
@@ -465,7 +506,7 @@ class FlexRig extends Rig {
       this._cmd(`stream set ${hex(lan.tx)} tx=1`);
       if (this.sent.dax !== '1') { this.dax0 = this.sent.dax ?? '0'; this._cmd('transmit set dax=1'); this.sent.dax = '1'; }
     }
-    if (this.slices[n]?.tx !== '1') this._cmd(`slice set ${n} tx=1`);
+    if (this.slices[n]?.tx !== '1') this._toTx(n);
     this.inter.reason = '';
     if (audio) lan.startTx();
     const r = await this._cmd('xmit 1');

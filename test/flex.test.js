@@ -12,7 +12,7 @@ const { pack, unpack, findFlex, KIND } = require('../src/radio/flex-link');
 const M = MODELS.flex6000, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, what, ms = 5000) { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return; await sleep(5); } assert.fail('timed out waiting for ' + what); }
 async function join(t, o = {}, opts = {}, wait = true) {
-  const sim = new SimFlex({ model: M, ...o }), st = new Station('flex6000'), said = [];
+  const sim = new SimFlex({ model: M, silent: !!process.env.SILENT, ...o }), st = new Station('flex6000'), said = [];
   t.after(async () => { st.disconnect(); await sleep(60); sim.stop(); });
   st.on('notice', (x) => said.push(x));
   const at = await sim.start();
@@ -81,7 +81,7 @@ test('Flex: band picture from SmartSDR\'s own panadapter, and meters', async (t)
   const want = []; for (let k = 2030; k < 2038; k++) if (k % 3) want.push(k * 7000 + (k * 1597) % 3000);
   await sleep(300); const top = s.data.indexOf(Math.max(...s.data)) / s.data.length * 48000 + s.lo; assert.ok(want.some((x) => Math.abs(x - top) < 120), String(top));
   st.setScopeSpan(96000); await until(() => s.hi - s.lo === 192000, 'a wider picture'); st.setScopeSpan(5000); await until(() => s.hi - s.lo === 10000, 'a narrow picture'); assert.ok(s.data.length > 500);
-  sim.pans[PAN].center = '14.200000'; sim.tell('display pan 0x40000000', { center: '14.200000' }); await until(() => s.lo === 14195000, 'the panadapter moved in SmartSDR');
+  sim.pans[PAN].center = '14.200000'; sim.tell('display pan 0x40000000', { center: '14.200000' }); sim.change(0, { RF_frequency: '14.201000' }); await until(() => s.lo === 14195000, 'the panadapter moved in SmartSDR'); sim.change(0, { RF_frequency: '14.236000' });
   await until(() => st.state.sMeter > 0 && st.state.tempMeter, 'meters');
   assert.ok(Math.abs(st.state.sMeter - 40) < 20); assert.equal(st.state.vdMeter, 138); assert.equal(st.state.tempMeter, 41);
   st.set('rfPower', 255); assert.equal(await st.setPtt(true, 'app'), true);
@@ -99,6 +99,34 @@ test('Flex: follows the slice selected in SmartSDR', async (t) => {
   await st.setPtt(false, 'app'); await until(() => st.state.freqA === 14236000, 'after it');
   sim.close(0); await until(() => st.state.freqA === 7180000, 'the one that is left');
   sim.close(1); await sleep(100); assert.ok(st.online, 'a profile being loaded'); sim.open(2, { RF_frequency: '21.300000', active: 1 }); await until(() => st.state.freqA === 21300000 && +sim.slices[2].dax === 1, 'the new slice');
+});
+
+// What a click on a RADE station does: tune, then the right data mode.
+const click = async (st, hz, mode) => { await st.setFreq(hz); await st.setMode(mode, 1); await st.setData(1); };
+for (const silent of [false, true]) test(`Flex: a click on a station moves both programs${silent ? ', also when the radio does not report it back' : ''}`, async (t) => {
+  for (const o of [{}, { stiff: true }]) {
+    const { sim, st, mine } = await join(t, { silent, ...o, recall: { 3: '3.650000' } }); let s; st.on('scope', (x) => { s = x; });
+    for (const [hz, mode, name] of [[7177000, 'LSB', 'DIGL'], [14240000, 'USB', 'DIGU'], [14330000, 'USB', 'DIGU'], [3803000, 'LSB', 'DIGL'], [28330000, 'USB', 'DIGU']]) {
+      await click(st, hz, mode); await sleep(1100);
+      assert.equal(Math.round(mine().RF_frequency * 1e6), hz, 'SmartSDR'); assert.equal(mine().mode, name);
+      assert.deepEqual([st.state.freqA, st.state.modeA, st.state.data], [hz, mode, 1], 'RigDeck');
+      assert.ok(Math.abs(sim.pans[PAN].center * 1e6 - hz) <= 1e5, 'in view there'); assert.ok(s.lo < hz && s.hi > hz, `in view here ${s.lo} ${hz} ${s.hi}`);
+    }
+    // Turning the wheel quickly ends where the wheel stopped.
+    for (let i = 1; i <= 40; i++) { st.setFreq(28330000 + i * 100); await sleep(4); } await sleep(800); assert.deepEqual([mine().RF_frequency, st.state.freqA], ['28.334000', 28334000]); st.disconnect();
+  }
+});
+
+test('Flex: a locked slice says so', async (t) => {
+  const { sim, st, said } = await join(t, { slices: [{ lock: 1 }] }); await st.setFreq(7177000); assert.match(said.join(), /locked/); assert.equal(st.state.freqA, 14236000); assert.equal(sim.slices[0].RF_frequency, '14.236000');
+});
+
+test('Flex: the picture stays on a slice away from the middle of the panadapter', async (t) => {
+  const { sim, st } = await join(t); let s; st.on('scope', (x) => { s = x; });
+  sim.change(0, { RF_frequency: '14.300000' }); await until(() => s && s.lo < 14300000 && s.hi > 14300000 && s.hi - s.lo === 48000, 'the slice in view'); assert.equal(sim.rate, 192000); await sleep(500);
+  const want = []; for (let k = 2035; k < 2050; k++) if (k % 3) want.push(k * 7000 + (k * 1597) % 3000);
+  const top = s.data.indexOf(Math.max(...s.data)) / s.data.length * 48000 + s.lo; assert.ok(want.some((x) => Math.abs(x - top) < 150), String(top));
+  sim.change(0, { RF_frequency: '14.240000' }); await until(() => s.lo === 14212000 && sim.rate === 48000, 'the middle again');
 });
 
 test('Flex: shares DAX channels already in use, and keeps off those of others', async (t) => {
