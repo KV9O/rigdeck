@@ -2,7 +2,7 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
-## Next version (not released yet)
+## [0.10.6](https://github.com/KV9O/rigdeck/releases/tag/v0.10.6) (December 22, 2026)
 
 - **FlexRadio: RigDeck now works alongside SmartSDR** instead of opening a receiver of its own. It follows the slice you select in SmartSDR, tunes it from either program, and puts back what it changed when you disconnect. Open SmartSDR first, then connect RigDeck.
 - **FlexRadio: sound and band scope** now come from SmartSDR's own slice and panadapter, over DAX. RigDeck also tells the radio where to send them in a second way, for radio software that refuses the first. If nothing arrives, RigDeck says whether the firewall is the likely cause.
