@@ -2,6 +2,13 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## Next version (not released yet)
+
+- **The RADE map is now flat and true to shape.** Countries keep their shape however close you zoom. It fills the whole pane, and coastlines are much finer up close.
+- **It frames what matters by itself:** you, your contacts and the whole path between you, north or south. Drag it to look around, or zoom with the mouse wheel where you point. **Auto** takes over again.
+- **Lines show the great circle path** a direct signal takes. An arrow at the edge points to a contact that is out of view.
+- **Fixed:** false strips of land in the Arctic, and call signs under the text or the card.
+
 ## [0.10.7](https://github.com/KV9O/rigdeck/releases/tag/v0.10.7) (December 22, 2026)
 
 - **FlexRadio: clicking a RADE station now moves both programs.** RigDeck could fall back to the old frequency after a click, because the radio does not always report a change back to the program that made it. SmartSDR's or AetherSDR's panadapter also moves along when the station is out of view.

@@ -1,7 +1,7 @@
-// The RADE map: the world seen from your station. Directions are true headings and distances are
-// squeezed toward the edge, so neighbours and the far side of the world both have room.
+// The RADE map: a flat world (the Natural Earth projection) with your longitude in the middle, where countries
+// are nearly true to shape. Zooming only magnifies. Lines to stations are great circles, the way signals travel.
 // Everything is drawn here from land.json; no map service is asked for anything.
-const RAD = Math.PI / 180, HALF = 20015, NEAR = 400, TAU = 2 * Math.PI;
+const RAD = Math.PI / 180, EARTH = 6371, NEAR = 500, CLOSE = 2200, TAU = 2 * Math.PI;      // km from the middle to the top: the closest by hand, and by itself
 const HERE = '#8fc7ff';      // on your frequency; the same blue as --here in app.css
 const wrap = (d) => ((d + 540) % 360) - 180;
 export function place(grid) {
@@ -18,7 +18,16 @@ export function way(a, b) {
   const h = Math.sin((q - p) / 2) ** 2 + Math.cos(p) * Math.cos(q) * Math.sin(l / 2) ** 2;
   return { km: 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h))), deg: (Math.atan2(Math.sin(l) * Math.cos(q), Math.cos(p) * Math.sin(q) - Math.sin(p) * Math.cos(q) * Math.cos(l)) / RAD + 360) % 360 };
 }
-const unpack = (r) => { const p = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; p.push([x / 10, y / 10]); } return p; };
+// Latitude to how wide and how high it is drawn, for an earth of radius 1.
+const across = (f) => { const q = f * f, r = q * q; return 0.8707 - 0.131979 * q + r * (-0.013791 + r * q * (0.003971 - 0.001529 * q)); };
+const upward = (f) => { const q = f * f, r = q * q; return f * (1.007226 + q * (0.015085 + r * (-0.044475 + 0.028874 * q - 0.005916 * r))); };
+const TALL = upward(Math.PI / 2) * EARTH, WIDE = across(0) * Math.PI * EARTH;
+export const flat = (p, mid) => { const f = p.lat * RAD; return [wrap(p.lon - mid) * RAD * across(f) * EARTH, upward(f) * EARTH]; };
+const level = (y) => { let a = -Math.PI / 2, b = -a; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (upward(m) * EARTH < y) a = m; else b = m; } return (a + b) / 2; };
+// The point `km` from p at heading `deg`.
+const off = (p, km, deg) => { const d = km / EARTH, a = p.lat * RAD, h = deg * RAD, q = Math.asin(Math.max(-1, Math.min(1, Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(h)))); return { lat: q / RAD, lon: wrap(p.lon + Math.atan2(Math.sin(h) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(q)) / RAD) }; };
+// Long straight stretches get points in between, so that they bend with the map.
+const unpack = (r) => { const p = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { const u = x, v = y; x += r[i]; y += r[i + 1]; const n = i && Math.abs(r[i]) < 18000 ? Math.ceil(Math.max(Math.abs(r[i]), Math.abs(r[i + 1])) / 300) : 1; for (let k = 1; k <= n; k++) p.push([(u + (x - u) * k / n) / 100, (v + (y - v) * k / n) / 100]); if (!i) p[0] = [x / 100, y / 100]; } return p; };
 // Where the sun stands overhead.
 export function sun(t) {
   const n = t / 864e5 - 10957.5, g = (357.528 + 0.9856003 * n) * RAD, L = 280.46 + 0.9856474 * n, e = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD;
@@ -28,71 +37,108 @@ export function sun(t) {
 
 export async function makeMap(canvas, { fit, onPick, onHand }) {
   const data = await (await fetch('land.json')).json(), land = data.land.map(unpack), border = data.border.map(unpack);
-  // A flat picture of the world: how much land is at each point.
-  const W = 2048, H = 1024, flat = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true });
-  flat.fillStyle = '#fff'; flat.beginPath();
-  for (const r of land) r.forEach(([x, y], i) => flat[i ? 'lineTo' : 'moveTo']((x + 180) / 360 * W, (90 - y) / 180 * H));
-  flat.fill('evenodd');
-  const px = flat.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H); for (let i = 0; i < mask.length; i++) mask[i] = px[i * 4 + 3];
+  // A picture of the world: how much land is at each point.
+  const W = 4096, H = 2048, world = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true });
+  world.fillStyle = '#fff'; world.beginPath();
+  // A coast that crosses the date line goes on past the edge of the picture, and is drawn again on the other side.
+  for (const r of land) {
+    let turn = 0; const xs = r.map(([x, y], i) => { const d = i ? x - r[i - 1][0] : 0; if (Math.abs(d) > 180 && y > -89) turn -= 360 * Math.sign(d); return x + turn; });
+    // Around the pole: closed along the bottom.
+    const pole = Math.abs(xs[xs.length - 1] - xs[0]) > 180, lo = Math.min(...xs), hi = Math.max(...xs);
+    for (const by of [0, ...(hi > 180 ? [-360] : []), ...(lo < -180 ? [360] : [])]) {
+      xs.forEach((x, i) => world[i ? 'lineTo' : 'moveTo']((x + by + 180) / 360 * W, (90 - r[i][1]) / 180 * H));
+      if (pole) { world.lineTo((xs[xs.length - 1] + by + 180) / 360 * W, H); world.lineTo((xs[0] + by + 180) / 360 * W, H); }
+      world.closePath();
+    }
+  }
+  world.fill('evenodd');
+  const px = world.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H); for (let i = 0; i < mask.length; i++) mask[i] = px[i * 4 + 3];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let home = { lat: 35, lon: -45 }, own = false, reach = HALF, aim = HALF, hand = false, glide = null, hover = null, rolling = null, base = null, key = '', dots = [], state = { stations: [], picked: null }, frame = 0, last = 0;
+  let home = { lat: 35, lon: -45 }, own = false, cam = null, aim = null, hand = false, drag = null, moved = false, rings = [], glide = null, hover = null, rolling = null, base = null, key = '', dots = [], state = { stations: [], picked: null }, frame = 0, last = 0;
 
-  const geo = () => { const w = canvas.clientWidth, h = canvas.clientHeight, R = Math.max(40, Math.min(w, h) / 2 - 8); return { w, h, R, cx: w > 620 ? Math.max(w / 2, R + 236 > w - R ? w - R - 12 : w / 2) : w / 2, cy: h / 2 }; };
-  // Zooming works like a lens: what lies within `reach` grows in the middle, while the rim draws in far more
-  // slowly and never closer than RIM km, so the continent around you always stays in sight.
-  const RIM = 6000, rim = () => HALF * (reach / HALF) ** (Math.log(RIM / HALF) / Math.log(NEAR / HALF)), edge = () => Math.asinh(8 * rim() / reach), radius = (km, R) => R * Math.asinh(km * 8 / reach) / edge();
-  const xy = (p, g) => { const d = way(home, p), r = radius(d.km, g.R), a = d.deg * RAD; return [g.cx + r * Math.sin(a), g.cy - r * Math.cos(a), r]; };
+  // The camera: which point of the map (km) is in the middle, and how many pixels a km gets.
+  const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; return { w, h, least: Math.min((w - 16) / 2 / WIDE, (h - 16) / 2 / TALL), most: h / 2 / NEAR }; };
+  // Never past the edge of the world. All of it in view stands beside the text on the left.
+  const box = (sel) => { const e = canvas.parentElement.querySelector(sel); if (!e || e.hidden) return null; const a = e.getBoundingClientRect(), b = canvas.getBoundingClientRect(); return a.width ? [a.left - b.left - 6, a.top - b.top - 6, a.right - b.left + 6, a.bottom - b.top + 6] : null; };
+  const free = (z) => { const wide = z.w > 620, card = wide && state.picked && box('.mapcard'); return { l: wide ? 240 : 14, r: card ? z.w - card[0] + 12 : 14 }; };
+  const hold = (c, z = size()) => {
+    const k = Math.max(z.least, Math.min(z.most, c.k)), a = z.w / 2 / k, b = z.h / 2 / k, spare = a - WIDE, room = z.w > 620 ? Math.min(spare - 8 / k, 116 / k) : 0;
+    return { k, x: spare > 0 ? -Math.max(0, room) : Math.max(-WIDE + a, Math.min(WIDE - a, c.x)), y: b > TALL ? 0 : Math.max(-TALL + b, Math.min(TALL - b, c.y)) };
+  };
+  const xy = (p, z) => { const [x, y] = flat(p, home.lon); return [z.w / 2 + (x - cam.x) * cam.k, z.h / 2 - (y - cam.y) * cam.k, x]; };
+  // Draws a chain of places, lifting the pen where the map is cut on the far side of the earth.
+  const trace = (c, list, z) => { let q = null; for (const p of list) { const a = xy(p, z); if (q && Math.abs(a[2] - q[2]) < WIDE * 0.8) c.lineTo(a[0], a[1]); else c.moveTo(a[0], a[1]); q = a; } };
 
-  function paintBase(g, rough) {
-    const dpr = devicePixelRatio, size = Math.round(2 * g.R * dpr), n = Math.min(rough ? 300 : 900, size), c = new OffscreenCanvas(n, n), x = c.getContext('2d'), im = x.createImageData(n, n), o = im.data;
-    const E = edge(), p = home.lat * RAD, sp = Math.sin(p), cp = Math.cos(p), s = sun(Date.now()), ss = Math.sin(s.lat * RAD), cs = Math.cos(s.lat * RAD);
-    for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
-      const u = (i + 0.5) / n * 2 - 1, v = 1 - (j + 0.5) / n * 2, r = Math.hypot(u, v);
-      if (r >= 1) continue;
-      const d = Math.min(Math.PI, reach / 8 * Math.sinh(r * E) / 6371), sd = Math.sin(d), cd = Math.cos(d), cb = r ? v / r : 1, sb = r ? u / r : 0;
-      const sl = Math.max(-1, Math.min(1, sp * cd + cp * sd * cb)), lat = Math.asin(sl), lon = home.lon * RAD + Math.atan2(sb * sd * cp, cd - sp * sl);
-      const fx = ((((lon / TAU + 0.5) % 1) + 1) % 1) * W - 0.5, fy = Math.max(0, Math.min(H - 1.001, (0.5 - lat / Math.PI) * H - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0, a = (x0 + W) % W, b = (x0 + 1) % W;
-      const m = ((mask[y0 * W + a] * (1 - ax) + mask[y0 * W + b] * ax) * (1 - ay) + (mask[y0 * W + W + a] * (1 - ax) + mask[y0 * W + W + b] * ax) * ay) / 255;
-      const up = sl * ss + Math.cos(lat) * cs * Math.cos(lon - s.lon * RAD), t = Math.max(0, Math.min(1, (up + 0.2) / 0.32)), day = t * t * (3 - 2 * t), glow = 1 - 0.22 * r ** 6;
-      o[k] = ((12 + 11 * day) * (1 - m) + (34 + 40 * day) * m) * glow; o[k + 1] = ((17 + 23 * day) * (1 - m) + (42 + 50 * day) * m) * glow; o[k + 2] = ((21 + 28 * day) * (1 - m) + (42 + 42 * day) * m) * glow;
-      o[k + 3] = 255 * Math.min(1, (1 - r) * n / 2);
+  function paintBase(z, rough) {
+    const dpr = devicePixelRatio, f = Math.min(1, (rough ? 620 : 1700) / (z.w * dpr)) * dpr, w = Math.round(z.w * f), h = Math.round(z.h * f), c = new OffscreenCanvas(w, h), x = c.getContext('2d'), im = x.createImageData(w, h), o = im.data;
+    const s = sun(Date.now()), ss = Math.sin(s.lat * RAD), cs = Math.cos(s.lat * RAD), mid = home.lon * RAD, sl = s.lon * RAD;
+    for (let j = 0; j < h; j++) {
+      const y = cam.y + (z.h / 2 - (j + 0.5) / f) / cam.k; if (Math.abs(y) >= TALL) continue;
+      const lat = level(y), sp = Math.sin(lat) * ss, cp = Math.cos(lat) * cs, per = 1 / (EARTH * across(lat)), end = Math.PI / per, step = 1 / f / cam.k;
+      const fy = Math.max(0, Math.min(H - 1.001, (0.5 - lat / Math.PI) * H - 0.5)), y0 = Math.floor(fy), ay = fy - y0, r0 = y0 * W, r1 = r0 + W;
+      let X = cam.x + (0.5 / f - z.w / 2) / cam.k;
+      for (let i = 0, k = j * w * 4; i < w; i++, k += 4, X += step) {
+        const inside = (end - Math.abs(X)) / step; if (inside <= 0) continue;
+        const lon = mid + X * per, fx = ((((lon / TAU + 0.5) % 1) + 1) % 1) * W - 0.5, x0 = Math.floor(fx), ax = fx - x0, a = (x0 + W) % W, b = (x0 + 1) % W;
+        // Land with a clean edge, however close.
+        let m = ((mask[r0 + a] * (1 - ax) + mask[r0 + b] * ax) * (1 - ay) + (mask[r1 + a] * (1 - ax) + mask[r1 + b] * ax) * ay) / 255; m = Math.max(0, Math.min(1, (m - 0.3) / 0.4)); m = m * m * (3 - 2 * m);
+        const up = sp + cp * Math.cos(lon - sl), t = Math.max(0, Math.min(1, (up + 0.2) / 0.32)), day = t * t * (3 - 2 * t);
+        o[k] = (12 + 8 * day) * (1 - m) + (35 + 36 * day) * m; o[k + 1] = (18 + 19 * day) * (1 - m) + (45 + 48 * day) * m; o[k + 2] = (24 + 24 * day) * (1 - m) + (46 + 40 * day) * m;
+        o[k + 3] = 255 * Math.min(1, inside);
+      }
     }
     x.putImageData(im, 0, 0);
-    const full = new OffscreenCanvas(Math.round(g.w * dpr), Math.round(g.h * dpr)), f = full.getContext('2d'); f.scale(dpr, dpr); f.imageSmoothingQuality = 'high';
-    f.drawImage(c, g.cx - g.R, g.cy - g.R, 2 * g.R, 2 * g.R);
-    f.save(); f.beginPath(); f.arc(g.cx, g.cy, g.R, 0, TAU); f.clip(); f.lineJoin = 'round';
-    for (const [set, color, wide] of [[border, '#ffffff14', 0.7], [land, '#93c9ba4d', 0.8]]) {
-      f.strokeStyle = color; f.lineWidth = wide; f.beginPath();
-      for (const r of set) { let q = null; for (const pt of r) { const z = xy({ lon: pt[0], lat: pt[1] }, g); if (q && Math.hypot(z[0] - q[0], z[1] - q[1]) < g.R * 0.25) f.lineTo(z[0], z[1]); else f.moveTo(z[0], z[1]); q = z; } }
-      f.stroke();
+    const full = new OffscreenCanvas(Math.round(z.w * dpr), Math.round(z.h * dpr)), g = full.getContext('2d'); g.scale(dpr, dpr); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, z.w, z.h);
+    g.lineJoin = 'round'; const near = Math.min(1, Math.log2(cam.k / z.least) / 2);
+    for (const [set, color, wide] of [[border, `rgba(255,255,255,${0.1 + 0.12 * near})`, 0.8], [land, '#93c9ba14', 4], [land, '#a5d8ca78', 0.9]]) {
+      g.strokeStyle = color; g.lineWidth = wide; g.beginPath();
+      for (const r of set) { let q = null; for (const [lon, lat] of r) { const cutHere = Math.abs(lon) > 179.8 || lat < -89; const a = cutHere ? null : xy({ lon, lat }, z); if (a) { if (q && Math.abs(a[2] - q[2]) < WIDE * 0.8) g.lineTo(a[0], a[1]); else g.moveTo(a[0], a[1]); } q = a; } }
+      g.stroke();
     }
-    f.restore();
-    f.strokeStyle = '#93c9ba40'; f.lineWidth = 1; f.beginPath(); f.arc(g.cx, g.cy, g.R, 0, TAU); f.stroke();
-    // Rings at round distances, in the units people here use.
-    const mi = state.miles ? 1.609344 : 1; f.font = '10px system-ui'; f.textAlign = 'center';
-    let was = 0;
-    for (const v of [25, 50, 100, 250, 500, 1000, 2000, 5000, 10000]) { const r = radius(v * mi, g.R); if (r - was < g.R * 0.2 || r > g.R * 0.94) continue; was = r; f.strokeStyle = '#ffffff12'; f.beginPath(); f.arc(g.cx, g.cy, r, 0, TAU); f.stroke(); f.fillStyle = '#b9b8b280'; if (g.R > 125) f.fillText(v.toLocaleString() + (state.miles ? ' mi' : ' km'), g.cx, g.cy + r - 4); }
-    f.fillStyle = '#b9b8b299'; f.fillText('N', g.cx, g.cy - g.R + 12);
+    // The edge of the world.
+    g.strokeStyle = '#93c9ba33'; g.lineWidth = 1; g.beginPath();
+    for (const side of [-1, 1]) for (let lat = -90; lat <= 90; lat += 3) { const a = z.w / 2 + (side * Math.PI * across(lat * RAD) * EARTH - cam.x) * cam.k, b = z.h / 2 - (upward(lat * RAD) * EARTH - cam.y) * cam.k; if (lat > -90) g.lineTo(a, b); else g.moveTo(a, b); }
+    g.stroke();
+    // Everything at the same round distance from you.
+    rings = [];
+    if (own) {
+      const mi = state.miles ? 1.609344 : 1; g.font = '10px system-ui'; g.textAlign = 'center'; let was = 0;
+      for (const v of [100, 250, 500, 1000, 2000, 4000, 6000, 9000]) {
+        const r = v * mi * cam.k; if (r - was < 70 || v * mi > 15000) continue; was = r;
+        g.strokeStyle = '#ffffff17'; g.setLineDash([2, 5]); g.beginPath(); trace(g, Array.from({ length: 181 }, (_, i) => off(home, v * mi, i * 2)), z); g.stroke(); g.setLineDash([]);
+        const [a, b] = xy(off(home, v * mi, 180), z); if (b < z.h - 6 && a > 0) rings.push([v.toLocaleString() + (state.miles ? ' mi' : ' km'), a, b - 4]);
+      }
+    }
+    // Shade under the text on the left.
+    if (z.w > 620) { const q = g.createLinearGradient(0, 0, 300, 0); q.addColorStop(0, '#0d0f10e0'); q.addColorStop(0.6, '#0d0f108c'); q.addColorStop(1, '#0d0f1000'); g.fillStyle = q; g.fillRect(0, 0, 300, z.h); }
     return full;
   }
   function draw(t = performance.now()) {
     frame = 0;
     if (!canvas.offsetParent || document.hidden) return;
-    const [c, w, h] = fit(canvas), g = geo(); if (w < 60 || h < 60) return;
-    if (glide) { const u = Math.min(1, (t - glide.t) / 900), e = u * u * (3 - 2 * u); reach = glide.from * (glide.to / glide.from) ** Math.max(0, e); if (u >= 1) { reach = glide.to; glide = null; } }
-    const k = [w, h, devicePixelRatio, home.lat, home.lon, reach, !!(glide || rolling), state.miles, Math.floor(Date.now() / 120000)].join();
-    if (k !== key) { base = paintBase(g, !!(glide || rolling)); key = k; }
+    const [c, w, h] = fit(canvas), g = size(); if (w < 60 || h < 60) return;
+    if (!cam) { cam = hold(aim || { x: 0, y: 0, k: 0 }, g); if (!hand) follow(); if (glide) { cam = hold(glide.to, g); glide = null; } }
+    if (glide) { const u = Math.min(1, (t - glide.t) / 900), e = Math.max(0, u * u * (3 - 2 * u)), a = glide.from, b = glide.to, k = a.k * (b.k / a.k) ** e, m = Math.abs(b.k / a.k - 1) < 0.01 ? e : (1 / a.k - 1 / k) / (1 / a.k - 1 / b.k); cam = u >= 1 ? b : { k, x: a.x + (b.x - a.x) * m, y: a.y + (b.y - a.y) * m }; if (u >= 1) glide = null; }
+    cam = hold(cam, g);
+    const busyNow = !!(glide || rolling || drag), k = [w, h, devicePixelRatio, home.lat, home.lon, own, cam.x, cam.y, cam.k, busyNow, state.miles, Math.floor(Date.now() / 120000)].join();
+    if (k !== key) { base = paintBase(g, busyNow); key = k; }
     c.clearRect(0, 0, w, h); c.drawImage(base, 0, 0, w, h);
-    const now = Date.now(), at = new Map(state.stations.map((s) => { const q = xy(s.at, g), out = q[2] / g.R; return [s.id, out > 1 ? [g.cx + (q[0] - g.cx) / out, g.cy + (q[1] - g.cy) / out, g.R, true] : q]; }));       // those past the rim wait on it
-    const [hx, hy] = [g.cx, g.cy], move = !still.matches; let busy = false; c.lineCap = 'round';
-    // Lines only to those you are in contact with; `path` runs from 1 down to 0 as a contact grows old. Seen from the middle, the true path is a straight line.
+    // Contacts outside the picture wait at its edge, beside the text.
+    const { l } = free(g), mx = (l + w - 14) / 2, at = new Map(state.stations.map((s) => {
+      const q = xy(s.at, g), dx = q[0] - mx, dy = q[1] - h / 2, inside = q[0] > 4 && q[0] < w - 4 && q[1] > 4 && q[1] < h - 4, out = Math.max(Math.abs(dx) / (mx - l), Math.abs(dy) / (h / 2 - 14));
+      return [s.id, inside || out < 1 ? [q[0], q[1], null] : [mx + dx / out, h / 2 + dy / out, Math.atan2(dy, dx)]];
+    }));
+    const [hx, hy] = xy(home, g), move = !still.matches; let busy = false; c.lineCap = c.lineJoin = 'round';
+    // Lines only to those you are in contact with; `path` runs from 1 down to 0 as a contact grows old.
     const ray = (s, color, wide, live, inward, aside) => {
-      const p = at.get(s.id); if (!p || !own) return;
-      const n = Math.hypot(p[0] - hx, p[1] - hy) || 1, ox = -(p[1] - hy) / n * aside, oy = (p[0] - hx) / n * aside, X = p[0] + ox, Y = p[1] + oy, x0 = hx + ox, y0 = hy + oy;
-      const k = s.path; c.globalAlpha = k; const line = (style, w) => { c.strokeStyle = style; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(X, Y); c.stroke(); };
-      if (live) line(color + '30', wide + 6);
-      line(color + (live ? 'ff' : '66'), wide);
-      if (live && move) { busy = true; for (let i = 0; i < 3; i++) { let u = (t / 1600 + i / 3) % 1; if (inward) u = 1 - u; c.fillStyle = '#fff'; c.globalAlpha = k * Math.sin(u * Math.PI); c.beginPath(); c.arc(x0 + (X - x0) * u, y0 + (Y - y0) * u, wide * 0.6 + 0.8, 0, TAU); c.fill(); } }
+      if (!own) return;
+      const d = way(home, s.at), n = Math.max(12, Math.min(90, Math.ceil(d.km / 150))), pts = Array.from({ length: n + 1 }, (_, i) => xy(off(home, d.km * i / n, d.deg), g));
+      const line = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, side = Math.abs(b[2] - a[2]) > WIDE * 0.8 ? 0 : aside * Math.sin(Math.PI * Math.min(1, Math.min(i, n - i) * 6 / n) / 2); return [p[0] - (b[1] - a[1]) / l * side, p[1] + (b[0] - a[0]) / l * side, p[2]]; });
+      const k = s.path; c.globalAlpha = k;
+      const pen = (style, w) => { c.strokeStyle = style; c.lineWidth = w; c.beginPath(); line.forEach((p, i) => { if (i && Math.abs(p[2] - line[i - 1][2]) < WIDE * 0.8) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.stroke(); };
+      if (live) { pen(color + '18', wide + 11); pen(color + '38', wide + 5); }
+      pen(color + (live ? 'ff' : '70'), wide);
+      if (live && move) { busy = true; for (let i = 0; i < 3; i++) { let u = (t / 2200 + i / 3) % 1; if (inward) u = 1 - u; const q = u * n, j = Math.min(n - 1, Math.floor(q)), a = line[j], b = line[j + 1]; if (Math.abs(a[2] - b[2]) > WIDE * 0.8) continue; c.fillStyle = '#fff'; c.globalAlpha = k * Math.sin(u * Math.PI); c.beginPath(); c.arc(a[0] + (b[0] - a[0]) * (q - j), a[1] + (b[1] - a[1]) * (q - j), wide * 0.6 + 0.9, 0, TAU); c.fill(); } }
       c.globalAlpha = 1;
     };
     const thick = (h) => 1.2 + Math.max(0, Math.min(30, h.snr + 5)) / 12;
@@ -100,10 +146,16 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     for (const s of state.stations) { if (!s.path) continue; const both = s.mine && s.heard ? 2.2 : 0; if (s.heard) ray(s, '#f0cf87', thick(s.heard), s.heard.live, true, both); if (s.mine) ray(s, '#93c9ba', thick(s.mine), s.mine.live, false, -both); }
     canvas.dataset.lines = own ? state.stations.filter((s) => s.path).map((s) => `${s.call} ${s.path.toFixed(1)}`).join() : '';
     dots = [];
+    const text = box('.maphead'), card = box('.mapcard');
     const order = [...state.stations].sort((a, b) => rank(a) - rank(b));
     for (const s of order) {
-      const [x, y] = at.get(s.id), live = s.mine?.live, color = s.tx ? '#ff6a50' : live ? '#c9f3e8' : s.heard?.live ? '#f0cf87' : s.mine ? '#93c9ba' : s.heard ? '#f0cf87' : s.here ? HERE : '#7d807c', r = s.tx || live ? 4.5 : s.mine || s.heard || s.here ? 4 : 2.5;
+      const [x, y, away] = at.get(s.id); if (rank(s) < 2 && (away !== null || (text && x < text[2] && y > text[1] && y < text[3]))) continue;
+      const live = s.mine?.live, color = s.tx ? '#ff6a50' : live ? '#c9f3e8' : s.heard?.live ? '#f0cf87' : s.mine ? '#93c9ba' : s.heard ? '#f0cf87' : s.here ? HERE : '#7d807c', r = s.tx || live ? 4.5 : s.mine || s.heard || s.here ? 4 : 2.5;
       if (s.tx || live) { const u = move ? (t / 1400 + x) % 1 : 0.4; busy ||= move; c.strokeStyle = color; c.globalAlpha = (1 - u) * 0.8; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 1 + u * 12, 0, TAU); c.stroke(); c.globalAlpha = 1; }
+      if (away !== null) {       // an arrow toward one outside the picture
+        c.save(); c.translate(x, y); c.rotate(away); c.fillStyle = color; c.strokeStyle = s.id === state.picked ? '#fff' : '#101314'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(8, 0); c.lineTo(-5, -6); c.lineTo(-2, 0); c.lineTo(-5, 6); c.closePath(); c.fill(); c.stroke(); c.restore();
+        dots.push({ s, x, y }); continue;
+      }
       c.fillStyle = color; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
       if (s.id === state.picked) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 4, 0, TAU); c.stroke(); }
       if (s.mine && s.heard && !s.tx) { c.fillStyle = '#f0cf87'; c.beginPath(); c.arc(x, y, r, -TAU / 4, TAU / 4); c.fill(); }       // heard both ways: half green, half gold
@@ -112,46 +164,68 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     }
     if (own) { c.fillStyle = '#fff'; c.beginPath(); c.arc(hx, hy, 4.5, 0, TAU); c.fill(); c.strokeStyle = state.sending ? '#ff6a50' : '#ffffff80'; c.lineWidth = 2; c.beginPath(); c.arc(hx, hy, 8, 0, TAU); c.stroke(); }
     // Names, the ones that matter first; one that would cover another waits for you to zoom or click.
-    const taken = own ? [[hx - 10, hy - 10, hx + 10, hy + 10]] : [];
+    const taken = [text, card, box('.maptools'), own && [hx - 10, hy - 10, hx + 10, hy + 10]].filter(Boolean);
     c.textAlign = 'left'; c.lineWidth = 3; c.strokeStyle = '#101314d9';
     for (const { s, x, y } of [...dots].reverse()) {
-      if (at.get(s.id)[3] && rank(s) < 2) continue;
       const top = rank(s) >= 2; c.font = (top ? '600 12px' : '11px') + ' system-ui'; const tw = c.measureText(s.call).width, left = x + 9 + tw > g.w - 4;
       const tx = left ? x - 9 - tw : x + 8, box = [tx - 2, y - 8, tx + tw + 2, y + 7];
       if (taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
       taken.push(box); dots.find((d) => d.s === s).box = box; c.strokeText(s.call, tx, y + 4); c.fillStyle = s.here ? HERE : top ? '#fff' : '#8f918d'; c.fillText(s.call, tx, y + 4);
     }
+    c.font = '10px system-ui'; c.textAlign = 'center'; c.fillStyle = '#b9b8b28c';
+    for (const [text, x, y] of rings) if (!taken.some((b) => x - 24 < b[2] && x + 24 > b[0] && y - 9 < b[3] && y + 2 > b[1])) c.fillText(text, x, y);
+    c.textAlign = 'left';
     // Point at a station, or its name, for how far away it is.
     const o = dots.find((d) => d.s.id === hover); canvas.dataset.tip = o ? [o.s.call, o.s.far].filter(Boolean).join(' ') : '';
     if (o) {
       c.font = '600 12px system-ui'; const a = c.measureText(o.s.call).width, b = o.s.far ? c.measureText(o.s.far).width + 9 : 0, wide = a + b + 16;
-      const x = o.x + 9 + wide > g.w - 4 ? o.x - 9 - wide : o.x + 1, y = Math.max(2, Math.min(g.h - 26, o.y - 12)), X = o.x + 9 + wide > g.w - 4 ? x : x + 8;
+      const y = Math.max(2, Math.min(g.h - 26, o.y - 12)), over = o.x + 9 + wide > g.w - 4 || (card && o.x < card[0] && o.x + 9 + wide > card[0] && y + 24 > card[1]), X = over ? o.x - 9 - wide : o.x + 9;
       c.fillStyle = '#26292bf5'; c.strokeStyle = '#ffffff40'; c.lineWidth = 1; c.beginPath(); c.roundRect(X, y, wide, 24, 4); c.fill(); c.stroke();
       c.fillStyle = '#fff'; c.fillText(o.s.call, X + 8, y + 16); if (b) { c.fillStyle = '#93c9ba'; c.fillText(o.s.far, X + 17 + a, y + 16); }
     }
-    canvas.dataset.reach = Math.round(reach); canvas.dataset.rim = Math.round(rim()); if (glide) again(); else if (busy) frame = setTimeout(() => requestAnimationFrame(draw), 33);
+    canvas.dataset.reach = Math.round(h / 2 / cam.k); canvas.dataset.mid = `${Math.round(cam.x)},${Math.round(cam.y)}`; if (glide) again(); else if (busy) frame = setTimeout(() => requestAnimationFrame(draw), 33);
   }
   const rank = (s) => (s.id === state.picked ? 5 : s.mine?.live ? 4 : s.heard?.live ? 4 : s.tx ? 3 : s.mine || s.heard || s.here ? 2 : 0);
   const again = () => { if (!frame) { frame = 1; requestAnimationFrame(draw); } };
-  const go = (km) => { aim = km; if (Math.abs(Math.log(km / reach)) < 0.01) return again(); if (still.matches || !canvas.offsetParent) { reach = km; glide = null; } else glide = { from: reach, to: km, t: performance.now() }; again(); };
+  const go = (to) => { aim = to; if (!cam) return again(); to = hold(to); if (still.matches || !canvas.offsetParent) { cam = to; glide = null; } else glide = { from: cam, to, t: performance.now() }; again(); };
   const byHand = (on) => { if (hand !== on) { hand = on; onHand?.(on); } };
-  const zoom = (k) => { byHand(true); glide = null; reach = aim = Math.max(NEAR, Math.min(HALF, reach * k)); clearTimeout(rolling); rolling = setTimeout(() => { rolling = null; again(); }, 160); again(); };
-  // Close in on the stations that matter now: those who hear you or whom you hear, or else those on your frequency,
-  // or else everyone. Without a contact a few far ones may wait on the rim, so that they don't keep the rest in a heap.
-  const follow = () => {
-    if (hand) return;
-    const all = own ? state.stations : [], lit = all.filter((s) => s.mine || s.heard || s.id === state.picked), here = all.filter((s) => s.here), use = (lit.length ? lit : here.length ? here : all).map((s) => s.km).sort((x, y) => x - y);
-    const km = use.length ? use[lit.length || use.length < 5 ? use.length - 1 : Math.floor(use.length * 0.8) - 1] : HALF, want = Math.max(2500, Math.min(HALF, km * 1.25));
-    if (km > aim * 0.95 || want < aim * 0.8 || (want === HALF && aim !== HALF)) go(want);
+  const settle = () => { clearTimeout(rolling); rolling = setTimeout(() => { rolling = null; again(); }, 160); again(); };
+  // k above 1 shows more. What is under the mouse pointer stays there.
+  const zoom = (k, px, py) => {
+    if (!cam) return;
+    byHand(true); glide = null; const z = size(), was = cam, to = Math.max(z.least, Math.min(z.most, cam.k / k)), dx = (px ?? z.w / 2) - z.w / 2, dy = z.h / 2 - (py ?? z.h / 2);
+    cam = hold({ k: to, x: was.x + dx / was.k - dx / to, y: was.y + dy / was.k - dy / to }, z); settle();
   };
-  const auto = () => { byHand(false); aim = 0; follow(); };
+  // Frame the stations that matter now, and you: those who hear you or whom you hear, or else those on your frequency,
+  // or else most of them, leaving out the few farthest so that the rest don't sit in a heap.
+  const follow = () => {
+    if (hand || !canvas.clientWidth) return;
+    const z = size(), all = own ? state.stations : [], lit = all.filter((s) => s.mine || s.heard || s.id === state.picked), here = all.filter((s) => s.here), use = [...(lit.length ? lit : here.length ? here : all)].sort((a, b) => a.km - b.km);
+    if (!use.length) { if (!aim || aim.k) go({ x: 0, y: 0, k: 0 }); return; }
+    const some = lit.length || use.length < 5 ? use : use.slice(0, Math.floor(use.length * 0.8)), pts = [home, ...some.map((s) => s.at), ...some.filter((s) => s.path).flatMap((s) => [0.2, 0.35, 0.5, 0.65, 0.8].map((u) => off(home, s.km * u, way(home, s.at).deg)))].map((p) => flat(p, home.lon));
+    const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1]));
+    const side = free(z), L = side.l + 20, R = side.r + 70, T = 50, B = 34, k = Math.max(z.least, Math.min(z.h / 2 / CLOSE, (z.w - L - R) / Math.max(1, x1 - x0), (z.h - T - B) / Math.max(1, y1 - y0)));
+    const want = hold({ k, x: (x0 + x1) / 2 - (L - R) / 2 / k, y: (y0 + y1) / 2 + (T - B) / 2 / k }, z);
+    // Stay put while everything is in view and not much closer would do.
+    const seen = aim && pts.every(([x, y]) => { const a = z.w / 2 + (x - aim.x) * aim.k, b = z.h / 2 - (y - aim.y) * aim.k; return a > side.l - 20 && a < z.w - side.r - 10 && b > 16 && b < z.h - 12; });
+    if (!seen || want.k > aim.k * 1.25) { if (!aim || Math.abs(want.k / aim.k - 1) > 0.01 || Math.hypot(want.x - aim.x, want.y - aim.y) * want.k > 4) go(want); }
+  };
+  const auto = () => { byHand(false); aim = null; follow(); };
   const find = (e) => { const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, far = 16; for (const d of dots) { const q = Math.hypot(d.x - x, d.y - y); if (q <= far) { far = q; best = d.s; } } return best || dots.find((d) => d.box && x >= d.box[0] && x <= d.box[2] && y >= d.box[1] && y <= d.box[3])?.s || null; };
   const point = (id) => { if (hover !== id) { hover = id; again(); } };
-  canvas.onwheel = (e) => { e.preventDefault(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) / 300)); };
+  canvas.onwheel = (e) => { e.preventDefault(); const b = canvas.getBoundingClientRect(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) / 300), e.clientX - b.left, e.clientY - b.top); };
+  canvas.onpointerdown = (e) => { if (e.button || !cam) return; glide = null; moved = false; drag = { x: e.clientX, y: e.clientY, cam }; canvas.setPointerCapture?.(e.pointerId); };
+  canvas.onpointerup = canvas.onpointercancel = () => { if (!drag) return; drag = null; again(); };
   canvas.ondblclick = auto;
-  canvas.onmousemove = (e) => { const s = find(e); canvas.style.cursor = s ? 'pointer' : 'default'; point(s?.id ?? null); };
+  canvas.onmousemove = (e) => {
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!moved && Math.hypot(dx, dy) < 5) return;
+      if (!moved) { moved = true; byHand(true); hover = null; canvas.style.cursor = 'grabbing'; }
+      cam = hold({ k: cam.k, x: drag.cam.x - dx / cam.k, y: drag.cam.y + dy / cam.k }); return again();
+    }
+    const s = find(e); canvas.style.cursor = s ? 'pointer' : 'grab'; point(s?.id ?? null); };
   canvas.onmouseleave = () => point(null);
-  canvas.onclick = (e) => onPick(find(e)?.id ?? null);
-  new ResizeObserver(again).observe(canvas); document.addEventListener('visibilitychange', again);
-  return { zoom, auto, point, show(s) { state = s; own = !!s.home; home = s.home || { lat: 35, lon: -45 }; follow(); again(); }, get own() { return own; }, dots: () => dots.map((d) => ({ call: d.s.call, x: d.x, y: d.y })) };
+  canvas.onclick = (e) => { if (moved) { moved = false; return; } onPick(find(e)?.id ?? null); };
+  new ResizeObserver(() => { if (!hand && cam) { aim = null; follow(); } again(); }).observe(canvas); document.addEventListener('visibilitychange', again);
+  return { zoom, auto, point, show(s) { const was = home; state = s; own = !!s.home; home = s.home || { lat: 35, lon: -45 }; if (home.lat !== was.lat || home.lon !== was.lon) { if (!hand) aim = null; } follow(); again(); }, get own() { return own; }, dots: () => dots.map((d) => ({ call: d.s.call, x: d.x, y: d.y })) };
 }
