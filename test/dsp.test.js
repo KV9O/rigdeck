@@ -42,6 +42,21 @@ for (const hz of [80, -45]) test(`RADE V2: a station ${hz} Hz off frequency is b
   let locked = 0, all = 0, off = 0; for (let i = 0; i < y.length; i += 173) rx.receive(y.subarray(i, i + 173), (s, st) => { all++; if (st.sync) { locked++; off = st.offset; } });
   assert.ok(locked / all > 0.5, 'locked ' + locked / all); assert.ok(Math.abs(off - hz) < 5, 'offset ' + off); tx.free(); rx.free();
 });
+for (const v2 of [true, false]) test(`RADE ${v2 ? 'V2' : 'V1'}: the last word gets out whenever you let go`, () => {
+  const packet = v2 ? 4 : 12, tx = engine.rade(v2), x = speech(); let size = 0;
+  for (let n = 1; n <= packet; n++) {
+    let sent = 0, end; for (let i = 0; i < 2 * packet + n; i++) { const m = tx.send(x.subarray(i * 160, i * 160 + 160)); if (m) { sent += m.length; size = m.length; } }
+    end = tx.finish(); const bare = tx.finish();       // nothing said since: only the closing signal
+    assert.equal(sent + end.length - bare.length, 3 * size, 'let go at ' + n);
+  }
+  tx.free();
+});
+for (const v2 of [true, false]) test(`RADE ${v2 ? 'V2' : 'V1'}: a deep fade is quiet, and speech is left alone`, () => {
+  const tx = engine.rade(v2), one = speech(), parts = []; for (let k = 0; k < 2; k++) for (let i = 0; i + 160 <= one.length; i += 160) { const m = tx.send(one.subarray(i, i + 160)); if (m) parts.push(m); }
+  const m = join([new Float32Array(4000), ...parts]), p = levels(m).rms, from = 4, to = 5.4, heard = (f) => { const l = [0, 0, 0, 0], r = engine.rade(v2); for (let i = 0; i < f.length; i += 80) r.receive(f.subarray(i, i + 80), (s, st) => { if (!s) return; const t = i / 8000, k = t > from + 0.45 && t < to ? 0 : t < from || t > to + 0.5 ? 2 : -1; if (k >= 0) { for (const v of s) l[k] += v * v; l[k + 1] += s.length; } }); r.free(); return [l[0] / l[1], l[2] / l[3]]; };
+  const hiss = m.map(() => gauss() * p * 0.25), [gone, speechy] = heard(m.map((v, i) => hiss[i] + (i > from * 8000 && i < to * 8000 ? 0 : v))), [, whole] = heard(m.map((v, i) => hiss[i] + v));
+  assert.ok(gone < speechy / 100, 'fade ' + 10 * Math.log10(gone / speechy)); assert.ok(speechy > whole / 2, 'speech ' + speechy / whole); tx.free();
+});
 test('RADE: noise alone is not mistaken for speech', () => {
   const rx = engine.rade(true); let said = 0;
   rx.receive(Float32Array.from({ length: 8000 * 20 }, () => gauss() * 0.1), (s) => { if (s) said += s.length; });

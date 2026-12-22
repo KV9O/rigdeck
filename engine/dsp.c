@@ -11,6 +11,7 @@
 /* FreeDV's text code for V1 has the same names as the one for V2; build.sh gives it a prefix. */
 rade_text_t v1_rade_text_create(void); void v1_rade_text_destroy(rade_text_t); void v1_rade_text_rx(rade_text_t,float*,int);
 void v1_rade_text_generate_tx_string(rade_text_t,const char*,int,float*,int); void v1_rade_text_set_rx_callback(rade_text_t,on_text_rx_t,void*);
+float rade_quality(struct rade*,float*,int);
 #define API(n) __attribute__((export_name(#n)))
 extern int setModel_nnr(NNR a,int slot);
 
@@ -30,7 +31,7 @@ typedef struct {
   FARGANState fg; int ready, held; float cont[5*F];
   float *io; RADE_COMP *iq; float *feat, *eoo; int fi;      /* shared sample buffer, feature frames waiting to send */
   LPCNetEncState *enc; float st[12]; float last;
-  rade_text_t txt; char call[40], heard[40]; int calls, was;      /* call signs: ours, and the last one heard */
+  rade_text_t txt; char call[40], heard[40]; int calls, was; float run[2], open; int on;      /* call signs: ours, and the last one heard */
 } Ra;
 static void got_text(rade_text_t t,const char*s,int n,void*p){ Ra*a=p; if(n<1)return; if(n>39)n=39; memcpy(a->heard,s,n); a->heard[n]=0; a->calls++; }
 static int up;
@@ -57,11 +58,17 @@ API(ra_rx) int ra_rx(Ra*a){ int nin=rade_nin(a->r), eoo=0, out=0; float g=2.0f;
   if(!a->v2){ if(eoo) v1_rade_text_rx(a->txt,a->eoo,rade_n_eoo_bits(a->r)/2); }
   else { if(n>0) rade_text_rx_symbol(a->txt,a->st[8]); if(a->was&&!a->st[0]) rade_text_rx_reset(a->txt); a->was=a->st[0]>0; }
   a->st[10]=a->calls;
+  /* In a deep fade the decoder goes on talking, with nothing real behind it. Turn it down while the signal is gone. */
+  int on=a->st[0]>0; float q=on?rade_quality(a->r,a->run,!a->on):0, sure=q, lo=a->v2?.14f:.11f;
+  if(!a->v2&&a->on&&a->open<.3f&&q<.42f) sure=(q+a->last)/2;      /* once down on V1, one lucky burst of noise is not enough to come back */
+  float rise=fminf(1,fmaxf(0,(sure-lo)/.12f)), want=fmaxf(.03f,rise*rise);
+  if(on&&!a->on)a->open=want; a->on=on; a->last=q; a->st[11]=q;
   /* each over starts the voice afresh, or the first words would carry the last speaker's tail */
   if(eoo){a->ready=0;a->held=0;fargan_init(&a->fg);}
   for(int f=0;f<n/F;f++){ float*x=a->feat+f*F;
     if(!a->ready){ memcpy(a->cont+a->held*F,x,F*4); if(++a->held>=5){ float p[5*NB_FEATURES],z[FARGAN_CONT_SAMPLES]={0}; for(int i=0;i<5;i++)memcpy(p+i*NB_FEATURES,a->cont+i*F,NB_FEATURES*4); fargan_cont(&a->fg,z,p); a->ready=1; } continue; }
     fargan_synthesize(&a->fg,a->io+out,x); out+=LPCNET_FRAME_SIZE; }
+  for(int i=0;i<out;i++){ a->open+=fminf(1/640.f,fmaxf(-1/320.f,want-a->open)); a->io[i]*=a->open; }      /* down in 20 ms, up in 40 */
   return out; }
 API(ra_stats) float *ra_stats(Ra*a){ return a->st; }
 /* io: 160 speech samples at 16 kHz -> modem samples at 8 kHz, when a frame is full */

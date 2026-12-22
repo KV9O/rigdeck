@@ -61,6 +61,7 @@ function transmit(f) {
 }
 function finish(id) {
   if (!modem) return out({ t: 'end', id }, new Float32Array(0));
+  if (voice.length) transmit(new Float32Array(160 - voice.length));      // the last few milliseconds
   const last = modem.finish(); modem.call(cfg.call);        // the next over names us from its first word
   const all = new Float32Array(last.length + 320);     // silence pushes the tail through the resampler
   all.set(last);

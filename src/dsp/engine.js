@@ -45,7 +45,7 @@ function load(file = path.join(__dirname, 'engine.wasm')) {
       const h = x.ra_new(v2 ? 1 : 0);
       if (!h) throw new Error('RADE could not start');
       const io = x.ra_io(h);
-      let wait = new Float32Array(0), closing = false, calls = 0;
+      let wait = new Float32Array(0), closing = false, calls = 0, part = false;
       const mover = v2 ? new Mover() : null;
       const bytes = (p, n) => new Uint8Array(x.memory.buffer, p, n), text = (p) => { const b = bytes(p, 40); return String.fromCharCode(...b.subarray(0, b.indexOf(0))); };
       return {
@@ -59,19 +59,24 @@ function load(file = path.join(__dirname, 'engine.wasm')) {
           for (let n = x.ra_nin(h); at + n <= all.length; n = x.ra_nin(h)) {
             view(io, n).set(all.subarray(at, at + n)); at += n;
             const got = x.ra_rx(h), s = view(x.ra_stats(h), 12);
-            done(got ? view(io, got).slice() : null, { sync: !!s[0], snr: s[1], offset: s[2] - (mover?.hz || 0), moved: mover?.hz || 0, ppm: s[3], mistune: s[4], gain: s[5], timing: s[6], ended: !!s[7] && !closing, symbol: s[8], valid: !!s[9], heard: s[10] !== calls ? (calls = s[10], text(x.ra_heard(h))) : null });
+            done(got ? view(io, got).slice() : null, { sync: !!s[0], snr: s[1], offset: s[2] - (mover?.hz || 0), moved: mover?.hz || 0, ppm: s[3], mistune: s[4], gain: s[5], timing: s[6], there: s[11], ended: !!s[7] && !closing, symbol: s[8], valid: !!s[9], heard: s[10] !== calls ? (calls = s[10], text(x.ra_heard(h))) : null });
             mover?.steer(!!s[0], s[4], n / 8000);
             if (s[7]) closing = true; else if (s[9]) closing = false;
           }
           wait = all.slice(at);
         },
         // 160 speech samples at 16 kHz in; modem audio at 8 kHz out, or null until a frame is full.
-        send(block) { view(io, 160).set(block); const n = x.ra_tx(h); return n ? view(io, n).slice() : null; },
+        send(block) { view(io, 160).set(block); const n = x.ra_tx(h); part = !n; return n ? view(io, n).slice() : null; },
         // Our call sign, sent inside the signal: V1 at the end of each over, V2 all through it.
         // V1 has room for 8 characters and no slash, so it gets the main part of the call.
         call(s) { if (!v2) s = s.split('/').sort((a, b) => b.length - a.length)[0].slice(0, 8); const b = bytes(x.ra_name(h), 40); b.fill(0); for (let i = 0; i < Math.min(39, s.length); i++) b[i] = s.charCodeAt(i) & 127; x.ra_call(h); },
         symbol: (s) => x.ra_symbol(h, s),
-        finish() { return view(io, x.ra_end(h)).slice(); }
+        // The end of an over. The last packet is rarely full: silence fills it up, so that the last word gets out too.
+        finish() {
+          let last = null; while (part) last = this.send(new Float32Array(160));
+          const end = view(io, x.ra_end(h)).slice(); if (!last) return end;
+          const all = new Float32Array(last.length + end.length); all.set(last); all.set(end, last.length); return all;
+        }
       };
     }
   };

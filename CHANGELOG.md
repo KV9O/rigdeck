@@ -2,6 +2,13 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.4](https://github.com/KV9O/rigdeck/releases/tag/v0.10.4) (December 21, 2026)
+
+- **RADE sends your whole last word.** Letting go of Transmit could cut off up to a tenth of a second of speech on V1, less on V2.
+- **Quieter fades with RADE.** When a station sinks into the noise, the receiver used to go on babbling. RigDeck now turns the voice down while the signal is gone and back up as it returns. Weak stations that can still be read are left alone.
+
+Both work with every other RADE station: the signal itself is unchanged.
+
 ## [0.10.3](https://github.com/KV9O/rigdeck/releases/tag/v0.10.3) (December 21, 2026)
 
 - **Stations grouped by frequency.** The list on the FreeDV page shows each frequency once, busiest first, with how many stations are there and who is talking. Click it to go there. Yours is blue and open; the arrow opens the others. Each station shows its distance.
