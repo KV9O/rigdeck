@@ -117,6 +117,11 @@ for (const silent of [false, true]) test(`Flex: a click on a station moves both 
   }
 });
 
+test('Flex: tells where the passband sits in the sound', async (t) => {
+  const { st } = await join(t), at = () => [st.state.passLo, st.state.passHi]; assert.deepEqual(at(), [100, 2800]);
+  await st.setMode('LSB'); await until(() => st.state.modeA === 'LSB' && at().join() === '100,2800', 'LSB'); await st.setMode('CW'); await until(() => at().join() === '400,800', 'CW'); await st.setMode('AM'); await until(() => at().join() === '0,4000', 'AM');
+});
+
 test('Flex: a locked slice says so', async (t) => {
   const { sim, st, said } = await join(t, { slices: [{ lock: 1 }] }); await st.setFreq(7177000); assert.match(said.join(), /locked/); assert.equal(st.state.freqA, 14236000); assert.equal(sim.slices[0].RF_frequency, '14.236000');
 });

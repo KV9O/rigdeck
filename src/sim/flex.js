@@ -4,6 +4,7 @@
 const net = require('node:net'), dgram = require('node:dgram');
 const { SimRadio } = require('./icom');
 const { pack, unpack, KIND, RATE, PAIRS } = require('../radio/flex-link');
+const { audible } = require('../radio/flex');
 
 const METERS = [['SLC', 0, 'LEVEL', 'dBm'], ['TX-', 8, 'FWDPWR', 'dBm'], ['TX-', 8, 'SWR', 'SWR'], ['TX-', 8, 'ALC', 'dBFS'], ['RAD', 0, '+13.8A', 'Volts'], ['TX-', 4, 'PATEMP', 'degC'], ['SLC', 1, 'LEVEL', 'dBm']];
 const HANDLE = 0x5a1c0de7, SDR = 0x2b1c0de7, PAN = 0x40000000, h = (n) => '0x' + n.toString(16).toUpperCase();
@@ -61,10 +62,22 @@ class SimFlex {
     const id = Object.keys(this.streams).find((k) => this.streams[k].type === 'dax_rx'), mine = id && Object.values(this.slices).find((s) => +s.dax && +s.dax === +this.streams[id].dax_channel), d = Buffer.alloc(PAIRS * 8);
     if (!mine || this.streams[id].idle) return;
     this.band.reg.ptt.value = this.keyed; this.band.vfo = 0; this.band.vfos[0].m = mine?.mode === 'CW' ? 3 : 1;
-    const pcm = this.band.synth(PAIRS, RATE);
-    for (let i = 0; i < PAIRS; i++) { const v = this.keyed ? 0 : pcm.readInt16LE(i * 2) / 32768; d.writeFloatBE(v, i * 8); d.writeFloatBE(v, i * 8 + 4); }
+    const pcm = this.band.synth(PAIRS, RATE), heard = this._filter(mine, pcm);
+    for (let i = 0; i < PAIRS; i++) { const v = this.keyed ? 0 : heard[i]; d.writeFloatBE(v, i * 8); d.writeFloatBE(v, i * 8 + 4); }
     this.count++;
     if (!this.drop?.(this.count)) this._send(pack(KIND.AUDIO, +id, this.count, d));
+  }
+  // A digital filter leaves nothing at all outside its passband.
+  _filter(s, pcm) {
+    const T = 511, [lo, hi] = audible(s.mode, +s.filter_lo, +s.filter_hi, this.tx.pitch), key = lo + ' ' + hi;
+    if (this.fir?.key !== key) {
+      const c = (T - 1) / 2, low = (f, i) => (i === c ? 2 * f / RATE : Math.sin(2 * Math.PI * f / RATE * (i - c)) / (Math.PI * (i - c)));
+      this.fir = { key, past: this.fir?.past || new Float64Array(T - 1), h: Float64Array.from({ length: T }, (_, i) => (low(hi, i) - low(lo, i)) * (0.42 - 0.5 * Math.cos(2 * Math.PI * i / (T - 1)) + 0.08 * Math.cos(4 * Math.PI * i / (T - 1)))) };
+    }
+    const { h: taps, past } = this.fir, x = new Float64Array(T - 1 + PAIRS), y = new Float64Array(PAIRS);
+    x.set(past); for (let i = 0; i < PAIRS; i++) x[T - 1 + i] = pcm.readInt16LE(i * 2) / 32768;
+    for (let i = 0; i < PAIRS; i++) { let v = 0; for (let k = 0; k < T; k++) v += taps[k] * x[i + k]; y[i] = v; }
+    this.fir.past = x.slice(PAIRS); return y;
   }
   _meters() {
     if (!this.subs.has('meter')) return;

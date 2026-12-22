@@ -658,9 +658,11 @@ R.onAudio((b) => {
   if (!D.on) player?.port.postMessage(f);
   if (fresh < rate / 20) return;
   fresh = 0;
-  const line = fft(); let low = Array.from(line.subarray(40, Math.floor(limit() / rate * N))).sort((a, c) => a - c);
-  if (floorSet < 6) { floor = low[low.length >> 2] - 8; if (hist[0]) floorSet++; }
-  else if (!S.ptt) floor += ((low[low.length >> 2] - 8) - floor) * 0.05;
+  // How strong the noise is. A digital filter leaves nothing outside its passband, so where the radio tells, look only inside.
+  const line = fft(), to = Math.min(limit(), S.passHi > 0 ? S.passHi : 1e9), from = S.passHi > 0 ? S.passLo : 0, edge = S.passHi > 0 ? (to - from) * 0.1 : 0, bin = (f) => Math.floor(f / rate * N);
+  const part = line.subarray(Math.max(S.passHi > 0 ? 4 : 40, bin(from + edge)), bin(to - edge)), low = Array.from(part.length > 8 ? part : line.subarray(40, bin(limit()))).sort((a, c) => a - c), noise = low[low.length >> 2];
+  // Silence, as with the squelch closed, says nothing about the noise.
+  if (noise > -122) { if (floorSet < 6) { floor = noise - 8; if (hist[0]) floorSet++; } else if (!S.ptt) floor += (noise - 8 - floor) * 0.05; }
   for (let i = 0; i < avg.length; i++) avg[i] += (line[i] - avg[i]) * (line[i] > avg[i] ? 0.6 : 0.25);
   if (!document.hidden && !onBand()) { drawScope(audioAt(avg, 0, 62)); drawFall(audioAt(line, 6, 46)); }
 });

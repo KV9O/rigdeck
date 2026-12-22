@@ -14,6 +14,8 @@ const FROM = { LSB: ['LSB', 0], USB: ['USB', 0], CW: ['CW', 0], RTTY: ['RTTY', 0
 // Wide, normal and narrow passbands: how far the edges are from the dial, in Hz.
 const PASS = { voice: [[100, 3100], [100, 2800], [300, 2100]], data: [[50, 3550], [100, 3000], [1250, 1750]], CW: [[-500, 500], [-200, 200], [-100, 100]], AM: [[-5000, 5000], [-4000, 4000], [-3000, 3000]] };
 const passes = (mode, data) => { const p = PASS[mode] || (/SB$/.test(mode) ? PASS[data ? 'data' : 'voice'] : null); return p && mode === 'LSB' ? p.map(([a, b]) => [-b, -a]) : p; };
+// Where that passband sits in the sound itself, in Hz.
+const audible = (mode, lo, hi, pitch = 600) => (/^CW/.test(mode) ? [Math.max(0, pitch + lo), pitch + hi] : lo < 0 && hi > 0 ? [0, Math.max(-lo, hi)] : [Math.min(Math.abs(lo), Math.abs(hi)), Math.max(Math.abs(lo), Math.abs(hi))]);
 const mhz = (hz) => (hz / 1e6).toFixed(6);
 const WHY = { OUT_OF_BAND: 'that frequency is outside the bands it may transmit on', NO_TX_ASSIGNED: 'no receiver is set to transmit', OUT_OF_PA_RANGE: 'its transmitter does not cover that frequency', CLIENT_TX_INHIBIT: 'transmitting is blocked in its settings', TX_INHIBIT: 'transmitting is blocked in its settings', INHIBITED: 'transmitting is blocked in its settings', BAD_MODE: 'this mode cannot transmit' };
 const SPAN = 70, RATES = [24000, 48000, 96000, 192000];      // band picture: dB shown, and the widths the radio offers
@@ -226,6 +228,7 @@ class FlexRig extends Rig {
     this._roles(); this._aim();
     const p = passes(m?.[0], m?.[1]);
     if (p && s.filter_hi !== undefined && !this._keep('filter')) { const w = s.filter_hi - s.filter_lo, d = p.map(([a, b]) => Math.abs(b - a - w)); this.patch({ filter: d.indexOf(Math.min(...d)) + 1 }); }
+    if (s.filter_hi !== undefined && s.mode) { const [passLo, passHi] = audible(s.mode, +s.filter_lo, +s.filter_hi, +this.sent.pitch || 600); this.patch({ passLo, passHi }); }
     if (/^ANT\d/.test(s.rxant || '')) this.patch({ ant: s.rxant[3] - 1 });
     this._fields('slice', s);
   }
@@ -530,4 +533,4 @@ class FlexRig extends Rig {
 }
 FlexRig.prototype.selectBand = CatRig.prototype.selectBand;
 
-module.exports = { FlexRig, FROM, TO, spectrum };
+module.exports = { FlexRig, FROM, TO, spectrum, audible };
