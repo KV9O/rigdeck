@@ -244,7 +244,7 @@ function planReport() {
   if (!settings) return;
   const s = rig.state, d = settings.data, on = d.fdvShow && rade && rig.online && !s.simulated && goodCall(d.call) && d.grid;
   const me = on ? { call: d.call, grid: d.grid, version: 'RigDeck ' + app.getVersion(), os: { darwin: 'macos', win32: 'windows' }[process.platform] || 'linux' } : null;
-  stations.report(me, on ? { freq: freqNow(), side: ['USB', 'LSB'].includes(modeNow()) ? modeNow() : '', mode: 'RADEV' + rade, tx: !!s.ptt, note: d.fdvNote } : null);
+  stations.report(me, on ? { freq: freqNow(), side: ['USB', 'LSB'].includes(modeNow()) ? modeNow() : '', mode: 'RADEV' + rade, tx: !!s.ptt, note: d.fdvNote } : null, goodCall(d.call) ? { call: d.call, tx: !!s.ptt && !!rade } : null);
 }
 
 // ---- speaking: the microphone or a recording, plain or through RADE --------

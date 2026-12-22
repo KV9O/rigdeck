@@ -79,3 +79,22 @@ test('FreeDV Reporter: finds out who hears whom, and never guesses between two',
   s.say('tx_report', { sid: 'b', mode: 'RADEV1', transmitting: true }); await until(() => f.map.get('b').tx); f.map.get('b').txAt -= 2000; rx('a', 11); await until(() => f.map.get('a').snr === 11); assert.deepEqual(hears('a'), [['KV9O', 5, true]], 'two are transmitting');
   rx('a', 'x'); rx('a', 6, 'junk'); rx('a', 7, 'KV9O', { last_update: '2020-01-01T00:00:00Z' }); await wait(50); assert.deepEqual(hears('a'), [['KV9O', 5, true]]);
 });
+
+test('stations are grouped by frequency: talking first, then recent, and you are not counted', () => {
+  const { groups } = require('../renderer/groups'), now = 1e12, s = (call, freq, o = {}) => ({ call, freq, rade: 1, tx: false, last: 0, ...o });
+  const g = groups([s('A', 7177000), s('B', 14236000, { last: now - 60000 }), s('C', 14236100, { rade: 2 }), s('ME', 14236000), s('D', 7177000), s('E', 7177000), s('F', 21313000, { tx: true, rade: 2 }), s('G', 14236900)], (x) => x.call === 'ME', now);
+  assert.deepEqual(g.map((x) => [x.freq, x.count, x.talking]), [[21313000, 1, 1], [14236000, 2, 0], [7177000, 3, 0], [14236900, 1, 0]]);
+  assert.deepEqual(g[1].list.map((x) => x.call), ['B', 'C', 'ME']); assert.equal(g[0].rade, 2); assert.equal(g[1].rade, 1); assert.deepEqual(groups([]), []);
+  assert.equal(groups([s('A', 14236000), s('B', 14236000), s('C', 14236200, { tx: true })])[0].freq, 14236200, 'you land on the one who is talking');
+});
+
+test('nobody is counted as hearing you unless you are sending', async (t) => {
+  const s = await site(t, [...person('a', 'W1AW', 14236000, 'RADEV1', false, null), ['rx_report', { sid: 'a', snr: 9, callsign: 'KV9O', mode: 'RADEV1' }]]);
+  const f = new Stations({ url: s.url }), me = { call: 'KV9O', grid: 'EN53', version: 'RigDeck', os: 'macos' }, on = (tx) => ({ freq: 14236000, side: 'USB', mode: 'RADEV1', tx }); t.after(() => f.close());
+  let n = 0; const rx = async (callsign) => { n++; s.say('rx_report', { sid: 'a', snr: n, callsign, mode: 'RADEV1' }); await until(() => f.map.get('a').snr === n); return f.map.get('a').hears.has('KV9O'); };
+  f.report(me, on(false)); await until(() => f.info().listed); assert.equal(f.map.get('a').hears.size, 0, 'an old report is there when RigDeck connects');
+  assert.equal(await rx('KV9O'), false, 'never transmitted'); f.report(me, on(true)); assert.equal(await rx('KV9O'), true);
+  f.map.get('a').hears.clear(); f.report(me, on(false)); assert.equal(await rx('KV9O'), true, 'the last report comes a little late');
+  f.map.get('a').hears.clear(); f.sentAt -= 11000; assert.equal(await rx('KV9O/P'), false); await rx('K1ABC'); assert.ok(f.map.get('a').hears.has('K1ABC'), 'others are still shown');
+  f.report(null, null, { call: 'KV9O', tx: false }); f.open(); await until(() => f.state === 'live'); assert.equal(await rx('KV9O'), false, 'also when not listed');
+});

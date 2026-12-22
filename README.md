@@ -10,10 +10,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.10.2.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.2/RigDeck-Setup-0.10.2.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.2-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.2/RigDeck-0.10.2-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.10.2-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.2/RigDeck-0.10.2-x64.dmg) |
-| Source code | [RigDeck-0.10.2-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.2/RigDeck-0.10.2-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.10.3.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.3/RigDeck-Setup-0.10.3.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.3-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.3/RigDeck-0.10.3-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.10.3-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.3/RigDeck-0.10.3-x64.dmg) |
+| Source code | [RigDeck-0.10.3-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.3/RigDeck-0.10.3-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -25,7 +25,7 @@ See [what is new](CHANGELOG.md) in each version. Older versions are under [Relea
 - **See who hears you, live.** A world map centered on you, where stations light up as they hear you, with signal reports.
 - **See who is here.** The map marks the stations on your frequency, draws a line to the ones you are in contact with, and counts who heard you and whom you heard.
 - **Be seen.** Your call sign goes out inside the signal. List your station and others see your message and your signal reports too.
-- **Find a contact.** Everyone on the air with RADE is in one list, with their messages. Click one to tune to it.
+- **Find a contact.** Everyone on the air with RADE is listed by frequency, busiest first, with who is talking. One click takes you there.
 
 ### TCI server
 
@@ -76,9 +76,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.10.2.exe` |
-| Mac, Apple silicon | `RigDeck-0.10.2-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.10.2-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.10.3.exe` |
+| Mac, Apple silicon | `RigDeck-0.10.3-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.10.3-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -250,7 +250,7 @@ The list comes from [qso.freedv.org](https://qso.freedv.org) and needs the inter
 
 To be shown there yourself, turn on "List my station while RADE is on" at the bottom of the FreeDV page and type your grid square. It is off to begin with. While you are listed, RigDeck also reports the RADE signals you receive, so those stations can see how well you hear them.
 
-**Who hears you.** While RADE is on, **Heard by** at the right of the status row counts the stations hearing you. Click it for the map. If you are not listed yet, type your call sign and grid square there and press **Put me on the map**, and add a message if you like. Blue marks the stations on your frequency, and a line goes to those among them that you have heard in the last few minutes. The map zooms in on those who hear you; use the mouse wheel to go closer, and **Auto** to hand it back. Point at a station for its distance. Green is who hears you, gold is whom you hear, and a half-and-half dot is both. Lines fade after a minute without hearing the station and are gone after three. Stations that heard you drop off after ten minutes, and start again when you change frequency. The total of stations you heard counts from when you opened RigDeck. Most stations report a signal without saying whose it is, so RigDeck matches each report to the one station transmitting on that frequency. If two are transmitting there, it does not guess. Only stations that report to FreeDV Reporter can appear, so others may hear you too. The map is built into RigDeck and uses no map service.
+**Who hears you.** While RADE is on, **Heard by** at the right of the status row counts the stations hearing you. Click it for the map. If you are not listed yet, type your call sign and grid square there and press **Put me on the map**, and add a message if you like. Blue marks the stations on your frequency, and a line goes to those among them that you have heard in the last few minutes. The map zooms in by itself on those in contact with you, or else on those on your frequency; use the mouse wheel to go closer, and **Auto** to hand it back. Point at a station for its distance. Green is who hears you, gold is whom you hear, and a half-and-half dot is both. Lines fade after a minute without hearing the station and are gone after three. Stations that heard you drop off after ten minutes, and start again when you change frequency. The total of stations you heard counts from when you opened RigDeck. Most stations report a signal without saying whose it is, so RigDeck matches each report to the one station transmitting on that frequency. If two are transmitting there, it does not guess. Only stations that report to FreeDV Reporter can appear, so others may hear you too. The map is built into RigDeck and uses no map service.
 
 To transmit, turn on Microphone and press Transmit. Set the power so the ALC meter barely moves. Your call sign from Settings goes out inside the RADE signal: all through each transmission in V2, and at the end of it in V1, where it can have 8 characters and no slash. Say it too, as your rules require. Call signs read from stations you receive appear under the status row.
 
@@ -311,6 +311,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.2-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.3-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.

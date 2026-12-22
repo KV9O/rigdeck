@@ -135,12 +135,13 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
   const go = (km) => { aim = km; if (Math.abs(Math.log(km / reach)) < 0.01) return again(); if (still.matches || !canvas.offsetParent) { reach = km; glide = null; } else glide = { from: reach, to: km, t: performance.now() }; again(); };
   const byHand = (on) => { if (hand !== on) { hand = on; onHand?.(on); } };
   const zoom = (k) => { byHand(true); glide = null; reach = aim = Math.max(150, Math.min(HALF, reach * k)); clearTimeout(rolling); rolling = setTimeout(() => { rolling = null; again(); }, 160); again(); };
-  // Close in on the stations that hear you, keeping every lit one in view. It moves only when it is worth it.
+  // Close in on the stations that matter now: those who hear you or whom you hear, or else those on your frequency,
+  // or else everyone. Without a contact a few far ones may wait on the rim, so that they don't keep the rest in a heap.
   const follow = () => {
     if (hand) return;
-    const near = own && state.stations.some((s) => s.mine), km = near ? Math.max(...state.stations.filter((s) => s.mine || s.heard || s.id === state.picked).map((s) => s.km)) : HALF;
-    const want = near ? Math.max(4000, Math.min(HALF, km * 1.5)) : HALF;
-    if (want === HALF ? aim !== HALF : km > aim * 0.8 || want < aim * 0.75) go(want);
+    const all = own ? state.stations : [], lit = all.filter((s) => s.mine || s.heard || s.id === state.picked), here = all.filter((s) => s.here), use = (lit.length ? lit : here.length ? here : all).map((s) => s.km).sort((x, y) => x - y);
+    const km = use.length ? use[lit.length || use.length < 5 ? use.length - 1 : Math.floor(use.length * 0.8) - 1] : HALF, want = Math.max(2500, Math.min(HALF, km * 1.25));
+    if (km > aim * 0.95 || want < aim * 0.8 || (want === HALF && aim !== HALF)) go(want);
   };
   const auto = () => { byHand(false); aim = 0; follow(); };
   const find = (e) => { const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, far = 16; for (const d of dots) { const q = Math.hypot(d.x - x, d.y - y); if (q <= far) { far = q; best = d.s; } } return best || dots.find((d) => d.box && x >= d.box[0] && x <= d.box[2] && y >= d.box[1] && y <= d.box[3])?.s || null; };

@@ -2,6 +2,13 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.3](https://github.com/KV9O/rigdeck/releases/tag/v0.10.3) (December 21, 2026)
+
+- **Stations grouped by frequency.** The list on the FreeDV page shows each frequency once, busiest first, with how many stations are there and who is talking. Click it to go there. Yours is blue and open; the arrow opens the others. Each station shows its distance.
+- **You are in the list too,** at the top: your status, frequency, software, message, and how many hear you.
+- **Fixed: automatic zoom.** The map zoomed in only after somebody had heard you. Now it zooms to the stations in contact with you, or else those on your frequency, or else to where most stations are.
+- **Fixed: "heard you" without transmitting.** Any report on FreeDV Reporter with your call sign was counted, even an old or mistaken one. Now a report counts only while you are sending RADE, or in the ten seconds after.
+
 ## [0.10.2](https://github.com/KV9O/rigdeck/releases/tag/v0.10.2) (December 21, 2026)
 
 - **The map zooms in by itself** on the stations that hear you, and shows the whole world until someone does. The mouse wheel, + and − take over at any time and go much closer than before; **Auto** hands it back.

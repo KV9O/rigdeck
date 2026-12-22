@@ -1083,9 +1083,10 @@ function paintStations() {
   paintShow();
   const live = fdv.state === 'live', n = fdv.list.length, soon = Math.max(0, Math.round((fdv.retryAt - Date.now()) / 1000)), old = !live && n ? ` This list is from ${ago(fdv.updated)}.` : '';
   const when = soon > 90 ? `in ${Math.round(soon / 60)} minutes` : soon > 2 ? `in ${soon} seconds` : 'now';
-  $('fdvSay').textContent = live ? (n ? 'Click a station to tune to it.' : 'Nobody is listed with RADE right now.')
+  $('fdvSay').textContent = live ? (n ? 'Busiest first. Click a frequency to go there.' : 'Nobody is listed with RADE right now.')
     : fdv.state === 'offline' ? 'This computer is not connected to the internet. The list comes back by itself when it is, and everything else works without it.' + old
     : fdv.state === 'unreachable' ? `The FreeDV site is not answering. Trying again ${when}.` + old : 'Getting the list\u2026';
+  paintMe();
   $('fdvRetry').hidden = live || fdv.state === 'connecting' || fdv.state === 'off';
   $('fdvMore').textContent = fdv.others && n ? `${fdv.others} more ${fdv.others === 1 ? 'is' : 'are'} listed without RADE or a frequency.` : '';
   $('fdvList').classList.toggle('old', !live);
@@ -1097,18 +1098,54 @@ function paintStations() {
     r.s = s;
     const [call, hz, how, last, note, ear] = r.b.children, h = hearsMe(s);
     note.textContent = s.note; note.hidden = !s.note; ear.hidden = !h; ear.textContent = h ? `${h.live ? 'Hears' : 'Heard'} you at ${h.snr} dB` : '';
-    call.textContent = s.call; hz.textContent = (s.freq / 1e6).toFixed(s.freq % 1000 ? 4 : 3); how.textContent = `RADE V${s.rade}${s.soft ? ', ' + s.soft : ''}`;
+    call.textContent = s.call; how.textContent = `RADE V${s.rade}${s.soft ? ', ' + s.soft : ''}`;
     last.textContent = s.tx ? 'Transmitting' : s.listens ? 'Listening only' : s.last ? 'Sent ' + ago(s.last) : 'Listening';
-    const from = place(cfg.grid), to = from && place(s.grid); r.b.title = [to && far(way(from, to).km) + ' away', s.grid, s.soft && 'uses ' + s.soft].filter(Boolean).join(', ');
+    const from = place(cfg.grid), to = from && place(s.grid); r.away = to ? far(way(from, to).km) : ''; r.b.title = [r.away && r.away + ' away', s.grid, s.soft && 'uses ' + s.soft].filter(Boolean).join(', ');
     r.b.classList.toggle('tx', s.tx); r.b.classList.toggle('here', withMe(s));
     r.b.disabled = !!S.ptt || s.freq < M.fmin || s.freq > M.fmax;
   }
-  // Rows must not move or vanish under the pointer just before a click.
-  const held = $('fdvList').matches(':hover') || $('fdvList').contains(document.activeElement);
-  if (held && $('fdvList').children.length) { for (const [id, r] of fdvRows) if (!want.has(id)) r.b.disabled = true; for (const s of fdv.list) { const r = fdvRows.get(s.id); if (!r.b.isConnected) $('fdvList').append(r.b); } return; }
+  // One heading for each frequency, with its stations under it. Yours is open, or else the busiest.
+  const me = baseCall(cfg.call), all = groupStations(fdv.list.filter((s) => !me || baseCall(s.call) !== me)), box = $('fdvList'), yours = all.find((g) => g.list.some(withMe));
+  // Nothing may move or vanish under the pointer just before a click.
+  const held = (box.matches(':hover') || box.contains(document.activeElement)) && box.children.length;
+  const spare = new Set(fdvGroups), use = all.map((g) => { let e = [...spare].find((x) => Math.abs(x.g.freq - g.freq) <= NEAR_HZ); if (e) spare.delete(e); else if (held) return null; else fdvGroups.push(e = makeGroup()); e.g = g; return e; }).filter(Boolean);
+  for (const e of use) {
+    const g = e.g, talk = g.list.filter((s) => s.tx).map((s) => s.call), rest = g.list.filter((s) => !s.tx).map((s) => s.call), [hz, n, now, who] = e.go.children;
+    hz.textContent = mhz(g.freq); n.textContent = g.count === 1 ? '1 station' : `${g.count} stations`;
+    now.textContent = g.talking ? `${g.talking} talking` : g.last ? ago(g.last) : 'quiet'; who.replaceChildren(...(talk.length ? [el('i', { textContent: talk.join(', ') }), rest.length ? ', ' : ''] : []), rest.join(', '));
+    e.go.title = g === yours ? 'You are on this frequency' : 'Go to this frequency'; e.go.disabled = !!S.ptt || g.freq < M.fmin || g.freq > M.fmax;
+    e.div.classList.toggle('here', g === yours); e.div.classList.toggle('tx', !!g.talking);
+    if (!held) { if (e.was !== (g === yours)) e.mine = null; e.was = g === yours; e.auto = yours ? g === yours : g === all[0]; }
+    showGroup(e);
+    // The heading has the frequency, so a row shows how far away the station is, unless it is a little off.
+    for (const s of g.list) { const r = fdvRows.get(s.id); r.b.children[1].textContent = Math.abs(s.freq - g.freq) < 50 ? r.away : mhz(s.freq); }
+  }
+  if (held) { for (const [id, r] of fdvRows) if (!want.has(id)) r.b.disabled = true; for (const e of spare) e.go.disabled = true; return; }
   for (const id of [...fdvRows.keys()]) if (!want.has(id)) fdvRows.delete(id);
-  const rows = fdv.list.map((s) => fdvRows.get(s.id).b), now = $('fdvList').children;
-  if (rows.length !== now.length || rows.some((b, i) => b !== now[i])) $('fdvList').replaceChildren(...rows);
+  fdvGroups = use;
+  const put = (at, rows) => { if (rows.length !== at.children.length || rows.some((x, i) => x !== at.children[i])) at.replaceChildren(...rows); };
+  for (const e of use) put(e.body, e.g.list.map((s) => fdvRows.get(s.id).b));
+  put(box, use.map((e) => e.div));
+}
+// Your own entry, the way others see it.
+function paintMe() {
+  const b = $('fdvMe'), [call, now, how, hz, note, ear] = b.children, on = joined() && !S.simulated, n = listeners().length;
+  b.hidden = !cfg.call; call.replaceChildren(cfg.call, el('i', { textContent: 'you' }));
+  now.textContent = S.simulated ? 'Practice radio' : !joined() ? 'Not shown to others' : !D.rade ? 'Shown when RADE is on' : !fdv.listed ? 'Connecting\u2026' : S.ptt ? 'Transmitting' : 'Listening';
+  how.textContent = `${D.rade ? `RADE V${D.rade}, ` : ''}RigDeck ${h.version}`; hz.textContent = freq() ? mhz(freq()) : '';
+  note.textContent = cfg.fdvNote || (on ? 'Click to add a message' : ''); note.hidden = !note.textContent; ear.textContent = n ? `Heard by ${n} station${n === 1 ? '' : 's'}` : ''; ear.hidden = !n;
+  b.classList.toggle('shown', on && fdv.listed); b.classList.toggle('tx', !!S.ptt && on); b.title = on ? 'This is how others see you. Click to change your message.' : 'Click to choose whether others see you';
+}
+$('fdvMe').onclick = () => { const to = cfg.fdvShow ? $('fdvNote') : $('fdvShow'); to.scrollIntoView({ block: 'center' }); to.focus(); };
+let fdvGroups = [];
+const mhz = (f) => (f / 1e6).toFixed(f % 1000 ? 4 : 3);
+const showGroup = (e) => { const on = e.mine ?? e.auto ?? false; e.body.hidden = !on; e.go.children[3].hidden = on; e.more.setAttribute('aria-expanded', on); e.more.title = on ? 'Hide the stations' : 'Show the stations'; };
+function makeGroup() {
+  const e = { go: el('button', { type: 'button', className: 'grpgo' }, el('b'), el('span'), el('small'), el('em')), more: el('button', { type: 'button', className: 'grpmore' }), body: el('div', { className: 'grprows' }) };
+  e.more.setAttribute('aria-label', 'Stations on this frequency'); e.div = el('div', { className: 'grp' }, el('div', { className: 'grphead' }, e.go, e.more), e.body);
+  e.go.onclick = () => R.call('tuneTo', e.g.freq, e.g.rade);
+  e.more.onclick = () => { e.mine = e.body.hidden; showGroup(e); };
+  return e;
 }
 $('fdvList').onmouseleave = () => { if ($('fdvList').contains(document.activeElement)) document.activeElement.blur(); paintStations(); };
 $('fdvSpots').append(...[14.236, 7.177, 3.803, 18.118, 21.313, 28.33].map((f) => el('button', { type: 'button', textContent: f.toFixed(3), onclick: () => R.call('tuneTo', Math.round(f * 1e6), D.rade || 1) })));

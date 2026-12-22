@@ -35,7 +35,10 @@ class Stations extends EventEmitter {
   leave() { this.viewing = false; if (!this.me) this.close(); }
   close() { this.viewing = false; this.me = null; this.drop(); if (this.state !== 'off') this.set('off'); }
   // `me` is { call, grid, version, os } to be listed, or null. `now` is { freq, side, mode, tx }.
-  report(me, now) {
+  // `own` is { call, tx }, known even when the station is not listed.
+  report(me, now, own = me && { call: me.call, tx: !!now?.tx }) {
+    if (this.own?.tx && !own?.tx) this.sentAt = Date.now();
+    this.own = own;
     if (JSON.stringify(me) !== JSON.stringify(this.me || null)) {
       const was = this.wanted; this.me = me; this.sent = {};
       if (this.wanted) { this.now = now; if (was || me) { this.tries = 0; this.connect(); } } else this.close();
@@ -139,8 +142,11 @@ class Stations extends EventEmitter {
       s.snr = Math.round(snr); s.snrAt = at;
       const call = named ? goodCall(named) && named : now - at < 5000 && this.source(s, now, version(d.mode));
       if (!call) return;
-      const key = base(call), was = s.hears.get(key); s.hears.delete(key);
-      s.hears.set(key, { snr: s.snr, at, sure: !!named || !!was?.sure });
+      // Reports with this station's call can be left over from earlier, or simply wrong. Nobody hears a radio that is not sending.
+      const key = base(call), mine = !!this.own && key === base(this.own.call);
+      if (mine && !this.own.tx && now - (this.sentAt || 0) > 10000) return;
+      const was = s.hears.get(key); s.hears.delete(key);
+      s.hears.set(key, { snr: s.snr, at: mine ? now : at, sure: !!named || !!was?.sure });
       if (s.hears.size > 20) s.hears.delete(s.hears.keys().next().value);
     }
   }

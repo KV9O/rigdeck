@@ -68,7 +68,7 @@
     <div id="map" class="map" hidden aria-label="Who hears you">
       <canvas id="mapView" role="img" aria-label="Map of RADE stations, centered on yours"></canvas>
       <div class="maphead"><b id="mapNum"></b><p id="mapSay"></p><div id="mapWho"></div></div>
-      <div class="maptools"><button type="button" id="mapAuto" hidden title="Follow the stations that hear you">Auto</button><button type="button" id="mapIn" title="Zoom in" aria-label="Zoom in">+</button><button type="button" id="mapOut" title="Zoom out" aria-label="Zoom out">−</button><button type="button" id="mapShut" title="Back to the spectrum" aria-label="Close the map">✕</button></div>
+      <div class="maptools"><button type="button" id="mapAuto" hidden title="Zoom to the stations by itself">Auto</button><button type="button" id="mapIn" title="Zoom in" aria-label="Zoom in">+</button><button type="button" id="mapOut" title="Zoom out" aria-label="Zoom out">−</button><button type="button" id="mapShut" title="Back to the spectrum" aria-label="Close the map">✕</button></div>
       <div id="mapCard" class="mapcard" hidden></div>
       <form id="mapMe" class="mapme" autocomplete="off">
         <label id="mapCallRow">Call sign<input id="mapCall" maxlength="12" spellcheck="false"></label>
@@ -155,11 +155,12 @@
     <p id="fdvSay" role="status"></p>
     <button id="fdvRetry" class="key" hidden>Try now</button>
     <button id="fdvMap" class="key" type="button">Open the map</button>
+    <button type="button" id="fdvMe" class="stn me" hidden><b></b><small></small><em></em><span></span><q></q><u></u></button>
     <div id="fdvList"></div>
     <p id="fdvMore"></p>
     <h3>Usual frequencies</h3>
     <div class="keys" id="fdvSpots" role="group" aria-label="Usual frequencies"></div>
-    <p>These work without the internet. Clicking one, or a station above, only tunes the radio. It never transmits.</p>
+    <p>These work without the internet. Clicking one, or a frequency above, only tunes the radio. It never transmits.</p>
     <h3>Show me on FreeDV Reporter</h3>
     <label class="check"><input type="checkbox" id="fdvShow"><span>List my station while RADE is on</span></label>
     <label id="fdvGridRow" class="grid" hidden>Grid square<input id="fdvGrid" maxlength="6" spellcheck="false" autocomplete="off" placeholder="EN53"></label>
@@ -276,6 +277,7 @@
     <footer><p class="legal">RigDeck <span id="ver"></span>, free under the GPL, version 3. KV9O.<br>No warranty and no liability. Use at your own risk.</p><span class="gap"></span><button value="cancel" class="plain">Cancel</button><button value="save" class="solid">Save</button></footer>
   </form>
 </dialog>
+<script type="module" src="groups.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
