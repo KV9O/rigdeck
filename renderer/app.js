@@ -233,7 +233,7 @@ $('tab-rx').replaceChildren(
     nrPickAm = choiceOf('AI filter', [['Off', 0], ['Voice', 1], ['Broadcast', 2]], amKind, (v) => setNoise(cfg.nr, cfg.nrStrength, v)), strengthControl(), nrHint),
   ...(amPart = part('AM sound', choiceOf('Steady volume', [['Off', 0], ['Gentle', 1], ['Strong', 2]], () => cfg.amLevel || 0, (v) => saveAm({ amLevel: v })), warmthControl(), amChart(),
     el('p', { textContent: 'Steady volume evens out fading. Warmth adds fuller bass and a little width. Only what you hear changes.' }))),
-  ...part('Receiver', knob('afGain', 'AF gain'), knob('rfGain', 'RF gain'), knob('agcT', 'AGC level'), pairOf('squelch', 'Squelch', 'sql'),
+  ...part('Receiver', opts('sdrSound', 'SDR sound'), knob('afGain', M.family === 'flex' ? 'SDR volume' : 'AF gain'), knob('rfGain', 'RF gain'), knob('agcT', 'AGC level'), pairOf('squelch', 'Squelch', 'sql'),
     opts('preamp', 'Preamp'), opts('att', 'Attenuator'), opts('agc', 'AGC'), opts('ant', 'Antenna', null, (v) => rig('setAntenna', v, S.rxAnt))),
   ...part('Filter', has('pbtIn') && passband(), opts('filter', 'Filter', [['1', 1], ['2', 2], ['3', 3]], (v) => rig('setMode', mode(), v)),
     has('filterWidth') && widthControl(), knob('pbtIn', 'Inner PBT', signed), knob('pbtOut', 'Outer PBT', signed),
@@ -249,7 +249,7 @@ $('tab-tx').replaceChildren(
   ...part('Processing', pairOf('compLevel', 'Compressor', 'comp'), pairOf('moniGain', 'Monitor', 'monitor'), pairOf('voxGain', 'VOX', 'vox'), knob('antiVox', 'Anti-VOX')),
   ...part('Audio from', opts('modOff', 'Voice'), opts('modData1', 'Data mode'), knob('lanModLevel', 'Net level'), knob('usbModLevel', 'USB level'),
     M.family === 'yaesu' ? hint('Data sends this computer\'s audio. In plain voice modes the radio uses its own microphone unless its menu says otherwise.')
-      : ['kenwood', 'flex'].includes(M.family) ? hint('With Microphone on, the radio sends this computer\'s sound. With it off, the radio sends its own microphone.')
+      : ['kenwood', 'flex'].includes(M.family) ? hint('With Microphone on, the radio sends this computer\'s sound. With it off, the radio sends its own microphone.' + (M.family === 'flex' ? ' SmartSDR gets its microphone back after every over.' : ''))
         : hint(usb ? 'These change the radio\'s own menu and stay set. USB is this computer or a TCI program. Choose Mic to go back to the microphone on the radio.'
           : 'These change the radio\'s own menu and stay set. Net is this computer or a TCI program. S/P is the digital audio input, and Both is Mic plus ACC. Choose Mic to go back to the microphone on the radio.'))
 );
@@ -632,11 +632,13 @@ function pick(box, opts, get, set) { const bs = opts.map(([t, v]) => { const b =
 const paintSteps = pick($('steps'), [['10 Hz', 10], ['100 Hz', 100], ['1 kHz', 1000], ['5 kHz', 5000]], () => cfg.step, (v) => { cfg.step = v; R.call('save', { step: v }); });
 const restart = () => { seen = null; const c = $('fall'), g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); $('spec').getContext('2d').clearRect(0, 0, 1e5, 1e5); drawAxis(); follow(); };
 let half = 25000;
+// SmartSDR shares its band picture in these widths.
+const bandSpans = () => (M.family === 'flex' ? [5000, 24000, 48000, 96000] : [5000, 25000, 100000, 250000]);
 function buildScope() {
   $('views').hidden = !M.scope; $('scopeTitle').hidden = !!M.scope;
   document.querySelector('.scope').classList.toggle('tunable', onBand() || !!mapping());
   if (M.scope) pick($('views'), [['Band', true], ['Audio', false]], () => wantBand, (v) => { wantBand = v; buildScope(); restart(); })();
-  if (onBand()) pick($('spans'), [['±5 k', 5000], ['±25 k', 25000], ['±100 k', 100000], ['±250 k', 250000]], () => half, (v) => { half = v; rig('setScopeSpan', v); })();
+  if (onBand()) pick($('spans'), bandSpans().map((x) => [`±${x / 1000} k`, x]), () => half, (v) => { half = v; rig('setScopeSpan', v); })();
   else pick($('spans'), [['2 kHz', 2000], ['4 kHz', 4000], ['8 kHz', 8000]], () => span, (v) => { span = v; drawAxis(); seen = null; follow(); })();
 }
 R.onScope(({ lo, hi, max, data }) => {
@@ -644,7 +646,7 @@ R.onScope(({ lo, hi, max, data }) => {
   const moved = !pan || pan.lo !== lo || pan.hi !== hi;
   pan = { lo, hi };
   if (!onBand() || document.hidden) return;
-  if (moved) { const near = [5000, 25000, 100000, 250000].find((x) => Math.abs((hi - lo) / 2 - x) < 1); if (near && near !== half) { half = near; buildScope(); } follow(); drawAxis(); }
+  if (moved) { const near = bandSpans().find((x) => Math.abs((hi - lo) / 2 - x) < 1); if (near && near !== half) { half = near; buildScope(); } follow(); drawAxis(); }
   drawScope(bandAt(data, max)); drawFall(bandAt(data, max * 0.75));
 });
 

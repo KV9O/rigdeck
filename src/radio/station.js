@@ -7,7 +7,7 @@ const { FlexRig } = require('./flex');
 const { MODELS } = require('./models');
 
 const EVENTS = ['change', 'audio', 'tx-audio', 'scope', 'notice', 'online', 'offline', 'wire', 'answer', 'raw'];
-const DO = ['disconnect', 'set', 'setFreq', 'setMode', 'setData', 'setAntenna', 'selectVfo', 'swapVfos', 'equalVfos', 'selectBand', 'sendCw', 'stopCw', 'power', 'syncVfos', 'setPtt', 'sendAudio', 'patch'];
+const DO = ['disconnect', 'set', 'setFreq', 'setMode', 'setData', 'setAntenna', 'selectVfo', 'swapVfos', 'equalVfos', 'selectBand', 'sendCw', 'stopCw', 'power', 'syncVfos', 'setPtt', 'sendAudio', 'hush', 'patch'];
 
 class Station extends EventEmitter {
   constructor(id = 'ic7700') { super(); this.limit = 180000; this._use(id); }

@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const dgram = require('node:dgram');
 const { MODELS } = require('../src/radio/models');
 const { Station } = require('../src/radio/station');
-const { SimFlex } = require('../src/sim/flex');
+const { SimFlex, PAN } = require('../src/sim/flex');
+const { spectrum } = require('../src/radio/flex');
 const { Recorder } = require('../src/diag');
 const { pack, unpack, findFlex, KIND } = require('../src/radio/flex-link');
 
@@ -16,7 +17,7 @@ async function join(t, o = {}, opts = {}, wait = true) {
   st.on('notice', (x) => said.push(x));
   const at = await sim.start();
   st.connect('flex6000', { ...at, ...opts });
-  if (wait) await until(() => st.online && st.state.rfPower !== undefined && st.rig.pan, 'the radio');
+  if (wait) await until(() => st.online && st.state.rfPower !== undefined && st.rig.iq, 'the radio');
   return { sim, st, said, mine: () => sim.slices[st.rig.rx] };
 }
 
@@ -36,9 +37,10 @@ test('a Flex on the network is found by what it announces', async (t) => {
 });
 
 test('Flex: joins, tunes, changes mode, keeps both VFOs', async (t) => {
-  const { sim, st, mine } = await join(t, {}, { last: '7074000|USB|1|ANT2' });
+  const { sim, st, mine } = await join(t, { slices: [{ RF_frequency: '7.074000', mode: 'DIGU', rxant: 'ANT2' }] });
   assert.equal(st.state.radioName, 'FLEX-6600');
-  assert.deepEqual([st.state.freqA, st.state.modeA, st.state.data, mine().mode], [7074000, 'USB', 1, 'DIGU']);
+  assert.deepEqual([st.state.freqA, st.state.modeA, st.state.data, st.state.ant], [7074000, 'USB', 1, 1], 'shows what SmartSDR shows');
+  assert.ok(!sim.log.some((x) => /^slice (tune|create|remove)|mode=|^client gui|^display pan (create|remove)/.test(x)), 'and changes none of it');
   for (let i = 0; i < 40; i++) st.setFreq(14200000 + i * 10);
   await until(() => mine().RF_frequency === '14.200390', 'the last frequency');
   assert.ok(sim.log.filter((x) => x.startsWith('slice tune')).length < 30, 'a burst of tuning is thinned out');
@@ -64,17 +66,72 @@ test('Flex: sound comes in on time, with silence where packets were lost', async
   await until(() => st.state.lost > 0, 'the count of lost packets');
 });
 
-test('Flex: band picture and meters', async (t) => {
+test('The spectrum puts each tone in its place', () => {
+  const n = 1024, iq = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { const a = 2 * Math.PI * -200 * i / n, b = 2 * Math.PI * 300 * i / n; iq[i * 2] = Math.cos(a) + 0.1 * Math.cos(b); iq[i * 2 + 1] = Math.sin(a) + 0.1 * Math.sin(b); }
+  const y = spectrum(iq, n); assert.equal(y.indexOf(Math.max(...y)), 512 - 200); assert.ok(Math.abs(y[312] - y[812] - 20) < 0.5); assert.ok(y[600] < y[812] - 60);
+});
+
+test('Flex: band picture from SmartSDR\'s own panadapter, and meters', async (t) => {
   const { sim, st } = await join(t);
   let s; st.on('scope', (x) => { s = x; });
-  st.setFreq(21200000); await until(() => s && Math.abs((s.lo + s.hi) / 2 - 21200000) < 2 && s.data.length === 1000, 'the picture');
-  assert.equal(s.hi - s.lo, 50000); assert.ok(Math.max(...s.data) > 60 && Math.min(...s.data) < 40);
-  st.setScopeSpan(100000); await until(() => s.hi - s.lo === 200000, 'a wider picture');
+  await until(() => s, 'the picture'); assert.deepEqual([s.lo, s.hi], [14236000 - 24000, 14236000 + 24000]);
+  assert.ok(Math.max(...s.data) > 60 && Math.min(...s.data) < 40);
+  // The strongest signal must sit where the simulator put it.
+  const want = []; for (let k = 2030; k < 2038; k++) if (k % 3) want.push(k * 7000 + (k * 1597) % 3000);
+  await sleep(300); const top = s.data.indexOf(Math.max(...s.data)) / s.data.length * 48000 + s.lo; assert.ok(want.some((x) => Math.abs(x - top) < 120), String(top));
+  st.setScopeSpan(96000); await until(() => s.hi - s.lo === 192000, 'a wider picture'); st.setScopeSpan(5000); await until(() => s.hi - s.lo === 10000, 'a narrow picture'); assert.ok(s.data.length > 500);
+  sim.pans[PAN].center = '14.200000'; sim.tell('display pan 0x40000000', { center: '14.200000' }); await until(() => s.lo === 14195000, 'the panadapter moved in SmartSDR');
   await until(() => st.state.sMeter > 0 && st.state.tempMeter, 'meters');
   assert.ok(Math.abs(st.state.sMeter - 40) < 20); assert.equal(st.state.vdMeter, 138); assert.equal(st.state.tempMeter, 41);
   st.set('rfPower', 255); assert.equal(await st.setPtt(true, 'app'), true);
   await until(() => st.state.poMeter > 50 && st.state.poMeter <= 100, 'power'); assert.equal(st.state.swrMeter, 30);
   assert.ok(sim.keyed);
+});
+
+test('Flex: follows the slice selected in SmartSDR', async (t) => {
+  const { sim, st } = await join(t, { slices: [{}, { RF_frequency: '7.180000', mode: 'LSB' }] });
+  assert.equal(st.state.freqA, 14236000); assert.ok(!st.state.split);
+  sim.select(1); await until(() => st.state.freqA === 7180000 && st.state.modeA === 'LSB', 'the other slice');
+  await until(() => +sim.slices[1].dax === 1 && +sim.slices[0].dax === 0, 'its sound'); await until(() => st.state.sMeter > 70, 'its meter');
+  let n = 0; st.on('audio', () => { n++; }); await sleep(200); assert.ok(n > 5, 'sound goes on');
+  await st.setPtt(true, 'app'); sim.select(0); await sleep(60); assert.equal(st.state.freqA, 7180000, 'not in the middle of an over');
+  await st.setPtt(false, 'app'); await until(() => st.state.freqA === 14236000, 'after it');
+  sim.close(0); await until(() => st.state.freqA === 7180000, 'the one that is left');
+  sim.close(1); await sleep(100); assert.ok(st.online, 'a profile being loaded'); sim.open(2, { RF_frequency: '21.300000', active: 1 }); await until(() => st.state.freqA === 21300000 && +sim.slices[2].dax === 1, 'the new slice');
+});
+
+test('Flex: shares DAX channels already in use, and keeps off those of others', async (t) => {
+  const a = await join(t, { slices: [{ dax: 3 }], pan: { daxiq_channel: 2 } });
+  await until(() => a.st.lan.gotAudio && a.st.lan.gotBand, 'sound and picture');
+  a.st.disconnect(); await sleep(60); assert.deepEqual([a.sim.slices[0].dax, a.sim.pans[PAN].daxiq_channel], [3, 2]);
+  assert.ok(!a.sim.log.some((x) => /daxiq_rate|slice set 0 dax|daxiq_channel=0/.test(x)));
+  const b = await join(t, { slices: [{}, { dax: 1 }] }); assert.equal(+b.sim.slices[0].dax, 2); assert.equal(b.sim.slices[1].dax, 1);
+  b.sim.change(0, { dax: 5 }); await until(() => b.sim.log.includes('stream create type=dax_rx dax_channel=5'), 'the new channel');
+});
+
+test('Flex: sound arrives even where the radio refuses to be told the port', async (t) => {
+  const { st } = await join(t, { deafPort: true }); await until(() => st.lan.gotAudio && st.lan.gotBand, 'sound and picture');
+});
+
+test('Flex: without a free DAX IQ channel everything else works', async (t) => {
+  const sim = new SimFlex({ model: M }), st = new Station('flex6000'), said = []; t.after(() => { st.disconnect(); sim.stop(); }); st.on('notice', (x) => said.push(x));
+  sim.refuseStream = 'dax_iq'; st.connect('flex6000', await sim.start()); await until(() => st.online && said.length, 'the notice');
+  assert.match(said.join(), /DAX IQ/); await until(() => st.lan.gotAudio, 'sound');
+});
+
+test('Flex: RADE silences the raw signal in SmartSDR and gives it back', async (t) => {
+  const { sim, st, mine } = await join(t, { slices: [{}, {}] });
+  st.hush(true); await until(() => +mine().audio_mute === 1, 'silence'); assert.equal(st.state.sdrSound, 0);
+  sim.select(1); await until(() => +sim.slices[1].audio_mute === 1 && +sim.slices[0].audio_mute === 0, 'the other slice');
+  sim.change(1, { audio_mute: 0 }); await sleep(30); st.hush(true); await sleep(30); assert.equal(+sim.slices[1].audio_mute, 0, 'turned back on by hand');
+  st.hush(false); st.hush(true); await until(() => +sim.slices[1].audio_mute === 1, 'silence again'); st.disconnect(); await until(() => +sim.slices[1].audio_mute === 0, 'the goodbye');
+});
+
+test('Flex: SmartSDR keying the radio shows, and is not cut off by leaving', async (t) => {
+  const { sim, st } = await join(t);
+  sim.keyed = true; sim._interlock({ state: 'TRANSMITTING', tx_client_handle: '0x2B1C0DE7' }); await until(() => st.state.ptt, 'transmitting');
+  st.disconnect(); await sleep(60); assert.ok(sim.keyed); assert.ok(!sim.log.some((x) => x.startsWith('xmit')));
 });
 
 test('Flex: every setting reaches the radio and reads back the same', async (t) => {
@@ -97,13 +154,13 @@ test('Flex: transmits this computer\'s sound, plays the last word, then gives th
   const { sim, st } = await join(t);
   const tone = (n) => { const b = Buffer.alloc(960); for (let i = 0; i < 480; i++) b.writeInt16LE(Math.round(9000 * Math.sin((n * 480 + i) / 24000 * 2 * Math.PI * 1000)), i * 2); return b; };
   assert.equal(await st.setPtt(true, 'app', true), true);
-  assert.ok(sim.keyed); assert.equal(sim.tx.dax, '1'); assert.equal(st.state.ptt, true);
+  assert.ok(sim.keyed); assert.equal(sim.tx.dax, '1'); assert.equal(st.state.ptt, true); assert.ok(sim.log.includes('dax audio set 1 slice=0 tx=1'));
   for (let i = 0; i < 25; i++) { st.sendAudio(tone(i)); await sleep(20); }
   const p = st.setPtt(false, 'app'); assert.equal(st.state.ptt, false);
   const end = performance.now(); await p; assert.ok(!sim.keyed);
   const n = sim.txAudio.reduce((a, x) => a + x.data.length / 8, 0);
   assert.ok(n >= 25 * 480 + 960 && n < 25 * 480 + 960 + 128, 'every sample arrived: ' + n);
-  assert.ok(performance.now() - end < 400);
+  assert.ok(performance.now() - end < 400); await until(() => sim.tx.dax === '0', 'the microphone of SmartSDR');
   sim.txAudio.forEach((x, i) => { assert.equal(x.count, i & 15); assert.equal(x.data.length, 1024); });
   const v = sim.txAudio.slice(-10, -2).flatMap((x) => Array.from({ length: 128 }, (_, i) => x.data.readFloatBE(i * 8)));
   assert.ok(Math.abs(Math.max(...v) - 9000 / 32768) < 0.01);
@@ -127,15 +184,16 @@ test('Flex: a slow amplifier is waited for, and a refusal is explained', async (
   assert.equal(st.state.ptt, false, 'another station is not us'); assert.equal(await st.setPtt(true, 'app'), false); assert.match(said.join(), /Another station/);
 });
 
-test('Flex: split opens a second receiver and closes it again', async (t) => {
-  const { sim, st, said, mine } = await join(t);
-  st.setFreq(14195000); st.setFreq(14205000, 'B'); await st.set('split', true);
-  assert.equal(st.state.split, true); const b = sim.slices[st.rig.txs];
-  assert.deepEqual([b.RF_frequency, b.tx, mine().tx], ['14.205000', '1', 0]);
-  st.setFreq(14206000, 'B'); await until(() => b.RF_frequency === '14.206000', 'the transmit frequency');
-  await st.setPtt(true, 'app'); assert.equal(b.tx, '1'); await st.setPtt(false, 'app');
-  await st.set('split', false); await sleep(30); assert.equal(Object.keys(sim.slices).length, 1); assert.equal(mine().tx, '1');
-  sim.receivers = 1; await st.set('split', true); assert.ok(!st.state.split); assert.match(said.join(), /no free receiver/);
+test('Flex: split shows as SmartSDR has it', async (t) => {
+  const { sim, st, said, mine } = await join(t, { slices: [{ tx: 0 }, { RF_frequency: '14.246000', tx: 1 }] });
+  await until(() => st.state.split && st.state.freqB === 14246000, 'split');
+  st.setFreq(14247000, 'B'); await until(() => sim.slices[1].RF_frequency === '14.247000', 'the transmit frequency');
+  await st.setPtt(true, 'app'); assert.equal(+sim.slices[1].tx, 1); await st.setPtt(false, 'app');
+  await st.set('split', false); await until(() => !st.state.split && +mine().tx === 1, 'split off');
+  await st.set('split', true); await until(() => st.state.split && +sim.slices[1].tx === 1, 'split on');
+  // The transmitter left on another band is no split: RigDeck transmits where it shows.
+  sim.change(1, { RF_frequency: '7.100000' }); await until(() => !st.state.split, 'no split'); await st.setPtt(true, 'app'); assert.equal(+mine().tx, 1); await st.setPtt(false, 'app');
+  await st.set('split', true); assert.match(said.join(), /second slice in SmartSDR/);
 });
 
 test('Flex: typed CW', async (t) => {
@@ -143,20 +201,20 @@ test('Flex: typed CW', async (t) => {
   await st.setMode('CW'); st.sendCw('cq de n0sim'); await until(() => sim.cw === 'CQ DE N0SIM', 'the text'); st.stopCw(); await until(() => sim.cw.endsWith('<stop>'), 'the stop');
 });
 
-test('Flex: leaves other programs alone, and cleans up after itself', async (t) => {
-  const { sim, st } = await join(t, { receivers: 3, others: [{ dax: 1, tx: 1 }] });
-  assert.equal(st.rig.rx, '1'); assert.ok(sim.log.includes('stream create type=dax_rx dax_channel=2'));
-  assert.equal(st.rig.txs, null); await st.setPtt(true, 'app', true); assert.ok(sim.keyed);
-  st.disconnect(); await until(() => !sim.keyed && !sim.slices[1], 'the goodbye');
-  assert.ok(sim.slices[0]); assert.ok(sim.log.includes('transmit set dax=0')); assert.equal(st.state.link, 'offline');
+test('Flex: leaves SmartSDR as it was', async (t) => {
+  const { sim, st } = await join(t); assert.ok(!sim.log.some((x) => /dax_tx| tx=1/.test(x)), 'takes the transmit sound only when needed');
+  await st.setPtt(true, 'app', true); assert.ok(sim.keyed);
+  st.disconnect(); await until(() => !sim.keyed && +sim.slices[0].dax === 0 && +sim.pans[PAN].daxiq_channel === 0 && +sim.tx.dax === 0 && !Object.keys(sim.streams).length, 'the goodbye');
+  assert.ok(sim.slices[0]); assert.equal(st.state.link, 'offline');
 });
 
 test('Flex: says what went wrong', async (t) => {
-  const full = await join(t, { receivers: 1, others: [{}] }, {}, false);
-  await until(() => full.st.state.link === 'failed', 'the refusal'); assert.match(full.st.state.linkText, /receivers are in use/);
+  const none = await join(t, { sdr: false }, {}, false); await until(() => none.st.state.link === 'failed', 'the wait'); assert.match(none.st.state.linkText, /Open SmartSDR/);
+  const empty = await join(t, { slices: [] }, {}, false); await until(() => empty.st.state.link === 'failed', 'the wait'); assert.match(empty.st.state.linkText, /no slice open/);
   const st = new Station('flex6000'); st.connect('flex6000', { host: '127.0.0.1', port: 9 });
   await until(() => st.state.link === 'failed', 'nothing there'); assert.match(st.state.linkText, /does not answer like/);
   const gone = await join(t); gone.sim.sock.destroy(); await until(() => gone.st.state.link === 'failed', 'the loss'); assert.equal(gone.st.state.ptt, false);
+  const shut = await join(t); shut.sim.quit(); await until(() => shut.st.state.link === 'failed', 'the end of SmartSDR'); assert.match(shut.st.state.linkText, /SmartSDR was closed/);
 });
 
 test('Flex: a problem report holds nothing personal', async (t) => {
@@ -167,5 +225,5 @@ test('Flex: a problem report holds nothing personal', async (t) => {
   const { Settings } = require('../src/settings'); const os = require('node:os');
   const text = rec.report({ station: st, settings: { data: { ...new Settings(os.tmpdir() + '/none-' + process.pid, { isEncryptionAvailable: () => false }).data, host: '127.0.0.1' } }, tci: { clients: [] }, version: 'x' });
   for (const x of ['N0SIM', 'Shack', '1234-5678', '72E8C7F3', 'Dave', 'SECRET']) assert.ok(!text.includes(x), x);
-  assert.match(text, /slice tune|slice create/);
+  assert.match(text, /slice set/); assert.ok(!text.includes('EBF2F525C77A') && !text.includes('DavePC')); assert.match(text, /sound: yes; band scope: yes/);
 });

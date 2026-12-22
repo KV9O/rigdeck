@@ -67,7 +67,7 @@ class Recorder {
     add(`Chosen: ${m.brand} ${m.name}${s.simulated ? ' (SIMULATED, not a real radio)' : ''}`, `State now: ${s.link}${s.linkText ? ', ' + s.linkText : ''}`);
     add(`Tested before: ${{ receive: 'receive only', all: 'yes' }[m.tested] || 'no'}${d.understood?.[m.id] ? `, warning accepted ${d.understood[m.id]}` : ''}; no-warranty notice accepted ${d.agreed || 'no'}`);
     if (m.link === 'usb') add(`Speed: ${rig.baud || m.baud}, stop bits ${m.stopBits}`, `Sound from radio: ${rig.from ? 'chosen' : 'none'}, to radio: ${rig.to ? 'chosen' : 'none'}`);
-    else if (m.family === 'flex') add(`Lost packets: ${s.lost ?? '-'}; delay: ${s.rtt ?? '-'} ms`);
+    else if (m.family === 'flex') add(`Lost packets: ${s.lost ?? '-'}; delay: ${s.rtt ?? '-'} ms; packets received: ${station.lan?.packets ?? '-'}; sound: ${station.lan?.gotAudio ? 'yes' : 'no'}; band scope: ${station.lan?.gotBand ? 'yes' : 'no'}`);
     else add(`Audio rates: receive ${d.rxRate}, transmit ${d.txRate}; resent packets: ${s.lost ?? '-'}; delay: ${s.rtt ?? '-'} ms`);
     add(`TCI: ${tci.running ? 'on' : 'off'}, ${tci.clients.length} programs, transmit ${tci.allowTx ? 'allowed' : 'not allowed'}${tci.error ? ', ' + tci.error : ''}`);
     add(`AI noise reduction: ${['off', 'standard', 'premium'][dsp.nr] || 'off'}${!(dsp.nrAm >= 0) ? '' : `, in AM ${['off', 'voice', 'broadcast'][dsp.nrAm]}`}${dsp.nr ? `, strength ${dsp.strength}` : ''}; RADE: ${['off', 'V1', 'V2'][dsp.rade] || 'off'}; engine load ${dsp.load === undefined ? '-' : Math.round(dsp.load * 100) + '%'}`);

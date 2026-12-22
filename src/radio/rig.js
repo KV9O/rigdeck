@@ -536,6 +536,7 @@ class Rig extends EventEmitter {
   }
 
   sendAudio(pcm) { this.lan?.sendAudio(pcm); }
+  hush() {}      // only a radio shared with another program has something to silence
 }
 
 module.exports = { Rig };

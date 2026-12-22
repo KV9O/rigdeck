@@ -7,7 +7,7 @@ const { EventEmitter } = require('node:events');
 
 const RATE = 24000, PAIRS = 128;          // sound: 128 left and right pairs a packet
 const TCP = 4992, VITA = 4991, FIND = 4992;
-const OUI = 0x001c2d, INFO = 0x534c, KIND = { AUDIO: 0x03e3, AUDIO16: 0x0123, METER: 0x8002, FFT: 0x8003, FOUND: 0xffff };
+const OUI = 0x001c2d, INFO = 0x534c, KIND = { AUDIO: 0x03e3, AUDIO16: 0x0123, METER: 0x8002, IQ: 0x02e3, FOUND: 0xffff };
 const LEAD_MS = 40;                       // sound kept ahead at the radio, so a late timer is not heard
 
 // ---- packets -----------------------------------------------------------------
@@ -55,7 +55,7 @@ function findFlex(ms = 2500, port = FIND) {
 class FlexLink extends EventEmitter {
   constructor({ host, port = TCP, vita = VITA }) {
     super();
-    Object.assign(this, { host: String(host || '').trim(), port, vita, seq: 0, waiting: new Map(), text: '', txCount: 0, lost: 0, left: [], rx: 0, tx: 0, seen: null, gotAudio: 0 });
+    Object.assign(this, { host: String(host || '').trim(), port, vita, seq: 0, waiting: new Map(), text: '', txCount: 0, lost: 0, left: [], rx: 0, tx: 0, iq: 0, seen: null, gotAudio: 0, gotBand: 0, packets: 0 });
     this.info = { canTx: true, rxRate: RATE, txRate: RATE };
   }
 
@@ -116,15 +116,18 @@ class FlexLink extends EventEmitter {
   }
   get udpPort() { return this.udp.address().port; }
   // A packet out to the radio lets most firewalls allow its answers back in.
-  nudge() { this._udp(Buffer.alloc(1)); }
+  // `both` also reaches the command port, where some radio software learns where to send its packets.
+  nudge(both) { this._udp(Buffer.alloc(1)); if (both && !this.done) this.udp.send(Buffer.alloc(1), this.port, this.host, () => {}); }
+  listen(id) { this.rx = id; this.seen = null; this.left = []; }
   _udp(b) { if (!this.done) this.udp.send(b, this.vita, this.host, () => {}); }
 
   // ---- packets --------------------------------------------------------------------
   _packet({ stream, kind, count, data }) {
+    this.packets++;
     if (kind === KIND.METER) {
       const m = []; for (let i = 0; i + 4 <= data.length; i += 4) m.push([data.readUInt16BE(i), data.readInt16BE(i + 2)]);
       this.emit('meters', m);
-    } else if (kind === KIND.FFT) this.emit('fft', stream, data);
+    } else if (kind >= KIND.IQ && kind < KIND.IQ + 4) { if (this.iq && stream === this.iq) { this.gotBand = Date.now(); this.emit('iq', data, 24000 << (kind - KIND.IQ)); } }
     else if ((kind === KIND.AUDIO || kind === KIND.AUDIO16) && this.rx && stream === this.rx) {
       const wide = kind === KIND.AUDIO, n = data.length / (wide ? 8 : 2) | 0;
       // Lost sound becomes silence, so digital voice keeps its time.

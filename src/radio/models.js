@@ -172,7 +172,7 @@ const ofTx = (field, [dec, enc], name = field) => part('transmit', field, dec, e
 const ofCw = (field, dec, enc, name = field) => part('transmit', field, dec, enc, (t) => `cw ${name} ${t}`);
 const FLEX_AGC = ['off', 'slow', 'med', 'fast'], ro = { ro: 1 };
 const FLEX = {
-  afGain: ofSlice('audio_level', pct), agcT: ofSlice('agc_threshold', pct), squelch: ofSlice('squelch_level', pct), nbLevel: ofSlice('nb_level', pct), nrLevel: ofSlice('nr_level', pct),
+  afGain: ofSlice('audio_level', pct), sdrSound: ofSlice('audio_mute', [(t) => (t === '1' ? 0 : 1), (v) => (v ? '0' : '1')]), agcT: ofSlice('agc_threshold', pct), squelch: ofSlice('squelch_level', pct), nbLevel: ofSlice('nb_level', pct), nrLevel: ofSlice('nr_level', pct),
   sql: ofSlice('squelch', flag), nb: ofSlice('nb', flag), nr: ofSlice('nr', flag), autoNotch: ofSlice('anf', flag), agc: ofSlice('agc_mode', [(t) => Math.max(0, FLEX_AGC.indexOf(t)), (v) => FLEX_AGC[v] || 'med']),
   rit: ofSlice('rit_on', flag), xit: ofSlice('xit_on', flag), ritOffset: part('slice', 'rit_freq', Number, (v) => String(Math.max(-9999, Math.min(9999, Math.round(v)))), (t, n) => `slice set ${n} rit_freq=${t} xit_freq=${t}`),
   dialLock: part('slice', 'lock', ...flag, (t, n) => `slice ${t === '1' ? 'lock' : 'unlock'} ${n}`),
@@ -183,11 +183,11 @@ const FLEX = {
 const flex = (id, name, w) => ({
   id, name, brand: 'FlexRadio', family: 'flex', link: 'lan', modes: ['LSB', 'USB', 'CW', 'RTTY', 'AM', 'FM'], bands: HF, fmin: 30000, fmax: 5.4e7, watts: w, poTicks: w > 100 ? [0, 50, 100, 200, 300, 400, 500] : WATTS[100],
   params: FLEX, agc: { opts: FLEX_AGC, off: 0, fast: 3, normal: 2 }, scope: { max: 200 },
-  controls: { ...Object.fromEntries(Object.keys(FLEX).filter((k) => !/Meter$/.test(k)).map((k) => [k, true])), agc: [['Off', 0], ['Slow', 1], ['Mid', 2], ['Fast', 3]], filter: [['Wide', 1], ['Normal', 2], ['Narrow', 3]], ant: [['ANT1', 0], ['ANT2', 1]], breakIn: [['Off', 0], ['On', 1]] },
+  controls: { ...Object.fromEntries(Object.keys(FLEX).filter((k) => !/Meter$/.test(k)).map((k) => [k, true])), agc: [['Off', 0], ['Slow', 1], ['Mid', 2], ['Fast', 3]], filter: [['Wide', 1], ['Normal', 2], ['Narrow', 3]], ant: [['ANT1', 0], ['ANT2', 1]], sdrSound: [['On', 1], ['Muted', 0]], breakIn: [['Off', 0], ['On', 1]] },
   // These readings already come in real units, so the scales only move them to a range from zero.
   gauges: [{ name: 'Level', key: 'lvlMeter', cal: 'lvl', unit: ' dB', from: -40, to: 10, ticks: [-40, -20, 0], red: 0, hold: true }, G.swr(), G.volts(10, 16, [10, 12, 14, 16]), G.temp()],
   cal: { s: [[0, -54], [54, 0], [114, 60]], po: [[0, 0], [w * 1.2, w * 1.2]], swr: [[0, 1], [200, 3], [900, 10]], lvl: [[0, -40], [60, 20]], vd: [[0, 0], [200, 20]], temp: [[0, 32], [100, 212]] },
-  setup: 'The radio and this computer must be on the same network. SmartSDR does not have to be running. On older radio software, close it first.'
+  setup: 'RigDeck works alongside SmartSDR. Open SmartSDR first and connect it to the radio. RigDeck then follows the slice you select there.'
 });
 
 const K59 = { main0: true, cat: { preamp: code('PA'), att: code('RA', 2), nb: code('NB'), nr: code('NR') }, controls: { preamp: [['Off', 0], ['On', 1]], att: [['Off', 0], ['12 dB', 1]], nb: [['Off', 0], ['1', 1], ['2', 2]], nr: [['Off', 0], ['1', 1], ['2', 2]] } };

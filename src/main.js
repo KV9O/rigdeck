@@ -80,7 +80,7 @@ function nrSlot() {
 const dspInfo = () => ({ rade, nr: settings.data.nr, strength: settings.data.nrStrength, nrAm: settings.data.nrAm, nrOn: dsp.c.slot >= 0, am: dsp.c.slot === AM, on: dsp.active });
 function plan() {
   if (!settings) return;
-  planCw(); planReport(); planCaptions();
+  planCw(); planReport(); planCaptions(); rig.hush(!!rade);
   const was = JSON.stringify(dspInfo());
   dsp.configure({ rxRate: rig.state.rxRate || 16000, txRate: rig.state.txRate || 8000, slot: nrSlot(), strength: settings.data.nrStrength, rade, call: goodCall(settings.data.call) ? settings.data.call : '' });
   if (JSON.stringify(dspInfo()) !== was || said !== was) send('dsp', dspInfo());
@@ -363,7 +363,6 @@ rig.on('audio', (pcm) => {
   } else if (!rig.state.ptt) keep(f, rig.state.rxRate);
 });
 rig.on('tx-audio', (pcm) => { if (!rig.state.simulated) send('tx-audio', pcm); });   // on to the radio's USB sound device
-rig.on('offline', () => { const r = rig.rig; if (r.model.family === 'flex' && !r.state.simulated && r.last) settings.save({ flexId: r.clientId || settings.data.flexId, flexLast: r.last }); });
 rig.on('scope', (s) => send('scope', s));
 rig.on('notice', (t) => send('notice', t));
 let reach = '';
@@ -472,7 +471,7 @@ const api = {
     diag.begin(model.name);
     rig.txLimitMs = s.txLimitMin * 60000;
     if (model.link === 'usb') rig.connect(model.id, { path: p.path, baud: p.baud });
-    else if (model.family === 'flex') rig.connect(model.id, { host: p.host, id: s.flexId, last: s.flexLast });
+    else if (model.family === 'flex') rig.connect(model.id, { host: p.host });
     else if (p.host) rig.connect(model.id, { host: p.host, port: p.port, username: p.username, password: form.password || settings.getPassword(), rxRate: s.rxRate, txRate: s.txRate });
     return settings.forUi();
   },
