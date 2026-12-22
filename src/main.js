@@ -19,12 +19,14 @@ const { Stations, goodCall, base } = require('./freedv');
 const { Cw } = require('./cw/cw');
 const { Captions } = require('./speech/captions');
 const { ModelStore, SECOND, LANGUAGE } = require('./speech/model');
+const { findFlex } = require('./radio/flex-link');
+const { SimFlex } = require('./sim/flex');
 const { isCall } = require('./speech/calls');
 const { wpmOf, rawOf, sendMs } = require('./cw/morse');
 
 const UI = path.join(__dirname, '..', 'renderer');
 const MAC = process.platform === 'darwin';
-let win, settings, sim, pacer, pacerFor = null, awake = null, quitting = false;
+let win, settings, sim, flexSim, pacer, pacerFor = null, awake = null, quitting = false;
 const rig = new Station();
 const tci = new TciServer(rig);
 const diag = new Recorder(rig);
@@ -361,6 +363,7 @@ rig.on('audio', (pcm) => {
   } else if (!rig.state.ptt) keep(f, rig.state.rxRate);
 });
 rig.on('tx-audio', (pcm) => { if (!rig.state.simulated) send('tx-audio', pcm); });   // on to the radio's USB sound device
+rig.on('offline', () => { const r = rig.rig; if (r.model.family === 'flex' && !r.state.simulated && r.last) settings.save({ flexId: r.clientId || settings.data.flexId, flexLast: r.last }); });
 rig.on('scope', (s) => send('scope', s));
 rig.on('notice', (t) => send('notice', t));
 let reach = '';
@@ -450,6 +453,7 @@ const api = {
   agree: () => { settings.save({ agreed: new Date().toISOString() }); return settings.forUi(); },
   understand(id) { settings.save({ understood: { ...settings.data.understood, [id]: new Date().toISOString() } }); return settings.forUi(); },
   quit: () => app.quit(),
+  findFlex: () => (rig.online ? [] : findFlex().catch(() => [])),
   ports: () => listPorts().catch(() => []),
   // `form` is either the id of a saved radio, or a form to save first.
   saveRadio: (form) => { settings.saveProfile(form); return settings.forUi(); },
@@ -468,6 +472,7 @@ const api = {
     diag.begin(model.name);
     rig.txLimitMs = s.txLimitMin * 60000;
     if (model.link === 'usb') rig.connect(model.id, { path: p.path, baud: p.baud });
+    else if (model.family === 'flex') rig.connect(model.id, { host: p.host, id: s.flexId, last: s.flexLast });
     else if (p.host) rig.connect(model.id, { host: p.host, port: p.port, username: p.username, password: form.password || settings.getPassword(), rxRate: s.rxRate, txRate: s.txRate });
     return settings.forUi();
   },
@@ -481,6 +486,12 @@ const api = {
       rig.connect(model.id, { path: 'simulated', Port: pretend.Port });
       const link = rig.lan;
       pretend.onAudio = (pcm) => link.pushAudio(pcm);
+      rig.patch({ simulated: true });
+      return;
+    }
+    if (model.family === 'flex') {
+      flexSim?.stop(); flexSim = new SimFlex({ model });
+      rig.connect(model.id, await flexSim.start());
       rig.patch({ simulated: true });
       return;
     }

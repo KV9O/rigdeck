@@ -118,10 +118,11 @@
     </div>
     <div id="cLan" class="stack">
     <div class="pair"><label>Radio address<input id="cHost" placeholder="192.168.1.77" spellcheck="false" required></label>
-    <label class="narrow">Control port<input id="cPort" inputmode="numeric" value="50001"></label></div>
-    <div class="pair"><label>Network user ID<input id="cUser" maxlength="16" spellcheck="false"></label>
+    <label class="narrow" data-login>Control port<input id="cPort" inputmode="numeric" value="50001"></label></div>
+    <div id="cFound" class="keys" role="group" aria-label="Radios found on your network" hidden></div>
+    <div class="pair" data-login><label>Network user ID<input id="cUser" maxlength="16" spellcheck="false"></label>
     <label>Password<input id="cPass" type="password" maxlength="16"></label></div>
-    <label class="check"><input type="checkbox" id="cRemember"><span>Remember the password on this computer</span></label>
+    <label class="check" data-login><input type="checkbox" id="cRemember"><span>Remember the password on this computer</span></label>
     </div>
     </div>
     <div class="go"><button type="submit" class="solid" id="cGo">Connect</button><button type="button" class="plain" id="cSave">Save</button><button type="button" class="plain" id="cCancel">Cancel</button><button type="button" class="plain" id="cSim">Try it without a radio</button></div>

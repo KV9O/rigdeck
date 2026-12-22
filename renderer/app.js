@@ -233,7 +233,7 @@ $('tab-rx').replaceChildren(
     nrPickAm = choiceOf('AI filter', [['Off', 0], ['Voice', 1], ['Broadcast', 2]], amKind, (v) => setNoise(cfg.nr, cfg.nrStrength, v)), strengthControl(), nrHint),
   ...(amPart = part('AM sound', choiceOf('Steady volume', [['Off', 0], ['Gentle', 1], ['Strong', 2]], () => cfg.amLevel || 0, (v) => saveAm({ amLevel: v })), warmthControl(), amChart(),
     el('p', { textContent: 'Steady volume evens out fading. Warmth adds fuller bass and a little width. Only what you hear changes.' }))),
-  ...part('Receiver', knob('afGain', 'AF gain'), knob('rfGain', 'RF gain'), knob('squelch', 'Squelch'),
+  ...part('Receiver', knob('afGain', 'AF gain'), knob('rfGain', 'RF gain'), knob('agcT', 'AGC level'), pairOf('squelch', 'Squelch', 'sql'),
     opts('preamp', 'Preamp'), opts('att', 'Attenuator'), opts('agc', 'AGC'), opts('ant', 'Antenna', null, (v) => rig('setAntenna', v, S.rxAnt))),
   ...part('Filter', has('pbtIn') && passband(), opts('filter', 'Filter', [['1', 1], ['2', 2], ['3', 3]], (v) => rig('setMode', mode(), v)),
     has('filterWidth') && widthControl(), knob('pbtIn', 'Inner PBT', signed), knob('pbtOut', 'Outer PBT', signed),
@@ -244,12 +244,12 @@ $('tab-rx').replaceChildren(
 );
 const usb = M.link === 'usb', hint = (t) => el('p', { textContent: t });
 $('tab-tx').replaceChildren(
-  ...part('', knob('rfPower', 'RF power', M.family === 'civ' ? undefined : watts), knob('micGain', 'Mic gain'), knob('drive', 'Drive'),
+  ...part('', knob('rfPower', 'RF power', ['civ', 'flex'].includes(M.family) ? undefined : watts), knob('micGain', 'Mic gain'), knob('drive', 'Drive'),
     has('tuner') && choice('tuner', 'Tuner', [['Off', 0], ['On', 1]]), opts('txWidth', 'Bandwidth', [['Wide', 0], ['Mid', 1], ['Narrow', 2]])),
   ...part('Processing', pairOf('compLevel', 'Compressor', 'comp'), pairOf('moniGain', 'Monitor', 'monitor'), pairOf('voxGain', 'VOX', 'vox'), knob('antiVox', 'Anti-VOX')),
   ...part('Audio from', opts('modOff', 'Voice'), opts('modData1', 'Data mode'), knob('lanModLevel', 'Net level'), knob('usbModLevel', 'USB level'),
     M.family === 'yaesu' ? hint('Data sends this computer\'s audio. In plain voice modes the radio uses its own microphone unless its menu says otherwise.')
-      : M.family === 'kenwood' ? hint('With Microphone on, the radio sends this computer\'s sound. With it off, the radio sends its own microphone.')
+      : ['kenwood', 'flex'].includes(M.family) ? hint('With Microphone on, the radio sends this computer\'s sound. With it off, the radio sends its own microphone.')
         : hint(usb ? 'These change the radio\'s own menu and stay set. USB is this computer or a TCI program. Choose Mic to go back to the microphone on the radio.'
           : 'These change the radio\'s own menu and stay set. Net is this computer or a TCI program. S/P is the digital audio input, and Both is Mic plus ACC. Choose Mic to go back to the microphone on the radio.'))
 );
@@ -966,6 +966,23 @@ $('wQuit').onclick = () => R.call('quit');
 $('welcome').oncancel = (e) => e.preventDefault();
 $('welcome').onclose = () => { if (!cfg.agreed) $('welcome').showModal(); };
 $('cModel').onchange = () => { blank = true; paintForm(); };
+// A FlexRadio announces itself on the network, so nobody has to know its address.
+let looking = false, lookedAt = 0;
+async function lookForFlex() {
+  if (looking || online() || Date.now() - lookedAt < 4000) return;
+  looking = true;
+  const box = $('cFound'), say = (t) => { if (!box.querySelector('button')) { box.hidden = false; box.replaceChildren(el('p', { textContent: t })); } };
+  say('Looking for radios on your network…');
+  const list = await R.call('findFlex').catch(() => []);
+  looking = false; lookedAt = Date.now();
+  if (editing === null || picked().family !== 'flex') return;
+  if (!list.length) { box.replaceChildren(); return say('No radio found by itself. Type its address above.'); }
+  if (list.length === 1 && !$('cHost').value) $('cHost').value = list[0].host;
+  const mark = () => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.host === $('cHost').value));
+  box.hidden = false;
+  box.replaceChildren(...list.map((r) => { const b = el('button', { type: 'button', textContent: [r.model, r.name].filter(Boolean).join(', '), title: r.host, onclick: () => { $('cHost').value = r.host; mark(); } }); b.dataset.host = r.host; return b; }));
+  mark();
+}
 async function paintForm() {
   const list = editing === null, m = picked(), usb = m.link === 'usb', first = !cfg.profiles.length, r = cfg.profiles.find((p) => p.id === editing && p.model === m.id) || {};
   $('cList').hidden = !list; $('cForm').hidden = list; $('cSim').hidden = !list && !first; $('cSave').hidden = list || first; $('cCancel').hidden = (list || first) && S.link !== 'connecting';
@@ -976,6 +993,9 @@ async function paintForm() {
   $('cTested').hidden = m.tested === 'all';
   $('cTested').textContent = m.tested === 'receive' ? 'Receiving has been tested on this radio. Transmitting has not: start with a dummy load and low power.'
     : 'Nobody has tested RigDeck on this radio yet. Start with a dummy load and low power, and please send feedback.';
+  const flex = m.family === 'flex';
+  document.querySelectorAll('#cLan [data-login]').forEach((n) => { n.hidden = flex; });
+  if (list || !flex) $('cFound').hidden = true; else lookForFlex();
   if (list) { $('cHint').textContent = ''; paintCards(await R.call('ports')); return; }
   if (!usb) return;
   if (blank) { blank = false; $('cBaud').value = r.baud || m.baud; for (const id of ['cPath', 'cFrom', 'cTo']) $(id).replaceChildren(); }
@@ -1001,7 +1021,7 @@ track($('link'), ['link', 'linkText', 'rtt', 'lost', 'simulated', 'radioName', '
   const on = online();
   document.body.classList.toggle('offline', !on);
   $('radioName').textContent = on ? S.radioName : 'RigDeck';
-  $('link').textContent = on ? (S.simulated ? 'Simulated radio, nothing is on the air' : `Connected${S.rtt != null ? ', ' + S.rtt + ' ms' : ''}${S.lost ? ', ' + S.lost + ' packets resent' : ''}`) : S.link === 'connecting' ? S.linkText : 'Not connected';
+  $('link').textContent = on ? (S.simulated ? 'Simulated radio, nothing is on the air' : `Connected${S.rtt != null ? ', ' + S.rtt + ' ms' : ''}${S.lost ? `, ${S.lost} packets ${M?.family === 'flex' ? 'lost' : 'resent'}` : ''}`) : S.link === 'connecting' ? S.linkText : 'Not connected';
   const bad = S.link === 'failed';
   $('why').hidden = !bad; $('why').textContent = bad ? S.linkText : '';
   for (const id of ['cGo', 'cSim', 'cSave', 'cAdd', 'cEdit', 'cRemove']) $(id).disabled = S.link === 'connecting';
@@ -1285,7 +1305,7 @@ $('rSave').onclick = async () => {
   $('rOut').textContent = !r ? '' : r.error || `Saved as ${r.saved}. Now send that file to whoever gave you RigDeck.`;
 };
 $('openSettings').onclick = () => {
-  document.querySelectorAll('#settings [data-lan]').forEach((n) => { n.hidden = (online() ? M : picked()).link !== 'lan'; });
+  document.querySelectorAll('#settings [data-lan]').forEach((n) => { n.hidden = ((m) => m.link !== 'lan' || m.family === 'flex')(online() ? M : picked()); });
   document.querySelectorAll('#settings [data-7700]').forEach((n) => { n.hidden = (online() ? M : picked()).id !== 'ic7700'; });
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
@@ -1472,7 +1492,7 @@ const clock = () => { $('utc').textContent = new Date().toISOString().slice(11, 
 const h = await R.call('hello');
 Object.assign(S, h.state); cfg = h.settings;
 const models = h.models;
-for (const brand of ['Icom', 'Yaesu', 'Kenwood']) { const g = el('optgroup', { label: brand }, ...models.filter((m) => m.brand === brand).map((m) => el('option', { value: m.id, textContent: `${brand} ${m.name}${{ all: '', receive: ' (receive tested)' }[m.tested] ?? ' (untested)'}` }))); $('cModel').append(g); }
+for (const brand of ['Icom', 'Yaesu', 'Kenwood', 'FlexRadio']) { const g = el('optgroup', { label: brand }, ...models.filter((m) => m.brand === brand).map((m) => el('option', { value: m.id, textContent: `${brand === 'FlexRadio' ? '' : brand + ' '}${m.name}${{ all: '', receive: ' (receive tested)' }[m.tested] ?? ' (untested)'}` }))); $('cModel').append(g); }
 $('ver').textContent = h.version;
 build();
 setTimeout(listDevices, 1500);

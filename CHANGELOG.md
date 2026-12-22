@@ -2,6 +2,11 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## Next version (not released yet)
+
+- **FlexRadio.** FLEX-6000 and 8000 series and Aurora, over your network. RigDeck finds the radio by itself, and SmartSDR does not have to be running. Tuning, modes, band scope, meters, split, CW, sound both ways, RADE and TCI all work with it. It has only been tested against a simulated Flex, so start with a dummy load and low power.
+- **The map keeps your continent in view.** Zooming in now works like a magnifying lens: the middle grows while the land around you stays in sight, drawn closer together toward the edge.
+
 ## [0.10.4](https://github.com/KV9O/rigdeck/releases/tag/v0.10.4) (December 21, 2026)
 
 - **RADE sends your whole last word.** Letting go of Transmit could cut off up to a tenth of a second of speech on V1, less on V2.

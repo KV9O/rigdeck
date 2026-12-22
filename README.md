@@ -2,7 +2,7 @@
 
 ## FreeDV and TCI for the radio you already own
 
-**RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu and Kenwood radios.** One window on your computer, a USB cable or your network, and no extra box to buy. It also adds live captions with translation, an AI CW reader, AI noise reduction and recording. See the [supported radios](#radios).
+**RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. It also adds live captions with translation, an AI CW reader, AI noise reduction and recording. See the [supported radios](#radios).
 
 KV9O
 
@@ -57,6 +57,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 | USB, Icom | IC-705, IC-7100, IC-7200, IC-7300, IC-7300MK2, IC-7600, IC-7610, IC-7760, IC-7850 / 7851, IC-9100, IC-9700 | Not yet |
 | USB, Yaesu | FT-991 / 991A, FT-710, FTDX10, FTDX101D, FTDX101MP | Not yet |
 | USB, Kenwood | TS-590S, TS-590SG, TS-890S, TS-990S | Not yet |
+| Network, FlexRadio | FLEX-6000 and 8000 series, Aurora | Not yet |
 
 The radio menu marks these too. RigDeck asks you to accept a short warning the first time you connect to an untested radio.
 
@@ -124,6 +125,16 @@ Captions are made on your computer. What you hear is not sent anywhere, and the 
 Your settings stay on your computer. Network passwords are stored encrypted by Windows or the Mac keychain, and only if you choose to remember them.
 
 Icom's network connection only scrambles the password and does not encrypt the audio, so anyone on the same network could read them. Use it on a network you trust.
+
+## Connect a FlexRadio
+
+1. Switch the radio on, with it and this computer on the same network.
+2. Choose FlexRadio in the radio menu. RigDeck lists the radios it finds on the network. If yours is missing, type its address.
+3. Press Connect. There is no password, cable or sound device to set up.
+
+SmartSDR does not have to be running. RigDeck joins as a station of its own and opens its own receiver. On newer radio software it can run beside SmartSDR; on older software, close SmartSDR first. VFO A and B share one receiver, and split opens a second one until you turn it off. If no sound arrives, allow RigDeck through this computer's firewall.
+
+This has only been tested against a simulated Flex. Connecting over the internet (SmartLink), two receivers at once, 2 m on the FLEX-6700 and SmartSDR's own noise filters are not included.
 
 ## Connect a USB radio
 
@@ -313,4 +324,4 @@ npm run dist:mac
 
 RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.4-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
-Commands and meter scales come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood or Expert Electronics.
+The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics.

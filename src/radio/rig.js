@@ -48,12 +48,12 @@ class Rig extends EventEmitter {
     this.reset();
     this.emit('change', this.state);
     const md = this.model;
-    const lan = this.lan = opts.link || (md.link === 'lan' ? new IcomLan(opts) : new UsbLink({ path: opts.path, baud: opts.baud || md.baud, stopBits: md.stopBits, rts: md.rts, Port: opts.Port }));
+    const lan = this.lan = opts.link || this._link(opts);
     this.patch({ link: 'connecting', linkText: 'Connecting' });
     lan.on('state', (t) => this.patch({ linkText: t }));
     lan.on('connected', async (info) => {
       this.addr = info.civ || md.civ;
-      if (md.link === 'usb') {
+      if (md.link === 'usb' || md.family === 'flex') {
         // An open port proves nothing; make sure the right radio is on it.
         this.patch({ linkText: 'Looking for the radio' });
         const wrong = await this._hello();
@@ -75,6 +75,11 @@ class Rig extends EventEmitter {
       this.emit('offline', info);
     });
     lan.connect().catch((e) => lan._fail(e.message));
+  }
+
+  _link(opts) {
+    const md = this.model;
+    return md.link === 'lan' ? new IcomLan(opts) : new UsbLink({ path: opts.path, baud: opts.baud || md.baud, stopBits: md.stopBits, rts: md.rts, Port: opts.Port });
   }
 
   disconnect() {

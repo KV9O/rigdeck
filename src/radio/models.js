@@ -163,6 +163,33 @@ function kenwood(id, name, o) {
     setup: 'Match the speed here to the radio\'s USB baud rate menu. Computer audio goes out when a program or this app\'s microphone button starts the transmission.'
   };
 }
+// ---------- FlexRadio: named settings the radio reports by itself ----------
+// Where each lives in the radio's reports, and the command that changes it.
+const part = (on, field, dec, enc, cmd) => ({ on, field, dec, enc, cmd });
+const pct = [(t) => Math.min(255, Math.round(+t * 2.55)), (v) => String(Math.round(Math.max(0, Math.min(255, v)) / 2.55))], flag = [(t) => t === '1', (v) => (v ? '1' : '0')];
+const ofSlice = (field, [dec, enc], name = field) => part('slice', field, dec, enc, (t, n) => `slice set ${n} ${name}=${t}`);
+const ofTx = (field, [dec, enc], name = field) => part('transmit', field, dec, enc, (t) => `transmit set ${name}=${t}`);
+const ofCw = (field, dec, enc, name = field) => part('transmit', field, dec, enc, (t) => `cw ${name} ${t}`);
+const FLEX_AGC = ['off', 'slow', 'med', 'fast'], ro = { ro: 1 };
+const FLEX = {
+  afGain: ofSlice('audio_level', pct), agcT: ofSlice('agc_threshold', pct), squelch: ofSlice('squelch_level', pct), nbLevel: ofSlice('nb_level', pct), nrLevel: ofSlice('nr_level', pct),
+  sql: ofSlice('squelch', flag), nb: ofSlice('nb', flag), nr: ofSlice('nr', flag), autoNotch: ofSlice('anf', flag), agc: ofSlice('agc_mode', [(t) => Math.max(0, FLEX_AGC.indexOf(t)), (v) => FLEX_AGC[v] || 'med']),
+  rit: ofSlice('rit_on', flag), xit: ofSlice('xit_on', flag), ritOffset: part('slice', 'rit_freq', Number, (v) => String(Math.max(-9999, Math.min(9999, Math.round(v)))), (t, n) => `slice set ${n} rit_freq=${t} xit_freq=${t}`),
+  dialLock: part('slice', 'lock', ...flag, (t, n) => `slice ${t === '1' ? 'lock' : 'unlock'} ${n}`),
+  rfPower: ofTx('rfpower', pct), micGain: ofTx('mic_level', pct, 'miclevel'), comp: ofTx('speech_processor_enable', flag), vox: ofTx('vox_enable', flag), voxGain: ofTx('vox_level', pct), monitor: ofTx('sb_monitor', flag, 'mon'), moniGain: ofTx('mon_gain_sb', pct),
+  keySpeed: ofCw('speed', (t) => Math.max(0, Math.min(255, (+t - 6) / 42 * 255)), (v) => String(Math.round(6 + v / 255 * 42)), 'wpm'), cwPitch: ofCw('pitch', (t) => Math.max(0, Math.min(255, (+t - 300) / 600 * 255)), (v) => String(Math.round((300 + v / 255 * 600) / 10) * 10)), breakIn: ofCw('break_in', (t) => +t, (v) => (v ? '1' : '0')),
+  tuner: ro, split: ro, sMeter: ro, poMeter: ro, swrMeter: ro, vdMeter: ro, tempMeter: ro, lvlMeter: ro
+};
+const flex = (id, name, w) => ({
+  id, name, brand: 'FlexRadio', family: 'flex', link: 'lan', modes: ['LSB', 'USB', 'CW', 'RTTY', 'AM', 'FM'], bands: HF, fmin: 30000, fmax: 5.4e7, watts: w, poTicks: w > 100 ? [0, 50, 100, 200, 300, 400, 500] : WATTS[100],
+  params: FLEX, agc: { opts: FLEX_AGC, off: 0, fast: 3, normal: 2 }, scope: { max: 200 },
+  controls: { ...Object.fromEntries(Object.keys(FLEX).filter((k) => !/Meter$/.test(k)).map((k) => [k, true])), agc: [['Off', 0], ['Slow', 1], ['Mid', 2], ['Fast', 3]], filter: [['Wide', 1], ['Normal', 2], ['Narrow', 3]], ant: [['ANT1', 0], ['ANT2', 1]], breakIn: [['Off', 0], ['On', 1]] },
+  // These readings already come in real units, so the scales only move them to a range from zero.
+  gauges: [{ name: 'Level', key: 'lvlMeter', cal: 'lvl', unit: ' dB', from: -40, to: 10, ticks: [-40, -20, 0], red: 0, hold: true }, G.swr(), G.volts(10, 16, [10, 12, 14, 16]), G.temp()],
+  cal: { s: [[0, -54], [54, 0], [114, 60]], po: [[0, 0], [w * 1.2, w * 1.2]], swr: [[0, 1], [200, 3], [900, 10]], lvl: [[0, -40], [60, 20]], vd: [[0, 0], [200, 20]], temp: [[0, 32], [100, 212]] },
+  setup: 'The radio and this computer must be on the same network. SmartSDR does not have to be running. On older radio software, close it first.'
+});
+
 const K59 = { main0: true, cat: { preamp: code('PA'), att: code('RA', 2), nb: code('NB'), nr: code('NR') }, controls: { preamp: [['Off', 0], ['On', 1]], att: [['Off', 0], ['12 dB', 1]], nb: [['Off', 0], ['1', 1], ['2', 2]], nr: [['Off', 0], ['1', 1], ['2', 2]] } };
 const KAGC = [['Off', 0], ['Slow', 1], ['Mid', 2], ['Fast', 3]];
 
@@ -197,7 +224,9 @@ const LIST = [
   kenwood('ts590s', 'TS-590S', { ...K59, ids: ['021'] }),
   kenwood('ts590sg', 'TS-590SG', { ...K59, ids: ['023'], cat: { ...K59.cat, agc: code('GC') }, controls: { ...K59.controls, agc: KAGC } }),
   kenwood('ts890s', 'TS-890S', { ids: ['024'], om: true, tb: true, cat: { preamp: code('PA'), att: code('RA'), agc: code('GC'), nr: code('NR') }, controls: { agc: KAGC, preamp: PRE, att: [['Off', 0], ['6', 1], ['12', 2], ['18 dB', 3]], nr: [['Off', 0], ['1', 1], ['2', 2]] } }),
-  kenwood('ts990s', 'TS-990S', { ids: ['022'], om: true, noPsk: true, tb: true, fr: false, main0: true, watts: 200, supply: 50, cat: {}, cal: { swr: SWR.ts990, po: [[0, 0], [70, 200]] } })
+  kenwood('ts990s', 'TS-990S', { ids: ['022'], om: true, noPsk: true, tb: true, fr: false, main0: true, watts: 200, supply: 50, cat: {}, cal: { swr: SWR.ts990, po: [[0, 0], [70, 200]] } }),
+  flex('flex6000', 'FLEX-6000 / 8000', 100),
+  flex('flexaurora', 'Aurora', 500)
 ].flatMap((m) => {
   if (!NET[m.id]) return [m];
   return [{ ...m, setup: `${m.setup} To connect without a cable, choose ${m.name} by ${NET[m.id][0]} in the list above.` }, byNet(m, ...NET[m.id])];

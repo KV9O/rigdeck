@@ -300,7 +300,7 @@ test('the check for unlisted meter readings only reads, and reports what answers
   await rig.setPtt(false, 'app');
 });
 
-for (const m of LIST.filter((x) => x.link === 'lan' && x.id !== 'ic7700')) test(`${m.name}: signs in, tunes, hears, shows its scope and keys`, async (t) => {
+for (const m of LIST.filter((x) => x.link === 'lan' && x.family === 'civ' && x.id !== 'ic7700')) test(`${m.name}: signs in, tunes, hears, shows its scope and keys`, async (t) => {
   const sim = new SimRadio({ model: m }), port = await sim.start(), rig = new Rig(m); let heard = 0, sweep = null;
   t.after(async () => { rig.disconnect(); await sleep(900); sim.stop(); });
   rig.on('audio', (b) => { heard += b.length; }); rig.on('scope', (s) => { sweep = s; });

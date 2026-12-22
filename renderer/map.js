@@ -1,7 +1,7 @@
 // The RADE map: the world seen from your station. Directions are true headings and distances are
 // squeezed toward the edge, so neighbours and the far side of the world both have room.
 // Everything is drawn here from land.json; no map service is asked for anything.
-const RAD = Math.PI / 180, HALF = 20015, TAU = 2 * Math.PI;
+const RAD = Math.PI / 180, HALF = 20015, NEAR = 400, TAU = 2 * Math.PI;
 const HERE = '#8fc7ff';      // on your frequency; the same blue as --here in app.css
 const wrap = (d) => ((d + 540) % 360) - 180;
 export function place(grid) {
@@ -38,17 +38,18 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
   let home = { lat: 35, lon: -45 }, own = false, reach = HALF, aim = HALF, hand = false, glide = null, hover = null, rolling = null, base = null, key = '', dots = [], state = { stations: [], picked: null }, frame = 0, last = 0;
 
   const geo = () => { const w = canvas.clientWidth, h = canvas.clientHeight, R = Math.max(40, Math.min(w, h) / 2 - 8); return { w, h, R, cx: w > 620 ? Math.max(w / 2, R + 236 > w - R ? w - R - 12 : w / 2) : w / 2, cy: h / 2 }; };
-  // `reach` is the distance shown at the rim. The squeeze goes with it, so every zoom has the same shape.
-  const EDGE = Math.asinh(8), radius = (km, R) => R * Math.asinh(km * 8 / reach) / EDGE;
+  // Zooming works like a lens: what lies within `reach` grows in the middle, while the rim draws in far more
+  // slowly and never closer than RIM km, so the continent around you always stays in sight.
+  const RIM = 6000, rim = () => HALF * (reach / HALF) ** (Math.log(RIM / HALF) / Math.log(NEAR / HALF)), edge = () => Math.asinh(8 * rim() / reach), radius = (km, R) => R * Math.asinh(km * 8 / reach) / edge();
   const xy = (p, g) => { const d = way(home, p), r = radius(d.km, g.R), a = d.deg * RAD; return [g.cx + r * Math.sin(a), g.cy - r * Math.cos(a), r]; };
 
   function paintBase(g, rough) {
     const dpr = devicePixelRatio, size = Math.round(2 * g.R * dpr), n = Math.min(rough ? 300 : 900, size), c = new OffscreenCanvas(n, n), x = c.getContext('2d'), im = x.createImageData(n, n), o = im.data;
-    const p = home.lat * RAD, sp = Math.sin(p), cp = Math.cos(p), s = sun(Date.now()), ss = Math.sin(s.lat * RAD), cs = Math.cos(s.lat * RAD);
+    const E = edge(), p = home.lat * RAD, sp = Math.sin(p), cp = Math.cos(p), s = sun(Date.now()), ss = Math.sin(s.lat * RAD), cs = Math.cos(s.lat * RAD);
     for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 4) {
       const u = (i + 0.5) / n * 2 - 1, v = 1 - (j + 0.5) / n * 2, r = Math.hypot(u, v);
       if (r >= 1) continue;
-      const d = Math.min(Math.PI, reach / 8 * Math.sinh(r * EDGE) / 6371), sd = Math.sin(d), cd = Math.cos(d), cb = r ? v / r : 1, sb = r ? u / r : 0;
+      const d = Math.min(Math.PI, reach / 8 * Math.sinh(r * E) / 6371), sd = Math.sin(d), cd = Math.cos(d), cb = r ? v / r : 1, sb = r ? u / r : 0;
       const sl = Math.max(-1, Math.min(1, sp * cd + cp * sd * cb)), lat = Math.asin(sl), lon = home.lon * RAD + Math.atan2(sb * sd * cp, cd - sp * sl);
       const fx = ((((lon / TAU + 0.5) % 1) + 1) % 1) * W - 0.5, fy = Math.max(0, Math.min(H - 1.001, (0.5 - lat / Math.PI) * H - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0, a = (x0 + W) % W, b = (x0 + 1) % W;
       const m = ((mask[y0 * W + a] * (1 - ax) + mask[y0 * W + b] * ax) * (1 - ay) + (mask[y0 * W + W + a] * (1 - ax) + mask[y0 * W + W + b] * ax) * ay) / 255;
@@ -128,13 +129,13 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
       c.fillStyle = '#26292bf5'; c.strokeStyle = '#ffffff40'; c.lineWidth = 1; c.beginPath(); c.roundRect(X, y, wide, 24, 4); c.fill(); c.stroke();
       c.fillStyle = '#fff'; c.fillText(o.s.call, X + 8, y + 16); if (b) { c.fillStyle = '#93c9ba'; c.fillText(o.s.far, X + 17 + a, y + 16); }
     }
-    canvas.dataset.reach = Math.round(reach); if (glide) again(); else if (busy) frame = setTimeout(() => requestAnimationFrame(draw), 33);
+    canvas.dataset.reach = Math.round(reach); canvas.dataset.rim = Math.round(rim()); if (glide) again(); else if (busy) frame = setTimeout(() => requestAnimationFrame(draw), 33);
   }
   const rank = (s) => (s.id === state.picked ? 5 : s.mine?.live ? 4 : s.heard?.live ? 4 : s.tx ? 3 : s.mine || s.heard || s.here ? 2 : 0);
   const again = () => { if (!frame) { frame = 1; requestAnimationFrame(draw); } };
   const go = (km) => { aim = km; if (Math.abs(Math.log(km / reach)) < 0.01) return again(); if (still.matches || !canvas.offsetParent) { reach = km; glide = null; } else glide = { from: reach, to: km, t: performance.now() }; again(); };
   const byHand = (on) => { if (hand !== on) { hand = on; onHand?.(on); } };
-  const zoom = (k) => { byHand(true); glide = null; reach = aim = Math.max(150, Math.min(HALF, reach * k)); clearTimeout(rolling); rolling = setTimeout(() => { rolling = null; again(); }, 160); again(); };
+  const zoom = (k) => { byHand(true); glide = null; reach = aim = Math.max(NEAR, Math.min(HALF, reach * k)); clearTimeout(rolling); rolling = setTimeout(() => { rolling = null; again(); }, 160); again(); };
   // Close in on the stations that matter now: those who hear you or whom you hear, or else those on your frequency,
   // or else everyone. Without a contact a few far ones may wait on the rim, so that they don't keep the rest in a heap.
   const follow = () => {

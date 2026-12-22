@@ -17,6 +17,7 @@ const DEFAULTS = {
   nrAm: -1,                     // in AM mode: off, voice, broadcast; -1 follows `nr`
   amLevel: 0, amWarmth: 0,      // AM listening: steady volume off, gentle, strong; warmth 0 to 100
   txLimitMin: 3, spaceTalk: false, step: 100,
+  flexId: '', flexLast: '',     // the name a FlexRadio knows us by, and where we last were on it
   agreed: '', understood: {}     // when the warnings were accepted; `understood` is per radio
 };
 const WHEN = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
@@ -36,6 +37,7 @@ function cleanProfile(p) {
 }
 const CHECK = {
   agreed: (v) => v === '' || WHEN.test(v), understood: (v) => v !== null && !Array.isArray(v),
+  flexId: (v) => /^([0-9A-Fa-f-]{36})?$/.test(v), flexLast: (v) => /^(\d{4,10}\|[A-Z]{2,5}\|[01]\|ANT[12])?$/.test(v),
   call: (v) => /^[A-Z0-9/]{0,12}$/.test(v), grid: (v) => /^([A-R]{2}\d\d([A-X]{2})?)?$/.test(v),
   model: (v) => Object.hasOwn(MODELS, v), rigs: (v) => v !== null && !Array.isArray(v),
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
