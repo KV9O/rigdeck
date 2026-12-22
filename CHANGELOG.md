@@ -5,7 +5,7 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 ## [0.10.4](https://github.com/KV9O/rigdeck/releases/tag/v0.10.4) (December 21, 2026)
 
 - **RADE sends your whole last word.** Letting go of Transmit could cut off up to a tenth of a second of speech on V1, less on V2.
-- **Quieter fades with RADE.** When a station sinks into the noise, the receiver used to go on babbling. RigDeck now turns the voice down while the signal is gone and back up as it returns. Weak stations that can still be read are left alone.
+- **Quieter fades with RADE.** When a station sinks into the noise, the receiver used to go on babbling. RigDeck now turns the voice down while the signal is gone and back up as it returns. Weak stations that can still be read are nearly always left alone.
 
 Both work with every other RADE station: the signal itself is unchanged.
 
