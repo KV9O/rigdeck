@@ -311,3 +311,36 @@ for (const m of LIST.filter((x) => x.link === 'lan' && x.id !== 'ic7700')) test(
   assert.ok(m.controls.modOff.some(([n, v]) => /LAN/.test(n) && v === m.netSrc), 'transmit sound can come from the network');
   assert.equal(await rig.setPtt(true, 'app'), true); assert.equal(sim.keyed, true); await rig.setPtt(false, 'app'); assert.equal(sim.keyed, false);
 });
+
+test('letting go while the press still waits for its VFO never leaves the radio keyed', async (t) => {
+  const { sim, rig } = await setup(t);
+  await ready(rig);
+  rig.busyVfo = true;
+  const on = rig.setPtt(true, 'app'); await sleep(20);
+  const off = rig.setPtt(false, 'app'); await off;
+  rig.busyVfo = false;
+  assert.equal(await on, false); await sleep(300);
+  assert.ok(!sim.keyed); assert.equal(rig.state.ptt, false);
+  // Another program letting go does not cancel this one's press.
+  rig.busyVfo = true;
+  const mine = rig.setPtt(true, 'tci:1'); await sleep(20); await rig.setPtt(false, 'tci:2'); rig.busyVfo = false;
+  assert.equal(await mine, true); assert.ok(sim.keyed); await rig.setPtt(false, 'tci:1'); assert.ok(!sim.keyed);
+});
+
+test('TCI: the next radio may use another audio rate, a quick restart leaves nothing running, and Morse stops with the permission', async () => {
+  const rig = new (require('node:events'))(); let stopped = 0, keyed = 0;
+  Object.assign(rig, { state: { rxRate: 16000 }, model: LIST[0], setPtt: async (on) => { keyed = on; await sleep(20); return true; }, sendCw() {}, stopCw() { stopped++; } });
+  const tci = new TciServer(rig); tci.allowTx = true;
+  let frames = 0, chrono = 0;
+  const c = { id: 1, rx: true, tx: false, rate: 48000, format: 3, channels: 2, count: 0, pending: [], have: 0, samples: 200, ws: { bufferedAmount: 0, readyState: 1, ping() {}, send(b) { if (typeof b === 'string') return; if (b.readUInt32LE(24) === 3) chrono++; else frames += (b.length - 64) / 8; } } };
+  tci.clients.add(c);
+  for (const rate of [16000, 24000]) {
+    rig.state.rxRate = rate; frames = 0;
+    for (let i = 0; i < 50; i++) tci._rxAudio(Buffer.alloc(rate / 50 * 2));
+    assert.ok(Math.abs(frames - 48000) < 300, rate + ' gave ' + frames);
+  }
+  const a = tci._startTx(c, true); tci._stopTx(c); const b = tci._startTx(c, true); await a; await b;
+  assert.ok(c.tx && keyed); await sleep(60); assert.ok(chrono > 0);
+  tci._stopTx(c); assert.ok(!keyed); chrono = 0; await sleep(60); assert.equal(chrono, 0);
+  tci._cw(c, 'CQ'); tci.setAllowTx(false); assert.equal(stopped, 1); tci.setAllowTx(false); assert.equal(stopped, 1);
+});

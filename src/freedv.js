@@ -124,7 +124,7 @@ class Stations extends EventEmitter {
     if (!id) return;
     if (name === 'new_connection') {
       const call = text(d.callsign, 16).toUpperCase();
-      if (/^[A-Z0-9/-]{3,16}$/.test(call) && (this.map.has(id) || this.map.size < 1000)) this.map.set(id, { id, call, grid: text(d.grid_square, 8), listens: d.rx_only === true, freq: 0, rade: 0, tx: false, last: 0, note: '', snr: null, snrAt: 0, txAt: 0, hears: new Map() });
+      if (/^[A-Z0-9/-]{3,16}$/.test(call) && (this.map.has(id) || this.map.size < 1000)) this.map.set(id, { id, call, grid: text(d.grid_square, 8), listens: d.rx_only === true, freq: 0, rade: 0, tx: false, last: 0, note: '', soft: text(d.version, 40), snr: null, snrAt: 0, txAt: 0, hears: new Map() });
       return;
     }
     const s = this.map.get(id);

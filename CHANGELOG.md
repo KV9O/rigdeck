@@ -2,6 +2,21 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.2](https://github.com/KV9O/rigdeck/releases/tag/v0.10.2) (December 21, 2026)
+
+- **The map zooms in by itself** on the stations that hear you, and shows the whole world until someone does. The mouse wheel, + and − take over at any time and go much closer than before; **Auto** hands it back.
+- **Miles on hover.** Point at a station on the map or in a list to see how far away it is.
+- **Here with you is blue** everywhere: the count, the map, the station card and the station list.
+- **Lines on the map are contacts.** A line goes only to a station on your frequency that you have heard. It fades after a minute without hearing them, is gone after three, and waits while you talk. Others who hear you still light up.
+- **Captions know who is talking.** With RADE, the call sign inside the signal names the voice in Smart captioning by itself, and keeps two stations apart however alike they sound. V2 can name them while they talk, V1 when their over ends.
+- **Software shown.** The station list and the station card show the program each station uses. Your own is listed as RigDeck with its version.
+- **Stations that heard you** start again from zero when you change frequency, and each one drops off 10 minutes after it last heard you.
+- **Fixed: the radio could stay transmitting** if you pressed Transmit again while a RADE over was still closing, or while RigDeck was setting the other VFO, and let go at once. It stayed on until you pressed stop or the time limit was reached.
+- Fixed: two very quick presses could open the microphone twice and garble your audio, and a quick second RADE over could go out silent.
+- Fixed: TCI programs heard sound at the wrong speed after changing to a radio with a different audio rate, until they were restarted.
+- Fixed: listening to a long recording held up the radio link for several seconds.
+- Fixed: turning off "TCI can transmit" now also stops Morse a TCI program is still sending. Clicks in the map's lists no longer get lost.
+
 ## [0.10.1](https://github.com/KV9O/rigdeck/releases/tag/v0.10.1) (December 21, 2026)
 
 - **RADE V2 locks on more easily.** V2 stayed silent when a station was more than about 30 Hz off your frequency. RigDeck now corrects stations up to about 90 Hz off by itself.

@@ -401,7 +401,8 @@ class Rig extends EventEmitter {
     if (!this.online) return;
     this._hold('data');
     this.patch({ data: n });
-    await this._ask([...this.model.dataCmd, n, n ? (this.state.filter || 1) : 0], 0);
+    await this._settled();
+    if (this.online) await this._ask([...this.model.dataCmd, n, n ? (this.state.filter || 1) : 0], 0);
   }
 
   set(key, value) {
@@ -425,7 +426,8 @@ class Rig extends EventEmitter {
 
   async selectVfo(v) {
     if (!this.online || this.state.ptt) return;
-    await this.vfoChain;
+    await this.vfoChain; await this._settled();
+    if (!this.online || this.state.ptt) return;
     await this._ask(this._vfoCmd(v), 0);
     this.patch({ vfo: v });
     this._ask([0x03], 0); this._ask([0x04], 0);
@@ -487,9 +489,11 @@ class Rig extends EventEmitter {
   _key(on) { return this._ask([0x1c, 0x00, on ? 1 : 0], 0); }
   async setPtt(on, owner = 'app', audio = false) {
     if (!this.online) return false;
+    this.lets ||= {};
     if (on) {
+      const lets = () => `${this.lets.app || 0} ${this.lets[owner] || 0}`, was = lets();
       await this._settled();       // never key up on the other VFO
-      if (!this.online) return false;
+      if (!this.online || lets() !== was) return false;       // let go while waiting
       if (!this.state.canTx && owner !== 'app') return false;
       if (this.pttOwner && this.pttOwner !== owner) return false;
       this.pttOwner = owner;
@@ -502,6 +506,7 @@ class Rig extends EventEmitter {
       if (r && !r.ok) { this.emit('notice', 'The radio refused to transmit here.'); this._release(); return false; }
       return true;
     }
+    this.lets[owner] = (this.lets[owner] || 0) + 1;
     if (this.pttOwner && this.pttOwner !== owner && owner !== 'app') return false;
     this._release();
     // A lost "stop transmitting" is the one command worth insisting on.

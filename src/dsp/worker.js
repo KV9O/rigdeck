@@ -10,7 +10,7 @@ const now = () => performance.timeOrigin + performance.now();
 const peakOf = (f) => { let m = 0; for (const v of f) m = Math.max(m, Math.abs(v)); return m; };
 const out = (m, f) => parentPort.postMessage(f ? { ...m, f } : m, f ? [f.buffer] : []);
 let cfg = {}, noise = null, quiet = new Float32Array(0), modem = null, toModem, toEar, toAir, voice = new Float32Array(0);
-let busy = 0, since = performance.now(), lag = 0, lockedAt = 0, frames = 0, speech = 0, told = 0, seen = null, overs = 0, was = 0, level = 0;
+let busy = 0, since = performance.now(), lag = 0, lockedAt = 0, frames = 0, speech = 0, told = 0, seen = null, overs = 0, was = 0, level = 0, talking = false;
 
 function setup(c) {
   const rate = cfg.rxRate !== c.rxRate;
@@ -23,7 +23,7 @@ function setup(c) {
     if (rate || cfg.nrRate !== c.nrRate || !noise.up) { noise.up = new Resampler(c.rxRate, c.nrRate); noise.down = new Resampler(c.nrRate, c.rxRate); }
   }
   if (c.rade !== cfg.rade || rate || c.txRate !== cfg.txRate) {
-    modem?.free(); modem = null; seen = null; overs = 0; lockedAt = 0;
+    modem?.free(); modem = null; seen = null; overs = 0; lockedAt = 0; talking = false;
     if (c.rade) { modem = engine.rade(c.rade === 2); toModem = new Resampler(c.rxRate, 8000); toEar = new Resampler(16000, c.rxRate); toAir = new Resampler(8000, c.txRate); voice = new Float32Array(0); frames = 0; modem.call(c.call); }
   } else if (modem && c.call !== cfg.call) modem.call(c.call);
   cfg = c;
@@ -42,11 +42,14 @@ function receive(f) {
     modem.receive(toModem.process(f), (s, st) => {
       if (st.sync && !lockedAt) { lockedAt = now(); overs++; } else if (!st.sync) lockedAt = 0;
       seen = st;
+      const on = st.sync && !st.ended, turn = on !== talking; talking = on;
+      if (turn && on) said.push({ t: 'over', on });
       if (st.sync && st.valid) level = st.snr;
-      if (st.heard) out({ t: 'heard', call: st.heard, snr: level });
       if (s) { speech = Math.max(speech, peakOf(s)); said.push(toEar.process(s)); }
+      if (st.heard) said.push({ t: 'heard', call: st.heard, snr: level });
+      if (turn && !on) said.push({ t: 'over', on });
     });
-    for (const s of said) out({ t: 'voice' }, s);
+    for (const s of said) if (s.t) out(s); else out({ t: 'voice' }, s);      // in the order it happened: captions rely on it
   } else if (noise && cfg.slot >= 0) {
     quiet = blocks(quiet, noise.up.process(f), noise.size, (b) => out({ t: 'voice' }, Float32Array.from(noise.down.process(noise.run(b)))));
   }

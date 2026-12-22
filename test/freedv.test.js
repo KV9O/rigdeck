@@ -14,12 +14,12 @@ async function site(t, list) {
   s.url = 'ws://127.0.0.1:' + wss.address().port; return s;
 }
 test('FreeDV list: shows RADE stations, transmitting first, and stays anonymous', async (t) => {
-  const s = await site(t, [...person('a', 'kv9o', 14236000, 'RADEV1', false, '2026-12-13T01:00:00+00:00'), ...person('b', 'W1AW', 7177000, 'RADEV2', true, null, { note: 'hi ‮<b>' }), ...person('c', 'K1ABC', 7177000, 'LSB', false, null), ...person('d', 'K2ABC', 0, 'RADEV1', false, null),
+  const s = await site(t, [...person('a', 'kv9o', 14236000, 'RADEV1', false, '2026-12-13T01:00:00+00:00'), ...person('b', 'W1AW', 7177000, 'RADEV2', true, null, { version: 'FreeDV 2.0.1\u202e', note: 'hi ‮<b>' }), ...person('c', 'K1ABC', 7177000, 'LSB', false, null), ...person('d', 'K2ABC', 0, 'RADEV1', false, null),
     ...person('e', '<img src=x>', 7177000, 'RADEV1', true, null), ['new_connection', null], ['tx_report', { sid: 'nobody' }], 7, [], ['chat_message', { sid: 'a', message: 'x' }]]);
   const f = new Stations({ url: s.url }); t.after(() => f.close());
   f.open(); f.open(); await until(() => f.state === 'live');
   assert.deepEqual(f.info().list.map((x) => [x.call, x.freq, x.rade, x.tx]), [['W1AW', 7177000, 2, true], ['KV9O', 14236000, 1, false]]); assert.equal(f.info().others, 2);
-  assert.equal(f.info().list[0].note, 'hi <b>');
+  assert.equal(f.info().list[0].note, 'hi <b>'); assert.deepEqual(f.info().list.map((x) => x.soft), ['FreeDV 2.0.1', '']);
   assert.deepEqual(s.got, ['40{"role":"view","protocol_version":2}'], 'nothing about the user is sent');
   for (const c of s.wss.clients) { c.send('2'); c.send('42{{{'); c.send('42["tx_report",5]'); } await until(() => s.got.includes('3'));
   s.say('tx_report', { sid: 'a', mode: 'RADEV1', transmitting: true, last_tx: '2026-12-14T01:00:00Z' }); s.say('remove_connection', { sid: 'b' }); s.say('freq_change', { sid: 'a', freq: 'NaN' });

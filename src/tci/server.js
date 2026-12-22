@@ -106,6 +106,7 @@ class TciServer extends EventEmitter {
   setAllowTx(v) {
     this.allowTx = v;
     if (!v) for (const c of this.clients) this._stopTx(c);
+    if (!v && this.cwSent) { this.cwSent = false; this.rig.stopCw(); }      // Morse still being sent counts too
     this._all(`tx_enable:0,${v}`);
   }
 
@@ -352,15 +353,18 @@ class TciServer extends EventEmitter {
     if (!this._mayTx(c)) return;
     const clean = text.replace(/\^/g, ':').replace(/~/g, ',').replace(/\*/g, ';').replace(/[<>]/g, '')
       .replace(/\|([^|]*)\|/g, '^$1');
+    this.cwSent = true;
     this.rig.sendCw(clean);
   }
 
   async _startTx(c, withAudio) {
     if (c.tx) return this._send(c, 'trx:0,true');
     if (!this._mayTx(c)) return this._send(c, 'trx:0,false');
+    const turn = c.turn = (c.turn || 0) + 1;
     c.tx = true;
     c.txAudio = withAudio;
     const ok = await this.rig.setPtt(true, 'tci:' + c.id, withAudio);
+    if (c.tx && c.turn !== turn) return;      // stopped and started again meanwhile; the newer start carries on
     if (!ok || !c.tx) { if (ok) this.rig.setPtt(false, 'tci:' + c.id); c.tx = false; this._send(c, 'trx:0,false'); return; }
     this._watch(c);
     this._status();
@@ -371,6 +375,7 @@ class TciServer extends EventEmitter {
     const period = frames / c.rate * 1000;
     const t0 = performance.now();
     let sent = 0, count = 0;
+    clearInterval(c.chrono);
     c.chrono = setInterval(() => {
       const due = Math.floor((performance.now() - t0) / period) + 1;
       if (due - sent > 3) sent = due - 3;
@@ -434,7 +439,8 @@ class TciServer extends EventEmitter {
     for (const c of this.clients) {
       if (!c.rx || c.ws.bufferedAmount > 1 << 20) continue;
       mono ||= Float32Array.from({ length: pcm.length >> 1 }, (_, i) => pcm.readInt16LE(i * 2) / 32768);
-      if (!c.up) c.up = new Resampler(this.rig.state.rxRate, c.rate);
+      const from = this.rig.state.rxRate;        // the next radio may use another rate
+      if (!c.up || c.upFrom !== from) { c.up = new Resampler(from, c.rate); c.upFrom = from; }
       c.pending.push(c.up.process(mono));
       c.have += c.pending.at(-1).length;
       const frames = Math.floor(this._samples(c) / c.channels);

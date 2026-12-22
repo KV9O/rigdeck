@@ -78,14 +78,16 @@ class Tape {
   }
   // Only a plain name from our own folder, whatever the window sends.
   file(name) { return typeof name === 'string' && this.list().some((x) => x.name === name) ? path.join(this.dir, name) : null; }
-  read(name, rate) {
+  read(name, rate) { const r = this.load(name); return r && new Resampler(r.rate, rate).process(r.x); }
+  // The sound just as it was saved, with its rate.
+  load(name) {
     const file = this.file(name);
     if (!file) return null;
     const b = fs.readFileSync(file), f = format(b);
     if (!f) return null;
     const n = Math.floor(Math.min(f.n, b.length - f.at) / 2 / f.ch), x = new Float32Array(n);
     for (let i = 0; i < n; i++) x[i] = b.readInt16LE(f.at + i * 2 * f.ch) / 32768;
-    return new Resampler(f.rate, rate).process(x);
+    return { rate: f.rate, x };
   }
 }
 module.exports = { Tape, levels, RATE };

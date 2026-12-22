@@ -23,6 +23,7 @@ port.on('message', ({ data: m }) => {
     let sum = 0; for (const v of f) sum += v * v; const loud = Math.sqrt(sum / (f.length || 1)) > 0.003;
     if (m.clean || !clean) cap.push(f, loud ? 1 : 0); else { const y = cleaner.process(f); cap.push(y, cleaner.talk); } run();      // a slow computer does without the cleaning
   } else if (m.t === 'break') { cleaner.reset(); cap.finish(); if (m.sent) cap.sent(); }
+  else if (m.t === 'signal') cap.signal(m);
   else if (m.t === 'forget') { cleaner.reset(); cap.finish(); cap.forget(); }
   else if (m.t === 'name') cap.rename(m.id, m.name, m.first);
   else if (m.t === 'set') cap.set(m);

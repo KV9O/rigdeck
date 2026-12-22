@@ -101,3 +101,33 @@ test('voices: giving two voices the same call makes them one', () => {
   const told = [], c = new Captioner({ open: () => ({}), feed() {}, close() {} }, (m) => told.push(m)), a = c.voices.hear(at(0), 6), b = c.voices.hear(at(1), 6);
   c.rename(a.voice, 'KV9O', ''); assert.equal(c.voices.list.length, 2); c.rename(b.voice, 'KV9O', ''); assert.equal(c.voices.list.length, 1); assert.equal(a.voice, b.voice); assert.equal(c.voices.list[0].name, 'KV9O');
 });
+
+// Captions of digital voice: words by the clock, a voice by who holds the microphone, and what the signal says.
+const digital = () => {
+  const out = [], engine = { open() { const tokens = [], times = []; let t = 0; const r = () => ({ text: tokens.join('').trim(), tokens: [...tokens], times: [...times] }); return { hear(x) { if (x[0]) { tokens.push(' w' + x[0]); times.push(t); } t += x.length / 16000; return r(); }, end: r }; } };
+  const c = new Captioner(engine, (o) => out.push(o), (x) => at(Math.round(Math.max(...x)) - 1));
+  return { out, c, people: () => c.voices.list.map((v) => v.name), feed: (who, s) => { for (let i = 0; i < s * 10; i++) c.push(new Float32Array(1600).fill(who)); while (c.step()); } };
+};
+test('voices: a call sign inside the signal names the voice, even when it comes with the last frame', () => {
+  const { c, people, feed } = digital();
+  c.signal({ on: true }); feed(1, 6); c.signal({ call: 'W1AW' }); c.signal({ on: false }); feed(0, 3);
+  assert.deepEqual(people(), ['W1AW']);
+  c.signal({ on: true }); feed(2, 6); feed(0, 3); assert.deepEqual(people(), ['W1AW', ''], 'nobody is named before the call has come');
+  c.signal({ call: 'KV9O' }); c.signal({ on: false }); assert.deepEqual(people(), ['W1AW', 'KV9O'], 'words already on the screen get their name');
+  c.signal({ on: true }); feed(1, 6); c.signal({ on: false }); feed(0, 3); assert.deepEqual(people(), ['W1AW', 'KV9O'], 'known by voice when the call was lost');
+  assert.equal(c.voices.list[0].lines, 2);
+});
+test('voices: the signal decides over the ear, and the operator over the signal', () => {
+  const { out, c, people, feed } = digital(), over = (who, call, s = 5) => { c.signal({ on: true }); feed(who, 0.3); c.signal({ call }); feed(who, s); c.signal({ on: false }); feed(0, 3); };
+  over(1, 'W1AW'); over(1, 'K2ABC'); assert.deepEqual(people(), ['W1AW', 'K2ABC'], 'two calls are two people however alike they sound');
+  over(3, 'W1AW'); assert.deepEqual(people(), ['W1AW', 'K2ABC'], 'one call is one person however different it sounds');
+  over(1, 'K2ABC', 0.7); assert.deepEqual(people(), ['W1AW', 'K2ABC']); assert.equal(c.said.at(-1).segs[0].ticket.voice, c.voices.list[1].id, 'a word or two is enough');
+  c.signal({ on: true }); feed(1, 0.5); c.signal({ call: 'K2ABC' }); assert.equal(out.filter((o) => o.segs).at(-1).segs[0].voice, c.voices.list[1].id, 'and the line has its color while they talk'); feed(0, 3);
+  const id = c.voices.list[0].id; c.rename(id, 'N0XYZ', 'Bob'); over(1, 'W1AW'); assert.equal(c.voices.list.find((v) => v.id === id).name, 'N0XYZ');
+  c.forget(); over(1, 'K9ZZ'); assert.deepEqual(people(), ['K9ZZ']);
+});
+test('voices: stations straight after each other keep their own words', () => {
+  const { c, feed } = digital(); c.signal({ on: true }); feed(1, 4); c.signal({ call: 'W1AW' }); feed(0, 2); feed(2, 4); feed(0, 2); c.signal({ call: 'KV9O' }); c.signal({ on: false });
+  const named = c.said.map((l) => c.voices.list.find((v) => v.id === l.segs[0].ticket.voice)?.name); assert.deepEqual(named, ['W1AW', 'KV9O']);
+  c.signal({ on: false }); c.signal({ on: false }); feed(0, 3); c.signal({ call: 'N0XYZ' }); assert.equal(c.voices.list.length, 2, 'a call long after an over names nobody');
+});

@@ -12,12 +12,30 @@ class Captioner {
   constructor(engine, say, voiceOf = null, now = () => Date.now() / 1000) {
     this.now = now; this.smart = false; this.work = 2; this.translate = false; this.pace = 0.3; this.tongue = 'en'; this.calls = new Set(); this.turn = 0;
     this.engine = engine; this.say = say; this.voiceOf = voiceOf; this.voices = new Voices();
-    this.id = 0; this.late = 0; this.still = 0; this.you = false; this.told = ''; this.said = []; this.fresh();
+    this.id = 0; this.late = 0; this.still = 0; this.you = false; this.told = ''; this.said = []; this.pushed = this.at0 = 0; this.over = { from: 0, to: Infinity, call: null }; this.overs = [this.over]; this.fresh();
   }
   fresh() { this.stream?.close?.(); this.stream = this.engine.open(); this.text = ''; this.n = 0; this.last = 0; this.queue = []; this.waiting = 0; this.sound = []; this.guess = null; this.guessed = 0; this.better = null; this.asked = 0; this.looked = 0; this.heard = null; this.voiced = []; this.from = null; this.spoke = 0; this.miss = 0; this.base = null; this.tries = 0; this.turn++; }
+  // Digital voice tells when an over starts and ends, and carries the sender's call sign: V2 while they talk,
+  // V1 with the very last frame. So it may name words that are on the screen already.
+  signal(m) {
+    const at = this.pushed / RATE;
+    if ('on' in m) {
+      if (this.over) this.over.to = Math.min(this.over.to, at); this.over = null;
+      if (m.on) { this.overs.push(this.over = { from: at, to: Infinity, call: null }); if (this.overs.length > 60) this.overs.shift(); }
+    }
+    if (!m.call) return;
+    this.calls.add(m.call); let o = this.overs.at(-1); if (!o || at - o.to > 1.5) return;
+    if (o.call && o.call !== m.call) { const n = { from: o.told, to: o.to, call: null }; o.to = o.told; if (this.over === o) this.over = n; this.overs.push(o = n); }      // somebody else came straight after
+    o.told = at; if (o.call) return; o.call = m.call;
+    for (const l of this.said) for (const s of l.segs) if (s.all?.length && this.sender(s.at) === m.call) this.voices.tell(s.all, m.call, this.now());
+    if (this.text) { this.early(this.heard || {}); this.draw(); }
+    this.review(); this.people();
+  }
+  // Whose signal carried the sound at this moment.
+  sender(at) { return this.overs.findLast((o) => at >= o.from - 0.2 && at < o.to + 0.4)?.call || null; }
   // `talk` says how much of this sound is a voice, 0 to 1.
   push(x, talk = 0) {
-    x.talk = talk; this.queue.push(x); this.waiting += x.length;
+    x.talk = talk; this.queue.push(x); this.waiting += x.length; this.pushed += x.length;
     // A computer that cannot keep up must skip ahead: captions long after the words help nobody.
     if (this.waiting > BEHIND) { this.finish(); this.late++; this.say({ late: this.late }); }
   }
@@ -133,7 +151,7 @@ class Captioner {
     if (r) {
       const id = this.line ??= ++this.id; this.heard = r.tokens ? r : this.heard; this.text = r.text;
       const got = this.who(r), best = this.smart && (got.length === 1 || this.other()) ? this.whole() : null;
-      const l = { id, when: this.now(), was: null, segs: got.map((g, i) => { const b = i ? null : best, text = b?.text ?? g.text.replace(/(?:\s*\u2026)+/g, '\u2026'); return { parts: this.learnt(marks(text, id)), ticket: g.ticket, lang: b?.lang, from: b?.from, wait: this.smart, brief: got.length > 1 && !g.ticket && g.to - g.from < 0.8, loan: !!b && got.length > 1 }; }) };
+      const l = { id, when: this.now(), was: null, segs: got.map((g, i) => { const b = i ? null : best, text = b?.text ?? g.text.replace(/(?:\s*\u2026)+/g, '\u2026'); return { parts: this.learnt(marks(text, id)), ticket: g.ticket, all: g.all, at: this.at0 / RATE + ((g.from ?? 0) + (g.to ?? 0)) / 2, lang: b?.lang, from: b?.from, wait: this.smart, brief: got.length > 1 && !g.ticket && g.to - g.from < 0.8, loan: !!b && got.length > 1 }; }) };
       this.said.push(l); if (this.said.length > 400) this.said.shift();
       this.show(l);
       if (this.smart) got.forEach((g, i) => {
@@ -142,7 +160,7 @@ class Captioner {
       });
       this.review(); this.people();
     }
-    this.line = undefined; this.fresh(); this.queue = rest; this.waiting = waiting;
+    this.line = undefined; this.fresh(); this.queue = rest; this.waiting = waiting; this.at0 = this.pushed - waiting;
   }
   // More speech can change who said an earlier line. The window is told about every line that changed.
   review() {
@@ -160,6 +178,7 @@ class Captioner {
   }
   // While someone is still talking: after a few seconds, color the line if the voice is already known.
   early(r) {
+    const sent = this.sender((this.at0 + this.n) / RATE), v = sent && this.voices.list.find((x) => x.sent === sent); if (v) { this.guess = v.id; return; }
     if (!this.voiceOf || this.guess || !r.times?.length || !this.voices.list.length) return;
     const long = r.times.at(-1) - r.times[0];
     if (long < 2.5 + this.guessed * 2 || this.guessed > 3) return;
@@ -175,29 +194,31 @@ class Captioner {
       run.text += t;
       if (/[\p{L}\p{N}]/u.test(t)) run.to = at;      // the engine writes a period only when the next person starts, so it says nothing about time
     });
-    const span = (x) => x.to - x.from + 0.4;
+    const span = (x) => x.to - x.from + 0.4, sent = (x) => this.sender(this.at0 / RATE + (x.from + x.to) / 2);
+    const apart = (a, b) => { const x = sent(a), y = sent(b); return !!x && !!y && x !== y; };      // two signals: never one piece
     // A few words alone do not tell whose voice it is, so they join the side they are closest to.
     // After a longer pause they may be someone else's: better unmarked than under the wrong name.
-    for (let i; (i = runs.findIndex((x, n) => span(x) < SHORT && Math.min(n ? x.gap : 9, runs[n + 1]?.gap ?? 9) <= TURN)) >= 0;) {
-      const left = i > 0 && (i === runs.length - 1 || runs[i].gap <= runs[i + 1].gap), a = left ? i - 1 : i;
+    const near = (n) => (n < 0 || n + 1 >= runs.length || apart(runs[n], runs[n + 1]) ? 9 : sent(runs[n]) && sent(runs[n + 1]) ? Math.min(TURN, runs[n + 1].gap) : runs[n + 1].gap);      // the pause between one run and the next; within one signal it is one person
+    for (let i; (i = runs.findIndex((x, n) => span(x) < SHORT && Math.min(near(n - 1), near(n)) <= TURN)) >= 0;) {
+      const left = i > 0 && near(i - 1) <= near(i), a = left ? i - 1 : i;
       runs.splice(a, 2, { text: runs[a].text + runs[a + 1].text, from: runs[a].from, to: runs[a + 1].to, gap: runs[a].gap });
     }
     const got = runs.map((x) => {
-      const s = span(x); if (s < SHORT) return { ...x, ticket: null };
+      const s = span(x), from = sent(x); if (s < (from ? 0.7 : SHORT)) return { ...x, ticket: null };
       const parts = marks(x.text);
-      return { ...x, ticket: this.voices.hear(this.voiceOf(this.cut(x.from - 0.2, Math.min(x.to, x.from + 10) + 0.3)), s, ownCall(parts), ownName(parts), this.now(), clues(parts)) };
+      return { ...x, ticket: this.voices.hear(this.voiceOf(this.cut(x.from - 0.2, Math.min(x.to, x.from + 10) + 0.3)), s, ownCall(parts), ownName(parts), this.now(), clues(parts), from) };
     }), out = [];
     // Neighbors with the same voice read better as one piece, but only where they were not a separate turn.
     for (const x of got) {
       const prev = out.at(-1);
-      if (prev && x.gap <= TURN && (!x.ticket || !prev.ticket || prev.ticket.voice === x.ticket.voice)) { prev.text += x.text; prev.to = x.to; prev.ticket ??= x.ticket; } else out.push({ text: x.text, ticket: x.ticket, from: x.from, to: x.to });
+      if (prev && x.gap <= TURN && !apart(prev, x) && (!x.ticket || !prev.ticket || prev.ticket.voice === x.ticket.voice)) { prev.text += x.text; prev.to = x.to; prev.ticket ??= x.ticket; if (x.ticket) prev.all.push(x.ticket); } else out.push({ text: x.text, ticket: x.ticket, all: x.ticket ? [x.ticket] : [], from: x.from, to: x.to });
     }
     return out.map((o) => ({ ...o, text: o.text.trim() })).filter((o) => o.text);
   }
   // Tells the window who is in the conversation, when that has changed.
   people() {
     const rude = {}; for (const l of this.said) for (const s of l.segs) if (s.ticket?.voice) rude[s.ticket.voice] = (rude[s.ticket.voice] || 0) + s.parts.filter((p) => p.fun).length;
-    const list = this.voices.list.map((v) => ({ rude: rude[v.id] || 0, silent: !!v.silent, id: v.id, num: v.num, color: v.color, name: v.name, first: v.first, mine: !!(v.mine || v.mineFirst), known: v.told || v.lines > 1 || v.seconds > 5 })), t = JSON.stringify([list, this.you]);
+    const list = this.voices.list.map((v) => ({ rude: rude[v.id] || 0, silent: !!v.silent, sent: !!v.sent && v.name === v.sent, id: v.id, num: v.num, color: v.color, name: v.name, first: v.first, mine: !!(v.mine || v.mineFirst), known: v.told || v.lines > 1 || v.seconds > 5 })), t = JSON.stringify([list, this.you]);
     if (t !== this.told) { this.told = t; this.say({ people: list, you: this.you }); }
   }
   sent() { if (!this.you) { this.you = true; this.people(); } }

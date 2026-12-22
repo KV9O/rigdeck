@@ -51,10 +51,15 @@ class Captions extends EventEmitter {
   // Sound is passed on in tenths of a second.
   audio(f, rate, clean = false) {
     if (!this.up) return;
-    this.buf.push(f); this.n += f.length; if (this.n < rate / 10) return;
+    this.buf.push(f); this.n += f.length; this.rate = rate; this.clean = clean; if (this.n < rate / 10) return;
+    this.pass(rate, clean);
+  }
+  pass(rate, clean) {
     const all = new Float32Array(this.n); let at = 0; for (const b of this.buf) { all.set(b, at); at += b.length; }
     this.buf = []; this.n = 0; this.child.postMessage({ t: 'audio', f: all, rate, clean });
   }
+  // What the digital signal itself says: an over began or ended, or whose it is. The sound before it goes first.
+  signal(m) { if (!this.up) return; if (this.n) this.pass(this.rate, this.clean); this.tell({ t: 'signal', ...m }); }
   break(sent = false) { this.buf = []; this.n = 0; this.tell({ t: 'break', sent }); }
   stop() { const p = this.child; this.child = null; this.up = false; this.buf = []; this.n = 0; if (this.running) this.say('off'); p?.kill(); }
 }

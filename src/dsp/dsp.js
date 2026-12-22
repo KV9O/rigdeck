@@ -30,6 +30,7 @@ class Dsp extends EventEmitter {
       if (m.t === 'voice') this.emit('voice', m.f);
       else if (m.t === 'air') this.emit('air', m.f);
       else if (m.t === 'heard') this.emit('heard', m);
+      else if (m.t === 'over') this.emit('over', m.on);
       else if (m.t === 'stats') this.emit('stats', m.s);
       else if (m.t === 'end') { this.ends.get(m.id)?.(m.f); this.ends.delete(m.id); }
       else if (m.t === 'load') {

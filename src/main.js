@@ -89,10 +89,12 @@ let owed = 0;                 // received sound not yet heard as decoded speech
 dsp.on('voice', (f) => { if (!dsp.active) return; owed -= f.length; send('voice', f); if (rade && hearing()) captions.audio(f, rig.state.rxRate, true); if (!rig.state.ptt) keep(f, rig.state.rxRate); });
 dsp.on('air', (f) => { if (over?.rade && pacerFor === 'app') pacer.push(f); });
 dsp.on('stats', (s) => { if (!rade) return; if (s.sync) { radeSeen = s; if (!rig.state.ptt) stations.heard('', s.snr); } send('stats', { ...s, sending: !!over?.rade, queue: pacerFor === 'app' ? pacer.left / rig.state.txRate : 0 }); });
+// `on`: a station starts, or its over has ended.
+dsp.on('over', (on) => { if (rade && hearing()) captions.signal({ on }); });
 // Another station's call sign, read from inside its signal.
 dsp.on('heard', ({ call, snr }) => {
   if (!rade || rig.state.ptt || !goodCall(call) || base(call) === base(settings.data.call)) return;
-  stations.heard(call, snr); send('heard', { call, snr });
+  stations.heard(call, snr); send('heard', { call, snr }); if (hearing()) captions.signal({ call: base(call) });
 });
 dsp.on('slow', () => {
   if (rade) return notice('This computer is falling behind, so RADE sound may break up. Close other programs.');
@@ -257,11 +259,14 @@ function speak(f, rate) {
   if (over.rade) dsp.tx(Float32Array.from(at(f, rate, 16000, 'rade'))); else pacer.push(at(f, rate, rig.state.txRate, 'plain'));
   keep(f, rate);
 }
+let press = 0;                // each press and each release counts, so a press that had to wait knows it is over
 async function keyUp(source) {
-  if (ending) await ending;
+  const mine = ++press;
+  while (ending) await ending;
+  if (mine !== press) return false;
   if (rade && !source) { notice('RADE sends your voice, so turn on Microphone first.'); return false; }
   const ok = await rig.setPtt(true, 'app', !!source);
-  if (!ok || !source || !rig.state.ptt) return ok;
+  if (!ok || !source || !rig.state.ptt || mine !== press) return ok;
   conv = new Map();
   over = { rade: !!rade, source };
   startAudio('app', over.rade ? (rade === 2 ? 140 : 260) : 60);
@@ -269,6 +274,7 @@ async function keyUp(source) {
 }
 // Let the last words (and RADE's closing frame) out before letting go of the key.
 function keyDown() {
+  press++;
   if (ending) return ending;
   const o = over;
   if (!o || pacerFor !== 'app' || !(o.rade || o.name)) return rig.setPtt(false, 'app');
@@ -368,11 +374,12 @@ tci.on('tx-audio-start', (id) => startAudio('tci:' + id));
 tci.on('tx-audio-stop', (id) => stopAudio('tci:' + id));
 tci.on('tx-audio', (f, id) => { if (pacerFor === 'tci:' + id) pacer.push(f); });
 
-async function restartTci() {
+let tciJob = Promise.resolve();      // one restart at a time
+const restartTci = () => (tciJob = tciJob.then(async () => {
   await tci.stop();
   const s = settings.data;
   if (s.tciOn) await tci.start({ port: s.tciPort, lan: s.tciLan, allowTx: s.tciTx });
-}
+}));
 
 // ---- what the window may ask for -------------------------------------------
 const RIG = new Set(['set', 'setFreq', 'setMode', 'setData', 'setAntenna', 'selectVfo', 'swapVfos', 'equalVfos', 'selectBand', 'sendCw', 'stopCw', 'power', 'syncVfos', 'setScopeSpan']);
@@ -380,7 +387,8 @@ const api = {
   hello: () => ({ problem: settings.problem, models: LIST.map(profile), state: rig.state, settings: settings.forUi(), tci: tci.status(), dsp: dspInfo(), tape: tapeInfo(), platform: process.platform, version: app.getVersion() }),
   rig: (name, ...args) => { if (RIG.has(name)) return Promise.resolve(rig[name](...args)).then(() => undefined); },
   async ptt(on, withMic) {
-    if (on) await keyUp(withMic ? 'mic' : null); else await keyDown();
+    if (on) return !!await keyUp(withMic ? 'mic' : null);
+    await keyDown();
   },
   rade: (v) => ([0, 1, 2].includes(v) ? setRade(v).then(() => undefined) : undefined),
   // The FreeDV station list: on while its page is showing.
@@ -434,8 +442,8 @@ const api = {
   },
   stopRecord: () => endTape(),
   recordings: () => tape.list(),
-  // Handed over as plain sound, ready for the speaker.
-  listen: (name) => tape.read(name, 48000),
+  // Handed over at its own rate: converting half an hour here would hold up the radio.
+  listen: (name) => tape.load(name),
   playOnAir: (name) => onAir(name),
   async trashRecording(name) { const f = tape.file(name); if (f && over?.name !== name) await shell.trashItem(f).catch(() => notice('That recording could not be moved to the trash.')); return tape.list(); },
   showRecordings() { fs.mkdirSync(tape.dir, { recursive: true }); shell.openPath(tape.dir); },

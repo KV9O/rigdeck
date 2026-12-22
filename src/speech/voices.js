@@ -22,18 +22,25 @@ class Voices {
   clear() { this.list = []; this.bits = []; this.count = 0; this.marked = 1; this.last = null; }
   // One stretch of speech: its description, its length in seconds, and what the speaker called themselves.
   // Returns a ticket whose `voice` says who it is, now or after more has been heard.
-  hear(e, seconds, call = null, first = null, when = 0, clue = null) {
+  hear(e, seconds, call = null, first = null, when = 0, clue = null, sent = null) {
     const x = own(e), w = Math.min(seconds, 8);
     const bit = { sum: x.map((v) => v * w), w, t: seconds, calls: call ? { [call.call]: call.sure } : {}, firsts: first ? { [first.name]: first.sure } : {}, voice: null, glue: 0, avoid: null, marks: [], from: when, to: when, id: call ? when : null };
     const mark = { voice: null, call: call?.call, first: first?.name, no: this.marked++, when }; bit.marks.push(mark); this.bits.push(bit);
-    if (this.last) this.last.next = mark; this.last = mark; this.hint(bit, mark, clue);
+    if (this.last) this.last.next = mark; this.last = mark; this.hint(bit, mark, clue); if (sent) this.stamp(bit, mark, sent, when);
     if (this.bits.length > this.k.KEEP) this.pack();
     this.sort(); return mark;
+  }
+  // The call sign that came with the sound itself, inside a digital signal. Unlike a spoken one it is never
+  // misheard, so it decides: one call is one voice, two calls are two.
+  stamp(bit, mark, sent, when) { bit.sent = mark.call = sent; bit.calls = { [sent]: 100 }; bit.id = Math.max(bit.id ?? 0, when); }
+  tell(marks, sent, when) {
+    let any = false; for (const mark of marks) { const bit = this.bits.find((b) => b.marks.includes(mark)); if (bit && (!bit.sent || (bit.sent !== sent && bit.marks.length === 1))) { this.stamp(bit, mark, sent, when); any = true; } }
+    if (any) this.sort(); return any;
   }
   // The second reader found a call or a name that was missed at first.
   learn(mark, call, first, when, clue = null) {
     const bit = this.bits.find((b) => b.marks.includes(mark)); if (!bit) return; this.hint(bit, mark, clue);
-    if (call && mark.call !== call.call) { if (mark.call) delete bit.calls[mark.call]; bit.calls[call.call] = (bit.calls[call.call] || 0) + call.sure; mark.call = call.call; }
+    if (call && !bit.sent && mark.call !== call.call) { if (mark.call) delete bit.calls[mark.call]; bit.calls[call.call] = (bit.calls[call.call] || 0) + call.sure; mark.call = call.call; }
     if (call) bit.id = Math.max(bit.id ?? 0, when);
     if (first && mark.first !== first.name) { if (mark.first) delete bit.firsts[mark.first]; bit.firsts[first.name] = (bit.firsts[first.name] || 0) + first.sure; mark.first = first.name; }
     this.sort();
@@ -58,12 +65,13 @@ class Voices {
     }
     this.bits.shift();
   }
-  sumOf(a, b) { return { avoid: a.avoid || b.avoid ? [...(a.avoid || []), ...(b.avoid || [])] : null, sum: a.sum.map((v, i) => v + b.sum[i]), w: a.w + b.w, t: a.t + b.t, calls: add(a.calls, b.calls), firsts: add(a.firsts, b.firsts), marks: [...a.marks, ...b.marks], from: Math.min(a.from, b.from), to: Math.max(a.to, b.to), id: a.id == null ? b.id : b.id == null ? a.id : Math.max(a.id, b.id) }; }
+  sumOf(a, b) { return { sent: a.sent || b.sent, avoid: a.avoid || b.avoid ? [...(a.avoid || []), ...(b.avoid || [])] : null, sum: a.sum.map((v, i) => v + b.sum[i]), w: a.w + b.w, t: a.t + b.t, calls: add(a.calls, b.calls), firsts: add(a.firsts, b.firsts), marks: [...a.marks, ...b.marks], from: Math.min(a.from, b.from), to: Math.max(a.to, b.to), id: a.id == null ? b.id : b.id == null ? a.id : Math.max(a.id, b.id) }; }
   mid(x) { const n = Math.sqrt(dot(x.sum, x.sum)), q = this.k.LINK; const f = 1 / (x.w ** q * n ** (1 - q)); return x.sum.map((v) => v * f); }
   // How alike two groups are. Calls and names count a little; they are misheard too often to count for more.
   like(a, b) {
     if (a.glue && a.glue === b.glue) return 9;
     if (a.avoid?.includes(b.glue) || b.avoid?.includes(a.glue)) return -9;
+    if (a.sent && b.sent) return a.sent === b.sent ? 9 : -9;
     return dot(a.at, b.at) + (Math.min(a.t, b.t) < 3 ? this.k.SHORT : 0) + (({ 1: same(a.calls, b.calls) ? this.k.MINE : 0.2, '-1': -0.1 })[clash(a.calls, b.calls)] || 0) + 0.08 * clash(a.firsts, b.firsts) - this.apart(a, b);
   }
   // Sorts everything heard into people: the two most alike groups are joined until none are alike enough.
@@ -79,7 +87,7 @@ class Voices {
       for (let n = 0; n < g.length; n++) if (g[n] && n !== i) m[Math.max(n, i)][Math.min(n, i)] = this.like(g[n], g[i]);
     }
     g = this.strays(g.filter(Boolean));
-    g = g.filter((x) => x.t >= this.k.SURE || x.glue).sort((a, b) => b.t - a.t).slice(0, this.k.MAX);
+    g = g.filter((x) => x.t >= this.k.SURE || x.glue || x.sent).sort((a, b) => b.t - a.t).slice(0, this.k.MAX);
     // Each group stays the voice it mostly was before, so that names and colors do not jump about, and one the operator named comes first.
     const old = new Map(this.list.map((v) => [v.id, v])), claims = [], now = new Map();
     for (const x of g) { const had = {}; for (const b of x.bits) if (b.voice) had[b.voice] = (had[b.voice] || 0) + b.t; for (const id in had) claims.push([had[id] + (old.get(+id)?.mine || old.get(+id)?.mineFirst ? 1e6 : 0), +id, x]); }
@@ -90,10 +98,10 @@ class Voices {
       let color = 0; while (this.list.some((v) => v.color === color)) color++;      // nobody else in this conversation has it
       const v = { id: this.next++, num: ++this.count, color, name: '', first: '' }; this.list.push(v); now.set(x, v);
     }
-    for (const [x, v] of now) { v.at = unit(x.sum); v.seconds = x.t; v.told = !!x.glue; v.lines = x.marks.length; v.calls = x.calls; v.firsts = x.firsts; v.silent = x.to - (x.id ?? x.from) >= SILENT; for (const b of x.bits) b.voice = v.id; }
+    for (const [x, v] of now) { v.at = unit(x.sum); v.seconds = x.t; v.sent = x.sent || null; v.told = !!(x.glue || x.sent); v.lines = x.marks.length; v.calls = x.calls; v.firsts = x.firsts; v.silent = x.to - (x.id ?? x.from) >= SILENT; for (const b of x.bits) b.voice = v.id; }
     for (const b of this.bits) for (const k of b.marks) k.voice = b.voice;
     this.list.sort((a, b) => a.num - b.num);
-    for (const v of this.list) { if (!v.mine) v.name = bestCall(v); if (!v.mineFirst) v.first = bestName(v); }
+    for (const v of this.list) { if (!v.mine) v.name = v.sent || bestCall(v); if (!v.mineFirst) v.first = bestName(v); }
     this.names();
     // Two voices cannot share a call. The one that gave it more often keeps it.
     for (const a of this.list) for (const b of this.list) if (a !== b && a.name && a.name === b.name && !a.mine && (b.mine || (b.calls[a.name] || 0) > (a.calls[a.name] || 0) || ((b.calls[a.name] || 0) === (a.calls[a.name] || 0) && b.num < a.num))) a.name = '';
@@ -102,7 +110,7 @@ class Voices {
   // someone already known joins them; only one that is clearly different becomes a new person.
   strays(g) {
     for (const x of [...g].sort((a, b) => a.t - b.t)) {
-      if (x.t >= this.k.STRAY || x.glue || g.length < 2) continue;
+      if (x.t >= this.k.STRAY || x.glue || x.sent || g.length < 2) continue;
       const near = g.filter((y) => y !== x && y.t > x.t).map((y) => [this.like(x, y), y]).sort((a, b) => b[0] - a[0]);
       if (!near.length || near[0][0] < this.k.LOW || near[0][0] - (near[1]?.[0] ?? -1) < this.k.CLEAR) continue;
       const y = near[0][1], s = this.sumOf(y, x);
