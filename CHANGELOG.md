@@ -4,11 +4,14 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 
 ## [0.10.6](https://github.com/KV9O/rigdeck/releases/tag/v0.10.6) (December 22, 2026)
 
-- **FlexRadio: RigDeck now works alongside SmartSDR** instead of opening a receiver of its own. It follows the slice you select in SmartSDR, tunes it from either program, and puts back what it changed when you disconnect. Open SmartSDR first, then connect RigDeck.
-- **FlexRadio: sound and band scope** now come from SmartSDR's own slice and panadapter, over DAX. RigDeck also tells the radio where to send them in a second way, for radio software that refuses the first. If nothing arrives, RigDeck says whether the firewall is the likely cause.
-- **FlexRadio with RADE:** the raw signal is muted in SmartSDR while RADE is on, and SmartSDR gets its microphone back after every over.
+- **FlexRadio: RigDeck now works alongside SmartSDR or AetherSDR** instead of opening a receiver of its own. It follows the slice you select there, tunes it from either program, and puts back what it changed when you disconnect. Open SmartSDR or AetherSDR first, then connect RigDeck.
+- **FlexRadio: sound and band scope** now come from the slice and panadapter you already have open, over DAX. RigDeck also tells the radio where to send them in a second way, for radio software that refuses the first, and opens them again after you load a profile. If nothing arrives, RigDeck says whether the firewall is the likely cause.
+- **FlexRadio transmit:** the other program gets its microphone and its transmit stream back after every over.
+- **FlexRadio with RADE:** the raw signal is muted in SmartSDR or AetherSDR while RADE is on.
 
-It has only been tested against a simulated SmartSDR and radio.
+AetherSDR's TCI server uses the same port as RigDeck's, 50001. To run both, change one of them.
+
+This has only been tested against a simulated radio, SmartSDR and AetherSDR.
 
 ## [0.10.5](https://github.com/KV9O/rigdeck/releases/tag/v0.10.5) (December 21, 2026)
 

@@ -201,6 +201,32 @@ test('Flex: typed CW', async (t) => {
   await st.setMode('CW'); st.sendCw('cq de n0sim'); await until(() => sim.cw === 'CQ DE N0SIM', 'the text'); st.stopCw(); await until(() => sim.cw.endsWith('<stop>'), 'the stop');
 });
 
+test('Flex: works alongside AetherSDR and shares the transmit sound with it', async (t) => {
+  const { sim, st } = await join(t, { program: 'AetherSDR' }); await until(() => st.lan.gotAudio && st.lan.gotBand, 'sound and picture');
+  const theirs = sim.otherTx(), ours = () => Object.entries(sim.streams).find(([k, s]) => s.type === 'dax_tx' && +k !== theirs)?.[1];
+  for (let i = 0; i < 2; i++) {
+    await st.setPtt(true, 'app', true); assert.ok(sim.keyed); assert.equal(ours().tx, 1, 'ours for the over');
+    await st.setPtt(false, 'app'); await until(() => sim.streams[theirs].tx === 1, 'theirs again');
+  }
+  // It may take the transmit sound while nobody talks, as in its digital modes.
+  sim.pickTx(theirs); await st.setPtt(true, 'app', true); assert.equal(ours().tx, 1); st.disconnect(); await until(() => sim.streams[theirs].tx === 1, 'theirs after leaving');
+  const shut = await join(t, { program: 'AetherSDR' }); shut.sim.quit(); await until(() => shut.st.state.link === 'failed', 'the end'); assert.match(shut.st.state.linkText, /^AetherSDR was closed/);
+});
+
+test('Flex: sound joins late, blinks, and comes back after a profile', async (t) => {
+  const a = await join(t, { lazy: true }); await until(() => a.st.lan.gotAudio, 'sound after the second push');
+  const { sim, st } = await join(t); await until(() => st.lan.gotAudio && st.lan.gotBand, 'sound and picture'); const n = sim.log.length;
+  sim.change(0, { dax: 0 }); await sleep(100); sim.change(0, { dax: 1 }); await sleep(600);
+  assert.ok(!sim.log.slice(n).some((x) => /dax=|stream/.test(x)), 'a blink is left alone');
+  sim.lose(); const had = [st.lan.gotAudio, st.lan.gotBand]; await until(() => st.lan.rx && st.lan.iq && st.lan.gotAudio > had[0] && st.lan.gotBand > had[1], 'both again');
+  st.disconnect(); await until(() => +sim.slices[0].dax === 0 && +sim.pans[PAN].daxiq_channel === 0, 'the goodbye');
+});
+
+test('Flex: a model with narrower DAX IQ shows what it can', async (t) => {
+  const { st } = await join(t, { max: 96000 }); let s; st.on('scope', (x) => { s = x; }); await until(() => s, 'the picture');
+  st.setScopeSpan(96000); await until(() => s.hi - s.lo === 96000, 'the widest it has');
+});
+
 test('Flex: leaves SmartSDR as it was', async (t) => {
   const { sim, st } = await join(t); assert.ok(!sim.log.some((x) => /dax_tx| tx=1/.test(x)), 'takes the transmit sound only when needed');
   await st.setPtt(true, 'app', true); assert.ok(sim.keyed);
@@ -209,7 +235,7 @@ test('Flex: leaves SmartSDR as it was', async (t) => {
 });
 
 test('Flex: says what went wrong', async (t) => {
-  const none = await join(t, { sdr: false }, {}, false); await until(() => none.st.state.link === 'failed', 'the wait'); assert.match(none.st.state.linkText, /Open SmartSDR/);
+  const none = await join(t, { sdr: false }, {}, false); await until(() => none.st.state.link === 'failed', 'the wait'); assert.match(none.st.state.linkText, /Open one of them/);
   const empty = await join(t, { slices: [] }, {}, false); await until(() => empty.st.state.link === 'failed', 'the wait'); assert.match(empty.st.state.linkText, /no slice open/);
   const st = new Station('flex6000'); st.connect('flex6000', { host: '127.0.0.1', port: 9 });
   await until(() => st.state.link === 'failed', 'nothing there'); assert.match(st.state.linkText, /does not answer like/);

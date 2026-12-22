@@ -1,6 +1,6 @@
 'use strict';
-// FlexRadio FLEX-6000, 8000 and Aurora, beside SmartSDR. RigDeck attaches to the station that
-// SmartSDR (or the radio's own front panel) has open and works on the slice selected there. It
+// FlexRadio FLEX-6000, 8000 and Aurora, beside SmartSDR or AetherSDR. RigDeck attaches to the
+// station that such a program (or the radio's own front panel) has open and works on the slice selected there. It
 // opens no slice or window of its own, and puts back whatever it had to change.
 // Nothing is polled: the radio reports every change by itself.
 const os = require('node:os');
@@ -42,7 +42,7 @@ class FlexRig extends Rig {
   _link(opts) { this.opts = opts; return new FlexLink(opts); }
   reset() {
     super.reset();
-    Object.assign(this, { slices: {}, sent: {}, inter: {}, meters: {}, pans: {}, got: {}, dat: { A: 0, B: 0 }, clients: {}, host: 0, rx: null, txs: null, dax: null, iq: null, half: 24000, mix: null, quiet: false, hushed: null, dax0: null, claimed: 0, busy: new Map(), bandMem: {}, floorDb: null });
+    Object.assign(this, { slices: {}, sent: {}, inter: {}, meters: {}, pans: {}, got: {}, dat: { A: 0, B: 0 }, clients: {}, host: 0, rx: null, txs: null, dax: null, iq: null, half: 24000, mix: null, quiet: false, hushed: null, dax0: null, claimed: 0, app: 'SmartSDR', streams: {}, lent: 0, busy: new Map(), bandMem: {}, floorDb: null });
   }
 
   // ---- commands ---------------------------------------------------------------
@@ -80,15 +80,16 @@ class FlexRig extends Rig {
     this._cmd('client program RigDeck'); this._cmd('keepalive enable');
     // Some radio software refuses the first and learns our address from the packet instead.
     lan.nudge(true); await this._cmd('client udpport ' + lan.udpPort); lan.nudge(true);
-    for (const s of ['radio', 'client', 'tx', 'atu', 'slice', 'pan', 'meter']) this._cmd(`sub ${s} all`);
+    for (const s of ['radio', 'client', 'tx', 'atu', 'slice', 'pan', 'meter', 'dax']) this._cmd(`sub ${s} all`);
     this._cmd('info').then((x) => { const m = /model="?([^",]+)/.exec(x?.body || ''); if (m) lan.info.name = m[1].slice(0, 30); });
     await this._cmd('meter list').then((x) => x?.ok && this._meterList(x.body));
     // Radio software before version 3 has one screen only and gives slices no owner.
     const single = () => Object.values(this.slices).some((s) => s.mode && s.client_handle === undefined);
-    if (!await until(() => this._station() || single(), 2500)) return gone() ? null : 'RigDeck works alongside SmartSDR. Open SmartSDR and connect it to the radio, then press Connect here.';
+    if (!await until(() => this._station() || single(), 2500)) return gone() ? null : 'RigDeck works alongside SmartSDR or AetherSDR. Open one of them and connect it to the radio, then press Connect here.';
     this.host = this._station() || 0;
+    if (/aether/i.test(this.clients[this.host]?.program)) this.app = 'AetherSDR';
     if (this.host) await this._cmd('client bind client_id=' + this.clients[this.host].client_id);
-    if (!await until(() => this._best() !== null, 2500)) return gone() ? null : 'SmartSDR has no slice open. Open one there, then press Connect here.';
+    if (!await until(() => this._best() !== null, 2500)) return gone() ? null : `${this.app} has no slice open. Open one there, then press Connect here.`;
     this.rx = this._best();
     await until(() => this.slices[this.rx]?.mode && this.slices[this.rx]?.RF_frequency, 1000);
     if (gone()) return null;
@@ -97,11 +98,12 @@ class FlexRig extends Rig {
     lan.info.canTx = true;
     return gone() ? null : this._sound();
   }
-  // Whose screen to work with: the SmartSDR on this computer if there is one, or else one with a slice open.
+  // Whose screen to work with: one on this computer if there is one, or else one with a slice open.
   _station() {
     const all = Object.keys(this.clients).filter((h) => this.clients[h].client_id && +h !== this.lan.handle).map(Number);
     const here = os.hostname().split('.')[0].toLowerCase(), has = (h) => Object.values(this.slices).some((s) => parseInt(s.client_handle, 16) === h);
-    return all.find((h) => (this.clients[h].station || '').toLowerCase() === here) || all.find(has) || all[0];
+    const near = all.filter((h) => (this.clients[h].station || '').toLowerCase() === here);
+    return near.find(has) || near[0] || all.find(has) || all[0];
   }
   // The slice selected in SmartSDR.
   _best() { const all = Object.keys(this.slices).filter((n) => this._own(this.slices[n])); return all.find((n) => this.slices[n].active === '1') ?? all[0] ?? null; }
@@ -117,7 +119,7 @@ class FlexRig extends Rig {
     this._tap();
     this.emit('online');
   }
-  _stop() { super._stop(); clearInterval(this.flush); clearTimeout(this.deaf); clearTimeout(this.again); clearTimeout(this.lonely); }
+  _stop() { super._stop(); clearInterval(this.flush); clearTimeout(this.deaf); clearTimeout(this.again); clearTimeout(this.lonely); clearTimeout(this.rebind); clearTimeout(this.regrow); clearTimeout(this.push); }
   disconnect() {
     const lan = this.lan;
     if (!lan) return;
@@ -145,7 +147,11 @@ class FlexRig extends Rig {
         // Another slice was selected in SmartSDR.
         if (this.online && f.active === '1' && n !== this.rx && this._own(s) && !this.state.ptt) this._follow(n);
         this._slice(n);
-        if (this.online && n === this.rx && (f.dax !== undefined || f.pan !== undefined)) this._tap();
+        if (this.online && n === this.rx && (f.dax !== undefined || f.pan !== undefined)) {
+          // The radio takes a channel off a slice and puts it back by itself when a stream joins. Only believe it if it lasts.
+          clearTimeout(this.rebind);
+          if (f.dax === '0' && this.dax?.n === n) this.rebind = setTimeout(() => this._tap(), 500); else this._tap();
+        }
         if (n === this.hushed && f.audio_mute === '0') this.hushed = null;      // turned back on by hand
       }
     } else if (w[0] === 'transmit' && w[1] !== 'band') {
@@ -154,13 +160,26 @@ class FlexRig extends Rig {
     } else if (w[0] === 'interlock') { if (f.state || f.reason || f.tx_client_handle) { Object.assign(this.inter, { reason: '' }, f); this._inter(); } }
     else if (w[0] === 'atu') { if (f.status !== undefined && !this._keep('tuner')) this.patch({ tuner: /IN_PROGRESS/.test(f.status) || f.status === '2' ? 2 : /SUCCESSFUL|TUNE_OK/.test(f.status) ? 1 : 0 }); }
     else if (w[0] === 'display' && w[1] === 'pan') { const id = parseInt(w[2], 16); if (w[3] === 'removed') delete this.pans[id]; else { Object.assign(this.pans[id] ||= {}, f); if (this.online && id === parseInt(this.slices[this.rx]?.pan, 16) && (f.daxiq_channel !== undefined || (!this.iq && !this.told))) this._tap(); } }
+    else if (w[0] === 'stream') this._stream(parseInt(w[1], 16), w[2] === 'removed' ? null : f);
     else if (w[0] === 'meter') { if (w[2] === 'removed') delete this.meters[+w[1]]; else this._meterList(t.slice(6)); }
     else if (w[0] === 'client') {
       const h = parseInt(w[1], 16);
       if (w[2] !== 'disconnected') { if (h) Object.assign(this.clients[h] ||= {}, f); return; }
       delete this.clients[h];
-      if (h === this.host && h) this.lan._fail('SmartSDR was closed. Open it again, then press Connect here.');
+      if (h === this.host && h) this.lan._fail(`${this.app} was closed. Open it again, then press Connect here.`);
     }
+  }
+  // Every program's streams are reported to all. Loading a profile removes ours, so they are opened again.
+  _stream(id, f) {
+    const lan = this.lan;
+    if (f) { Object.assign(this.streams[id] ||= {}, f); return; }
+    delete this.streams[id];
+    if (!id || !this.online) return;
+    if (id === lan.tx) { lan.tx = 0; this.claimed = 0; }
+    else if (id === lan.rx) lan.rx = 0;
+    else if (id === lan.iq) { lan.iq = 0; if (this.iq) this.iq.dead = true; }
+    else return;
+    clearTimeout(this.regrow); this.regrow = setTimeout(() => this._tap(), 400);
   }
   // A value the operator just moved must not be pulled back, but what the radio said meanwhile still counts later.
   _keep(key) {
@@ -180,7 +199,7 @@ class FlexRig extends Rig {
     this.rx = this._best();
     if (this.rx !== null) { this._follow(this.rx); return this._slice(this.rx); }
     clearTimeout(this.lonely);
-    this.lonely = setTimeout(() => { if (this.online && this.rx === null) this.lan._fail('The slice was closed in SmartSDR. Open one there, then press Connect here.'); }, 4000);
+    this.lonely = setTimeout(() => { if (this.online && this.rx === null) this.lan._fail(`The slice was closed in ${this.app}. Open one there, then press Connect here.`); }, 4000);
   }
   // Another slice of this station that transmits on the same band is a split.
   _roles() {
@@ -260,12 +279,17 @@ class FlexRig extends Rig {
     const r = await this._cmd('stream create type=dax_rx dax_channel=' + ch);
     if (this.lan !== lan) return null;
     lan.listen(r?.ok ? parseInt(r.body, 16) || 0 : 0);
+    // Some radio software only joins slice and stream when the channel is set once more.
+    const got = lan.gotAudio;
+    clearTimeout(this.push);
+    this.push = setTimeout(() => { if (this.lan === lan && lan.gotAudio === got && !this.state.ptt && this.slices[n] && this.dax?.n === n) this._cmd(`slice set ${n} dax=${ch}`); }, 1000);
     return lan.rx ? null : `The radio would not share the sound of this slice${r ? ` (code ${r.code})` : ''}. Try again.`;
   }
   _rate() { return RATES.find((r) => r / 2 >= this.half) || 192000; }
   async _scope() {
     const lan = this.lan, pan = parseInt(this.slices[this.rx]?.pan, 16) || 0, old = this.iq, p = this.pans[pan], set = +p?.daxiq_channel || 0;
-    if (old && old.pan === pan && old.ch === set) return;
+    if (old && !old.dead && old.pan === pan && old.ch === set) return;
+    const kept = !!old?.ours && old.pan === pan && old.ch === set;
     if (old) { if (old.ours && old.pan !== pan && this.pans[old.pan]) this._cmd(`display pan set ${hex(old.pan)} daxiq_channel=0`); if (lan.iq) this._cmd('stream remove ' + hex(lan.iq)); }
     lan.iq = 0; this.iq = null; this.mix = null;
     if (!p) return;
@@ -274,9 +298,10 @@ class FlexRig extends Rig {
     for (const c of set ? [set] : [1, 2, 3, 4].filter((x) => !used.includes(x))) { r = await this._cmd('stream create type=dax_iq daxiq_channel=' + c); if (this.lan !== lan) return; if (r?.ok) { ch = c; break; } }
     const id = ch ? parseInt(r.body, 16) || 0 : 0;
     if (!id) return this._noScope();
-    lan.iq = id; this.iq = { pan, ch, ours: !set };
-    if (set) return;
+    lan.iq = id; this.iq = { pan, ch, ours: !set || kept };
+    if (set && !kept) return;
     this._setRate();
+    if (set) return;
     // Radio software differs in which of these it takes.
     const w = parseInt(p.waterfall, 16);
     for (const t of [`display pan set ${hex(pan)} daxiq_channel=${ch}`, w && `display panafall set ${hex(w)} daxiq_channel=${ch}`, `dax iq set ${ch} pan=${hex(pan)} rate=${this._rate() / 1000}`]) {
@@ -291,7 +316,11 @@ class FlexRig extends Rig {
     const was = this._rate(); this.half = half; this.mix = null;
     if (this.online && this.iq?.ours && this._rate() !== was) return this._setRate();
   }
-  _setRate() { const id = hex(this.lan.iq), r = this._rate(); return this._cmd(`stream set ${id} daxiq_rate=${r}`, 'iq').then((x) => { if (x && !x.ok) return this._cmd(`stream set ${id} daxiq_rate=${r / 1000}`, 'iq'); }); }
+  async _setRate() {
+    const lan = this.lan, id = hex(lan.iq), r = this._rate();
+    // Written in Hz or in kHz, depending on the radio software. Smaller models stop at 96 kHz.
+    for (const t of [r, r / 1000, ...(r > 96000 ? [96000, 96] : [])]) { const x = await this._cmd(`stream set ${id} daxiq_rate=${t}`, 'iq'); if (!x || x.ok || this.lan !== lan) return; }
+  }
   _band(d, rate) {
     const p = this.pans[this.iq?.pan], c = Math.round(p?.center * 1e6), n = rate > 48000 ? 4096 : 2048, now = Date.now();
     if (!c) return;
@@ -371,7 +400,7 @@ class FlexRig extends Rig {
     this.busyVfo = true;                 // keying waits until this is settled
     try {
       const f = +this.slices[this.rx]?.RF_frequency, n = on ? Object.keys(this.slices).find((k) => k !== this.rx && this._own(this.slices[k]) && Math.abs(this.slices[k].RF_frequency - f) < 0.5) : this.rx;
-      if (n === undefined || n === null) return this.emit('notice', 'For split, open a second slice in SmartSDR and choose TX on it.');
+      if (n === undefined || n === null) return this.emit('notice', `For split, open a second slice in ${this.app} and choose TX on it.`);
       const r = await this._cmd(`slice set ${n} tx=1`);
       if (!r?.ok) this.emit('notice', 'The radio did not change split.');
     } finally { this.busyVfo = false; }
@@ -430,7 +459,10 @@ class FlexRig extends Rig {
       // Sound from this computer. The transmit stream is opened only now, so other DAX programs keep theirs until RigDeck needs it.
       if (!lan.tx) { const r = await this._cmd('stream create type=dax_tx'); if (this.lan !== lan) return null; lan.tx = r?.ok ? parseInt(r.body, 16) || 0 : 0; if (!lan.tx) { this.emit('notice', 'The radio would not take sound from this computer.'); return { ok: false }; } }
       if (!this.pttOwner) return null;
-      if (!this.claimed) { this._cmd(`dax audio set ${this.dax?.ch || 1} slice=${n} tx=1`); this._cmd(`stream set ${hex(lan.tx)} tx=1`); this.claimed = 1; }
+      if (!this.claimed) { this._cmd(`dax audio set ${this.dax?.ch || 1} slice=${n} tx=1`); this.claimed = 1; }
+      // The radio listens to one transmit stream at a time, and other programs choose theirs whenever they like.
+      this.lent ||= +Object.keys(this.streams).find((k) => +k !== lan.tx && this.streams[k].type === 'dax_tx' && this.streams[k].tx === '1') || 0;
+      this._cmd(`stream set ${hex(lan.tx)} tx=1`);
       if (this.sent.dax !== '1') { this.dax0 = this.sent.dax ?? '0'; this._cmd('transmit set dax=1'); this.sent.dax = '1'; }
     }
     if (this.slices[n]?.tx !== '1') this._cmd(`slice set ${n} tx=1`);
@@ -448,8 +480,11 @@ class FlexRig extends Rig {
     if (WHY[this.inter.reason]) this.emit('notice', `The radio will not transmit: ${WHY[this.inter.reason]}.`);
     return { ok: false };
   }
-  // The microphone chosen in SmartSDR works again after every over.
-  _giveBack() { if (this.dax0 === null || !this.lan) return; const v = this.dax0; this.dax0 = null; if (v !== '1') { this.sent.dax = v; this._cmd('transmit set dax=' + v); } }
+  // The microphone chosen in SmartSDR works again after every over, and so does the transmit sound of another program.
+  _giveBack() {
+    if (this.lent && this.lan) { const id = this.lent; this.lent = 0; if (this.streams[id]) this._cmd(`stream set ${hex(id)} tx=1`); }
+    if (this.dax0 === null || !this.lan) return; const v = this.dax0; this.dax0 = null; if (v !== '1') { this.sent.dax = v; this._cmd('transmit set dax=' + v); }
+  }
   sendAudio(pcm) { this.lan?.sendAudio(pcm); }
 }
 FlexRig.prototype.selectBand = CatRig.prototype.selectBand;

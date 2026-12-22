@@ -126,21 +126,22 @@ Your settings stay on your computer. Network passwords are stored encrypted by W
 
 Icom's network connection only scrambles the password and does not encrypt the audio, so anyone on the same network could read them. Use it on a network you trust.
 
-## Use it with a FlexRadio and SmartSDR
+## Use it with a FlexRadio, SmartSDR or AetherSDR
 
-RigDeck works alongside SmartSDR and does not replace it. It adds RADE, captions, the CW reader, AI noise reduction, recording and TCI to the slice you are using.
+RigDeck works alongside SmartSDR or AetherSDR and replaces neither. It adds RADE, captions, the CW reader, AI noise reduction, recording and TCI to the slice you are using.
 
-1. Open SmartSDR and connect it to the radio as usual.
+1. Open SmartSDR or AetherSDR and connect it to the radio as usual.
 2. In RigDeck, choose FlexRadio in the radio menu. It lists the radios it finds on the network. If yours is missing, type its address.
 3. Press Connect. There is no password, cable or virtual audio device to set up.
 
-RigDeck follows the slice you select in SmartSDR and opens no slice or window of its own. Tune in either program. The sound and the band scope come over DAX and DAX IQ. RigDeck uses the channels you already chose for that slice, or free ones, which it gives back when you disconnect.
+RigDeck follows the slice you select there and opens no slice or window of its own. Tune in either program. The sound and the band scope come over DAX and DAX IQ. RigDeck uses the channels you already chose for that slice, or free ones, which it gives back when you disconnect.
 
 - **Hearing it twice?** Both programs play the slice. Under Receive, set **SDR sound** to Muted. RADE does this by itself while it is on.
-- **Transmitting:** RigDeck sends this computer's microphone through DAX, then gives SmartSDR its own microphone back after every over. If another program also transmits through DAX, you may have to press TX in the DAX panel again afterwards.
+- **Transmitting:** RigDeck sends this computer's microphone through DAX, then gives the other program its microphone back after every over. If a program also transmits through DAX, you may have to select its stream again afterwards: TX in the SmartSDR DAX panel, or **TX stream** in AetherSDR.
+- **AetherSDR's TCI server** uses the same port as RigDeck's, 50001. To run both, give one of them another port, such as 50002. In RigDeck it is under Settings.
 - **No sound or scope?** Allow RigDeck through this computer's firewall, for private and public networks.
 
-It has only been tested against a simulated SmartSDR and radio. Connecting over the internet (SmartLink) is not included.
+It has only been tested against a simulated radio with a simulated SmartSDR and AetherSDR. Connecting over the internet (SmartLink) is not included.
 
 ## Connect a USB radio
 

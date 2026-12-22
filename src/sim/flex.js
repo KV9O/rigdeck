@@ -10,9 +10,9 @@ const HANDLE = 0x5a1c0de7, SDR = 0x2b1c0de7, PAN = 0x40000000, h = (n) => '0x' +
 const slice = (o) => ({ in_use: 1, client_handle: h(SDR), index_letter: 'A', RF_frequency: '14.236000', mode: 'USB', filter_lo: 100, filter_hi: 2800, pan: h(PAN), rxant: 'ANT1', txant: 'ANT1', tx: 0, active: 0, lock: 0, dax: 0, audio_level: 50, audio_mute: 0, agc_mode: 'med', agc_threshold: 60, squelch: 0, squelch_level: 20, nb: 0, nb_level: 50, nr: 0, nr_level: 50, anf: 0, rit_on: 0, rit_freq: 0, xit_on: 0, xit_freq: 0, ...o });
 
 class SimFlex {
-  // `slices` are those open in SmartSDR; `sdr: false` means it is not running; `deafPort` refuses "client udpport".
-  constructor({ model, slices = [{}], sdr = true, pan = {}, deafPort = false } = {}) {
-    Object.assign(this, { model, sdr, deafPort, log: [], txAudio: [], cw: '', keyed: false, refuse: '', slices: {}, dead: false });
+  // `slices` are those open in SmartSDR; `sdr: false` means it is not running; `lazy` joins sound only when the channel is set again; `max` is the widest DAX IQ; `deafPort` refuses "client udpport".
+  constructor({ model, slices = [{}], sdr = true, pan = {}, deafPort = false, program = 'SmartSDR-Win', lazy = false, max = 192000 } = {}) {
+    Object.assign(this, { model, sdr, deafPort, program, lazy, max, log: [], txAudio: [], cw: '', keyed: false, refuse: '', slices: {}, dead: false });
     if (sdr) slices.forEach((o, i) => { this.slices[i] = slice({ index_letter: 'ABCDEFGH'[i], active: +!i, tx: +!i, ...o }); });
     this.tx = { rfpower: 50, mic_level: 40, speech_processor_enable: 1, vox_enable: 0, vox_level: 30, sb_monitor: 0, mon_gain_sb: 40, speed: 22, pitch: 600, break_in: 1, dax: 0 };
     this.inter = { state: 'READY', reason: '', tx_client_handle: '0x00000000' };
@@ -57,7 +57,7 @@ class SimFlex {
   _send(b) { if (this.port) this.udp.send(b, this.port, '127.0.0.1', () => {}); }
   _sound() {
     const id = Object.keys(this.streams).find((k) => this.streams[k].type === 'dax_rx'), mine = id && Object.values(this.slices).find((s) => +s.dax && +s.dax === +this.streams[id].dax_channel), d = Buffer.alloc(PAIRS * 8);
-    if (!mine) return;
+    if (!mine || this.streams[id].idle) return;
     this.band.reg.ptt.value = this.keyed; this.band.vfo = 0; this.band.vfos[0].m = mine?.mode === 'CW' ? 3 : 1;
     const pcm = this.band.synth(PAIRS, RATE);
     for (let i = 0; i < PAIRS; i++) { const v = this.keyed ? 0 : pcm.readInt16LE(i * 2) / 32768; d.writeFloatBE(v, i * 8); d.writeFloatBE(v, i * 8 + 4); }
@@ -104,7 +104,7 @@ class SimFlex {
     if (w[0] === 'meter') return ok(METERS.flatMap(([src, num, nam, unit], i) => Object.entries({ src, num, nam, unit }).map(([k, v]) => `${i + 1}.${k}=${v}`)).join('#') + '#');
     if (w[0] === 'sub') {
       this.subs.add(w[1]); ok();
-      if (w[1] === 'client') { this.status(`client ${h(HANDLE)} connected local_ptt=0 program=RigDeck`); if (this.sdr) this.status(`client ${h(SDR)} connected local_ptt=1 client_id=72E8C7F3-5766-4ADE-9286-EBF2F525C77A program=SmartSDR-Win station=DavePC`); }
+      if (w[1] === 'client') { this.status(`client ${h(HANDLE)} connected local_ptt=0 program=RigDeck`); if (this.sdr) this.status(`client ${h(SDR)} connected local_ptt=1 client_id=72E8C7F3-5766-4ADE-9286-EBF2F525C77A program=${this.program} station=DavePC`); }
       if (w[1] === 'slice') for (const [k, s] of Object.entries(this.slices)) this.tell('slice ' + k, s);
       if (w[1] === 'tx') { this.tell('transmit', this.tx); this._interlock({}); }
       if (w[1] === 'pan' && this.sdr) for (const [k, p] of Object.entries(this.pans)) this.tell('display pan ' + h(+k), p);
@@ -116,9 +116,17 @@ class SimFlex {
     if (w[0] === 'dax') return ok();
     if (w[0] === 'stream') {
       if (w[1] === 'remove') { delete this.streams[+w[2]]; return ok(); }
-      if (w[1] === 'set') { if (pairs.daxiq_rate) this.rate = +pairs.daxiq_rate; return this.streams[+w[2]] ? ok() : no('50000059'); }
+      if (w[1] === 'set') {
+        const s = this.streams[+w[2]];
+        if (!s) return no('50000059');
+        if (+pairs.daxiq_rate > this.max || +pairs.daxiq_rate < 24000) return no('50000016');
+        if (pairs.daxiq_rate) this.rate = +pairs.daxiq_rate;
+        ok(); if (pairs.tx === '1') this.pickTx(+w[2]);
+        return;
+      }
       if (this.refuseStream === pairs.type) return no('50000065');
-      const id = { dax_rx: 0x04000008, dax_tx: 0x84000001, dax_iq: 0x20000000 }[pairs.type] + (+pairs.dax_channel || +pairs.daxiq_channel || 0); this.streams[id] = pairs;
+      const id = { dax_rx: 0x04000008, dax_tx: 0x84000001, dax_iq: 0x20000000 }[pairs.type] + (+pairs.dax_channel || +pairs.daxiq_channel || 0); this.streams[id] = pairs; if (this.lazy && pairs.type === 'dax_rx') pairs.idle = 1;
+      this.status(`stream ${h(id)} type=${pairs.type} client_handle=${h(HANDLE)}${pairs.type === 'dax_tx' ? ' tx=0' : ''}`);
       return ok(id.toString(16).toUpperCase().padStart(8, '0'));
     }
     if (w[0] === 'transmit' || w[0] === 'cw') {
@@ -144,6 +152,10 @@ class SimFlex {
     }
     no('50000015');
   }
+  // The one transmit stream the radio listens to.
+  pickTx(id) { for (const [k, s] of Object.entries(this.streams)) if (s.type === 'dax_tx') { s.tx = +(+k === id); this.status(`stream ${h(+k)} type=dax_tx tx=${s.tx}`); } }
+  otherTx() { const id = 0x84000055; this.streams[id] = { type: 'dax_tx' }; this.status(`stream ${h(id)} type=dax_tx client_handle=${h(SDR)} tx=0`); this.pickTx(id); return id; }
+  lose() { for (const id of Object.keys(this.streams)) { delete this.streams[id]; this.status(`stream ${h(+id)} removed`); } }
   // What somebody does in SmartSDR itself.
   select(n) { for (const [k, s] of Object.entries(this.slices)) { const on = +(k === String(n)); if (s.active !== on) { s.active = on; this.tell('slice ' + k, { active: on }); } } }
   change(n, o) { Object.assign(this.slices[n], o); this.tell('slice ' + n, o); }
@@ -159,6 +171,7 @@ class SimFlex {
     else if (w[1] === 'lock' || w[1] === 'unlock') c = { lock: +(w[1] === 'lock') };
     else if (w[1] === 'set') { c = pairs; if (c.tx === '1') for (const [k, o] of Object.entries(this.slices)) if (o !== s && +o.tx) { o.tx = 0; this.tell('slice ' + k, { tx: 0 }); } }
     else return no('50000015');
+    if (c.dax) for (const x of Object.values(this.streams)) delete x.idle;
     if (c.mode) Object.assign(c, /L$|^LSB/.test(c.mode) ? { filter_lo: -2800, filter_hi: -100 } : c.mode === 'AM' ? { filter_lo: -4000, filter_hi: 4000 } : c.mode === 'CW' ? { filter_lo: -200, filter_hi: 200 } : { filter_lo: 100, filter_hi: 2800 });
     Object.assign(s, c); ok(); this.tell('slice ' + w[2], c);
   }

@@ -187,7 +187,7 @@ const flex = (id, name, w) => ({
   // These readings already come in real units, so the scales only move them to a range from zero.
   gauges: [{ name: 'Level', key: 'lvlMeter', cal: 'lvl', unit: ' dB', from: -40, to: 10, ticks: [-40, -20, 0], red: 0, hold: true }, G.swr(), G.volts(10, 16, [10, 12, 14, 16]), G.temp()],
   cal: { s: [[0, -54], [54, 0], [114, 60]], po: [[0, 0], [w * 1.2, w * 1.2]], swr: [[0, 1], [200, 3], [900, 10]], lvl: [[0, -40], [60, 20]], vd: [[0, 0], [200, 20]], temp: [[0, 32], [100, 212]] },
-  setup: 'RigDeck works alongside SmartSDR. Open SmartSDR first and connect it to the radio. RigDeck then follows the slice you select there.'
+  setup: 'RigDeck works alongside SmartSDR or AetherSDR. Open yours first and connect it to the radio. RigDeck then follows the slice you select there.'
 });
 
 const K59 = { main0: true, cat: { preamp: code('PA'), att: code('RA', 2), nb: code('NB'), nr: code('NR') }, controls: { preamp: [['Off', 0], ['On', 1]], att: [['Off', 0], ['12 dB', 1]], nb: [['Off', 0], ['1', 1], ['2', 2]], nr: [['Off', 0], ['1', 1], ['2', 2]] } };

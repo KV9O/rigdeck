@@ -249,7 +249,7 @@ $('tab-tx').replaceChildren(
   ...part('Processing', pairOf('compLevel', 'Compressor', 'comp'), pairOf('moniGain', 'Monitor', 'monitor'), pairOf('voxGain', 'VOX', 'vox'), knob('antiVox', 'Anti-VOX')),
   ...part('Audio from', opts('modOff', 'Voice'), opts('modData1', 'Data mode'), knob('lanModLevel', 'Net level'), knob('usbModLevel', 'USB level'),
     M.family === 'yaesu' ? hint('Data sends this computer\'s audio. In plain voice modes the radio uses its own microphone unless its menu says otherwise.')
-      : ['kenwood', 'flex'].includes(M.family) ? hint('With Microphone on, the radio sends this computer\'s sound. With it off, the radio sends its own microphone.' + (M.family === 'flex' ? ' SmartSDR gets its microphone back after every over.' : ''))
+      : ['kenwood', 'flex'].includes(M.family) ? hint('With Microphone on, the radio sends this computer\'s sound. With it off, the radio sends its own microphone.' + (M.family === 'flex' ? ' SmartSDR or AetherSDR gets its microphone back after every over.' : ''))
         : hint(usb ? 'These change the radio\'s own menu and stay set. USB is this computer or a TCI program. Choose Mic to go back to the microphone on the radio.'
           : 'These change the radio\'s own menu and stay set. Net is this computer or a TCI program. S/P is the digital audio input, and Both is Mic plus ACC. Choose Mic to go back to the microphone on the radio.'))
 );
