@@ -51,17 +51,17 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 
 | Connection | Radios | Tested on a real radio |
 | --- | --- | --- |
-| Network | Icom IC-7700 | Receive only |
+| Network | Icom IC-7700 | Yes, receiving and transmitting |
 | Wi-Fi, Icom | IC-705 | Yes, receiving |
 | Network, Icom | IC-7300MK2, IC-7610, IC-7760, IC-7850 / 7851, IC-9700 | Not yet |
 | USB, Icom | IC-705, IC-7100, IC-7200, IC-7300, IC-7300MK2, IC-7600, IC-7610, IC-7760, IC-7850 / 7851, IC-9100, IC-9700 | Not yet |
 | USB, Yaesu | FT-991 / 991A, FT-710, FTDX10, FTDX101D, FTDX101MP | Not yet |
 | USB, Kenwood | TS-590S, TS-590SG, TS-890S, TS-990S | Not yet |
-| Network, FlexRadio | FLEX-6000 and 8000 series, Aurora | Not yet |
+| Network, FlexRadio | FLEX-6000 and 8000 series, Aurora | Receiving and transmitting, on one of them |
 
 The radio menu marks these too. RigDeck asks you to accept a short warning the first time you connect to an untested radio.
 
-**Only the IC-7700, the IC-705 by Wi-Fi and a FlexRadio have been used for real. Transmitting has been tested only on the FlexRadio.** Every other radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
+**Only the IC-7700, the IC-705 by Wi-Fi and a FlexRadio have been used for real. Transmitting has been tested on the IC-7700 and the FlexRadio.** Every other radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
 
 ## No warranty, no liability
 

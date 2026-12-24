@@ -94,7 +94,7 @@ const FIFTY = [G.alc(), G.volts(40, 56, [40, 44, 48, 52, 56]), G.amps(15, [0, 5,
 // tuning, modes, sound, transmitting, returning to receive and the meters have been.
 // A model without it is shown as untested and asks for an acknowledgement first.
 const IC7700 = {
-  tested: 'receive', id: 'ic7700', name: 'IC-7700', brand: 'Icom', family: 'civ', link: 'lan', civ: 0x74, x25: false, dual: false, dataCmd: [0x1a, 0x06],
+  tested: 'all', id: 'ic7700', name: 'IC-7700', brand: 'Icom', family: 'civ', link: 'lan', civ: 0x74, x25: false, dual: false, dataCmd: [0x1a, 0x06],
   modes: ['LSB', 'USB', 'CW', 'CW-R', 'RTTY', 'RTTY-R', 'PSK', 'PSK-R', 'AM', 'FM'], bands: HF, fmin: 30000, fmax: 6e7, watts: 200, poTicks: [0, 25, 50, 100, 150, 200, 250],
   params: C.PARAMS, agc: { opts: [['Off', 0], ['Fast', 3], ['Mid', 2], ['Slow', 1]], off: 0, fast: 3, normal: 2 },
   controls: {
