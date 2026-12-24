@@ -23,3 +23,10 @@ test('map: every coast and border point is on the earth', () => {
   const d = JSON.parse(fs.readFileSync(path.join(__dirname, '../renderer/land.json')));
   for (const r of [...d.land, ...d.border]) { let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; assert.ok(Math.abs(x) <= 18000 && Math.abs(y) <= 9000); } }
 });
+
+test('a red line comes quickly while they hear you, and fades after', async () => {
+  const { glow } = await import('../renderer/map.js');
+  assert.equal(glow(0, true, 330), 1); assert.equal(glow(1, true, 33), 1);
+  let v = 1; for (let i = 0; i < 38; i++) v = glow(v, false, 33); assert.ok(v > 0.4 && v < 0.6, String(v));
+  for (let i = 0; i < 40; i++) v = glow(v, false, 33); assert.equal(v, 0);
+});

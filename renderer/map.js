@@ -2,6 +2,7 @@
 // are nearly true to shape. Zooming only magnifies. Lines to stations are great circles, the way signals travel.
 // Everything is drawn here from land.json; no map service is asked for anything.
 const RAD = Math.PI / 180, EARTH = 6371, NEAR = 500, CLOSE = 2200, TAU = 2 * Math.PI;      // km from the middle to the top: the closest by hand, and by itself
+const TX = '#ff5a40';        // your own signal going out
 const HERE = '#8fc7ff';      // on your frequency; the same blue as --here in app.css
 const wrap = (d) => ((d + 540) % 360) - 180;
 export function place(grid) {
@@ -24,6 +25,8 @@ const upward = (f) => { const q = f * f, r = q * q; return f * (1.007226 + q * (
 const TALL = upward(Math.PI / 2) * EARTH, WIDE = across(0) * Math.PI * EARTH;
 export const flat = (p, mid) => { const f = p.lat * RAD; return [wrap(p.lon - mid) * RAD * across(f) * EARTH, upward(f) * EARTH]; };
 const level = (y) => { let a = -Math.PI / 2, b = -a; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (upward(m) * EARTH < y) a = m; else b = m; } return (a + b) / 2; };
+// How strongly a red line shows: there in a third of a second while they hear you, gone two and a half seconds after.
+export const glow = (v, on, ms) => (on ? Math.min(1, v + ms / 330) : Math.max(0, v - ms / 2500));
 // The point `km` from p at heading `deg`.
 const off = (p, km, deg) => { const d = km / EARTH, a = p.lat * RAD, h = deg * RAD, q = Math.asin(Math.max(-1, Math.min(1, Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(h)))); return { lat: q / RAD, lon: wrap(p.lon + Math.atan2(Math.sin(h) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(q)) / RAD) }; };
 // Long straight stretches get points in between, so that they bend with the map.
@@ -54,7 +57,7 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
   world.fill('evenodd');
   const px = world.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H); for (let i = 0; i < mask.length; i++) mask[i] = px[i * 4 + 3];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let home = { lat: 35, lon: -45 }, own = false, cam = null, aim = null, hand = false, drag = null, moved = false, rings = [], glide = null, hover = null, rolling = null, base = null, key = '', dots = [], state = { stations: [], picked: null }, frame = 0, last = 0;
+  let home = { lat: 35, lon: -45 }, own = false, cam = null, aim = null, hand = false, drag = null, moved = false, rings = [], glide = null, hover = null, rolling = null, base = null, key = '', dots = [], state = { stations: [], picked: null }, frame = 0, last = 0; const air = new Map();
 
   // The camera: which point of the map (km) is in the middle, and how many pixels a km gets.
   const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; return { w, h, least: Math.min((w - 16) / 2 / WIDE, (h - 16) / 2 / TALL), most: h / 2 / NEAR }; };
@@ -130,20 +133,39 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     }));
     const [hx, hy] = xy(home, g), move = !still.matches; let busy = false; c.lineCap = c.lineJoin = 'round';
     // Lines only to those you are in contact with; `path` runs from 1 down to 0 as a contact grows old.
-    const ray = (s, color, wide, live, inward, aside) => {
-      if (!own) return;
+    const ray = (s, color, wide, live, inward, aside, k, comet) => {
+      if (!own || k <= 0) return;
       const d = way(home, s.at), n = Math.max(12, Math.min(90, Math.ceil(d.km / 150))), pts = Array.from({ length: n + 1 }, (_, i) => xy(off(home, d.km * i / n, d.deg), g));
       const line = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, side = Math.abs(b[2] - a[2]) > WIDE * 0.8 ? 0 : aside * Math.sin(Math.PI * Math.min(1, Math.min(i, n - i) * 6 / n) / 2); return [p[0] - (b[1] - a[1]) / l * side, p[1] + (b[0] - a[0]) / l * side, p[2]]; });
-      const k = s.path; c.globalAlpha = k;
+      c.globalAlpha = k;
       const pen = (style, w) => { c.strokeStyle = style; c.lineWidth = w; c.beginPath(); line.forEach((p, i) => { if (i && Math.abs(p[2] - line[i - 1][2]) < WIDE * 0.8) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.stroke(); };
       if (live) { pen(color + '18', wide + 11); pen(color + '38', wide + 5); }
       pen(color + (live ? 'ff' : '70'), wide);
-      if (live && move) { busy = true; for (let i = 0; i < 3; i++) { let u = (t / 2200 + i / 3) % 1; if (inward) u = 1 - u; const q = u * n, j = Math.min(n - 1, Math.floor(q)), a = line[j], b = line[j + 1]; if (Math.abs(a[2] - b[2]) > WIDE * 0.8) continue; c.fillStyle = '#fff'; c.globalAlpha = k * Math.sin(u * Math.PI); c.beginPath(); c.arc(a[0] + (b[0] - a[0]) * (q - j), a[1] + (b[1] - a[1]) * (q - j), wide * 0.6 + 0.9, 0, TAU); c.fill(); } }
+      // Your signal on its way: bright pulses with a trail, leaving you and running to them.
+      if (comet && move) {
+        busy = true; const spot = (u) => { const q = Math.max(0, Math.min(1, u)) * n, j = Math.min(n - 1, Math.floor(q)), a = line[j], b = line[j + 1]; return Math.abs(a[2] - b[2]) > WIDE * 0.8 ? a : [a[0] + (b[0] - a[0]) * (q - j), a[1] + (b[1] - a[1]) * (q - j), a[2]]; };
+        for (let i = 0; i < 2; i++) {
+          const u = ((t / 1500 + i / 2) % 1) * 1.16, tail = 0.16; let a = spot(u - tail);
+          for (let m = 1; m <= 10; m++) { const b = spot(u - tail + tail * m / 10); if (Math.abs(a[2] - b[2]) < WIDE * 0.8) { c.globalAlpha = k * (m / 10) ** 2; c.strokeStyle = '#ffd9cf'; c.lineWidth = wide * (0.5 + 0.8 * m / 10) + 0.6; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } a = b; }
+          if (u <= 1) { c.fillStyle = TX; c.globalAlpha = k * 0.35; c.beginPath(); c.arc(a[0], a[1], wide + 4.5, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.globalAlpha = k; c.beginPath(); c.arc(a[0], a[1], wide * 0.6 + 1.3, 0, TAU); c.fill(); }
+        }
+      } else if (live && move) { busy = true; for (let i = 0; i < 3; i++) { let u = (t / 2200 + i / 3) % 1; if (inward) u = 1 - u; const q = u * n, j = Math.min(n - 1, Math.floor(q)), a = line[j], b = line[j + 1]; if (Math.abs(a[2] - b[2]) > WIDE * 0.8) continue; c.fillStyle = '#fff'; c.globalAlpha = k * Math.sin(u * Math.PI); c.beginPath(); c.arc(a[0] + (b[0] - a[0]) * (q - j), a[1] + (b[1] - a[1]) * (q - j), wide * 0.6 + 0.9, 0, TAU); c.fill(); } }
       c.globalAlpha = 1;
     };
     const thick = (h) => 1.2 + Math.max(0, Math.min(30, h.snr + 5)) / 12;
     // Heard both ways: the two lines run side by side.
-    for (const s of state.stations) { if (!s.path) continue; const both = s.mine && s.heard ? 2.2 : 0; if (s.heard) ray(s, '#f0cf87', thick(s.heard), s.heard.live, true, both); if (s.mine) ray(s, '#93c9ba', thick(s.mine), s.mine.live, false, -both); }
+    for (const s of state.stations) { if (!s.path) continue; const both = s.mine && s.heard ? 2.2 : 0; if (s.heard) ray(s, '#f0cf87', thick(s.heard), s.heard.live, true, both, s.path); if (s.mine) ray(s, '#93c9ba', thick(s.mine), false, false, -both, s.path * (1 - (air.get(s.id) || 0))); }
+    // While you transmit, a red line goes to everyone hearing you at that moment, contact or not. It fades when you
+    // stop, so that the lines for receiving are clear to see again.
+    const ms = Math.min(5000, t - last); last = t;
+    for (const s of state.stations) {
+      const on = !!(state.sending && s.mine?.live), was = air.get(s.id) || 0, v = still.matches ? +on : glow(was, on, ms);
+      if (v > 0) air.set(s.id, v); else air.delete(s.id);
+      if (v !== +on) busy = true;
+      if (v > 0 && s.mine) ray(s, TX, thick(s.mine) + 0.4, on, false, 0, v, true);
+    }
+    for (const id of air.keys()) if (!state.stations.some((s) => s.id === id)) air.delete(id);
+    canvas.dataset.air = own ? state.stations.filter((s) => air.has(s.id)).map((s) => `${s.call} ${air.get(s.id).toFixed(1)}`).join() : '';
     canvas.dataset.lines = own ? state.stations.filter((s) => s.path).map((s) => `${s.call} ${s.path.toFixed(1)}`).join() : '';
     dots = [];
     const text = box('.maphead'), card = box('.mapcard');
@@ -162,6 +184,8 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
       if (s.here) { c.strokeStyle = HERE; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 3, 0, TAU); c.stroke(); }
       dots.push({ s, x, y });
     }
+    // Rings spread from you for as long as you transmit.
+    if (own && state.sending && move) { busy = true; for (let i = 0; i < 2; i++) { const u = (t / 1500 + i / 2) % 1; c.strokeStyle = TX; c.globalAlpha = (1 - u) ** 1.5 * 0.85; c.lineWidth = 1.8; c.beginPath(); c.arc(hx, hy, 8 + u * 26, 0, TAU); c.stroke(); } c.globalAlpha = 1; }
     if (own) { c.fillStyle = '#fff'; c.beginPath(); c.arc(hx, hy, 4.5, 0, TAU); c.fill(); c.strokeStyle = state.sending ? '#ff6a50' : '#ffffff80'; c.lineWidth = 2; c.beginPath(); c.arc(hx, hy, 8, 0, TAU); c.stroke(); }
     // Names, the ones that matter first; one that would cover another waits for you to zoom or click.
     const taken = [text, card, box('.maptools'), own && [hx - 10, hy - 10, hx + 10, hy + 10]].filter(Boolean);
@@ -202,7 +226,7 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     if (hand || !canvas.clientWidth) return;
     const z = size(), all = own ? state.stations : [], lit = all.filter((s) => s.mine || s.heard || s.id === state.picked), here = all.filter((s) => s.here), use = [...(lit.length ? lit : here.length ? here : all)].sort((a, b) => a.km - b.km);
     if (!use.length) { if (!aim || aim.k) go({ x: 0, y: 0, k: 0 }); return; }
-    const some = lit.length || use.length < 5 ? use : use.slice(0, Math.floor(use.length * 0.8)), pts = [home, ...some.map((s) => s.at), ...some.filter((s) => s.path).flatMap((s) => [0.2, 0.35, 0.5, 0.65, 0.8].map((u) => off(home, s.km * u, way(home, s.at).deg)))].map((p) => flat(p, home.lon));
+    const some = lit.length || use.length < 5 ? use : use.slice(0, Math.floor(use.length * 0.8)), pts = [home, ...some.map((s) => s.at), ...some.filter((s) => s.path || s.mine?.live).flatMap((s) => [0.2, 0.35, 0.5, 0.65, 0.8].map((u) => off(home, s.km * u, way(home, s.at).deg)))].map((p) => flat(p, home.lon));
     const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1]));
     const side = free(z), L = side.l + 20, R = side.r + 70, T = 50, B = 34, k = Math.max(z.least, Math.min(z.h / 2 / CLOSE, (z.w - L - R) / Math.max(1, x1 - x0), (z.h - T - B) / Math.max(1, y1 - y0)));
     const want = hold({ k, x: (x0 + x1) / 2 - (L - R) / 2 / k, y: (y0 + y1) / 2 + (T - B) / 2 / k }, z);

@@ -1292,7 +1292,9 @@ setInterval(() => { if (D.rade && S.ptt) { keepTheirs(); if (!$('radeMore').hidd
 const MILES = /^en-(US|GB)$/.test(navigator.language), LIVE = 6000;
 const baseCall = (c) => String(c || '').split('/').sort((a, b) => b.length - a.length)[0], far = (km) => `${Math.round(MILES ? km / 1.609344 : km).toLocaleString()} ${MILES ? 'mi' : 'km'}`;
 const HEARD = 10 * 60000;      // who heard you is forgotten this long after they last did
-const hearsMe = (s) => { const me = baseCall(cfg.call), h = me && s.hears.find((x) => baseCall(x.call) === me && x.at >= movedAt && Date.now() - x.at < HEARD); return h ? { ...h, live: !!S.ptt && Date.now() - h.at < LIVE } : null; };
+// Hearing you now means during this transmission; a report left from the one before does not count.
+let overAt = 0, wasOnAir = false;
+const hearsMe = (s) => { if (!!S.ptt !== wasOnAir) { wasOnAir = !!S.ptt; if (wasOnAir) overAt = Date.now(); } const me = baseCall(cfg.call), h = me && s.hears.find((x) => baseCall(x.call) === me && x.at >= movedAt && Date.now() - x.at < HEARD); return h ? { ...h, live: !!S.ptt && h.at >= overAt && Date.now() - h.at < LIVE } : null; };
 // On another frequency the count of those who hear you starts again. A short look at the other VFO, or the
 // transmit frequency showing while working split, does not count as moving.
 let movedAt = 0, homeHz = 0, moving = null;

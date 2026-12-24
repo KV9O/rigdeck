@@ -5,6 +5,7 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 ## Next version (not released yet)
 
 - **RADE V2 comes first.** FreeDV 3.0 dropped V1, and most stations now use V2. The usual frequencies follow the version you are using. V1 is still there.
+- **See your signal go out.** While you transmit, red lines run on the map from you to every station hearing you at that moment. They fade when you stop, so the receive lines are clear again.
 - **Any other radio.** Choose "Other (sound interface)" for a radio that is not in the list. It works with voice keying, RTS or DTR, and you tune the radio by hand. Not yet tested on a real radio.
 - **Log contacts to your own logging program.** One click, nearly everything filled in, sent the way WSJT-X does. Contacts are kept if the logging program is closed, and can be saved as an ADIF file. Not yet tested with a real logging program.
 - **Signal details.** Click the signal to noise reading for a five-minute graph, dropouts, frequency drift and how others hear you.
