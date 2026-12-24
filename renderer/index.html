@@ -156,17 +156,21 @@
     <p id="fdvSay" role="status"></p>
     <button id="fdvRetry" class="key" hidden>Try now</button>
     <button id="fdvMap" class="key" type="button">Open the map</button>
-    <button type="button" id="fdvMe" class="stn me" hidden><b></b><small></small><em></em><span></span><q></q><u></u></button>
+    <div id="fdvMine">
+      <button type="button" id="fdvMe" class="stn me" aria-expanded="false" aria-controls="fdvMeMore"><b></b><small></small><em></em><span></span><q></q><u></u></button>
+      <div id="fdvMeMore" hidden>
+        <label id="fdvNoteRow" hidden>Your message<input id="fdvNote" maxlength="120" autocomplete="off" placeholder="Shown to everyone"></label>
+        <div id="fdvEars" hidden></div>
+        <label class="check"><input type="checkbox" id="fdvShow"><span>List my station while RADE is on</span></label>
+        <label id="fdvGridRow" hidden>Grid square<input id="fdvGrid" maxlength="6" spellcheck="false" autocomplete="off" placeholder="EN53"></label>
+        <p id="fdvShowSay" role="status"></p>
+      </div>
+    </div>
     <div id="fdvList"></div>
     <p id="fdvMore"></p>
     <h3>Usual frequencies</h3>
     <div class="keys" id="fdvSpots" role="group" aria-label="Usual frequencies"></div>
     <p>These work without the internet. Clicking one, or a frequency above, only tunes the radio. It never transmits.</p>
-    <h3>Show me on FreeDV Reporter</h3>
-    <label class="check"><input type="checkbox" id="fdvShow"><span>List my station while RADE is on</span></label>
-    <label id="fdvGridRow" class="grid" hidden>Grid square<input id="fdvGrid" maxlength="6" spellcheck="false" autocomplete="off" placeholder="EN53"></label>
-    <label id="fdvNoteRow" class="grid" hidden>Message<input id="fdvNote" maxlength="120" autocomplete="off" placeholder="Shown to everyone"></label>
-    <p id="fdvShowSay" role="status"></p>
     <p>The list comes from qso.freedv.org.</p>
   </div>
 </aside>

@@ -1154,13 +1154,21 @@ function paintStations() {
 // Your own entry, the way others see it.
 function paintMe() {
   const b = $('fdvMe'), [call, now, how, hz, note, ear] = b.children, on = joined() && !S.simulated, n = listeners().length;
-  b.hidden = !cfg.call; call.replaceChildren(cfg.call, el('i', { textContent: 'you' }));
+  call.replaceChildren(...(cfg.call ? [cfg.call, el('i', { textContent: 'you' })] : ['You']));
   now.textContent = S.simulated ? 'Practice radio' : !joined() ? 'Not shown to others' : !D.rade ? 'Shown when RADE is on' : !fdv.listed ? 'Connecting\u2026' : S.ptt ? 'Transmitting' : 'Listening';
   how.textContent = `${D.rade ? `RADE V${D.rade}, ` : ''}RigDeck ${h.version}`; hz.textContent = freq() ? mhz(freq()) : '';
-  note.textContent = cfg.fdvNote || (on ? 'Click to add a message' : ''); note.hidden = !note.textContent; ear.textContent = n ? `Heard by ${n} station${n === 1 ? '' : 's'}` : ''; ear.hidden = !n;
-  b.classList.toggle('shown', on && fdv.listed); b.classList.toggle('tx', !!S.ptt && on); b.title = on ? 'This is how others see you. Click to change your message.' : 'Click to choose whether others see you';
+  note.textContent = cfg.fdvNote || (on ? 'Add a message' : S.simulated ? '' : 'Let others see you'); note.hidden = !note.textContent; ear.textContent = n ? `Heard by ${n} station${n === 1 ? '' : 's'}` : ''; ear.hidden = !n;
+  b.classList.toggle('shown', on && fdv.listed); b.classList.toggle('tx', !!S.ptt && on); b.classList.toggle('ask', !cfg.fdvNote); b.title = mineOpen ? 'Close' : 'Your message, who heard you, and whether others see you';
+  b.setAttribute('aria-expanded', mineOpen); $('fdvMeMore').hidden = !mineOpen; if (mineOpen) paintEars();
 }
-$('fdvMe').onclick = () => { const to = cfg.fdvShow ? $('fdvNote') : $('fdvShow'); to.scrollIntoView({ block: 'center' }); to.focus(); };
+let mineOpen = false;
+$('fdvMe').onclick = () => { mineOpen = !mineOpen; paintMe(); paintShow(); };
+// Who heard you, strongest first. Rebuilt only when it changed.
+function paintEars() {
+  const from = place(cfg.grid), rows = listeners().map(([s, h]) => { const at = from && place(s.grid); return [s.call, `${h.snr} dB`, at ? far(way(from, at).km) : '', h.live]; }), k = JSON.stringify(rows), box = $('fdvEars');
+  box.hidden = !rows.length; if (box.dataset.k === k) return; box.dataset.k = k;
+  box.replaceChildren(el('h4', { textContent: 'Heard you in the last 10 minutes' }), ...rows.map(([call, snr, away, live]) => el('div', { className: live ? 'live' : '' }, el('b', { textContent: call }), el('span', { textContent: away }), el('em', { textContent: snr }))));
+}
 let fdvGroups = [];
 const mhz = (f) => (f / 1e6).toFixed(f % 1000 ? 4 : 3);
 const showGroup = (e) => { const on = e.mine ?? e.auto ?? false; e.body.hidden = !on; e.go.children[3].hidden = on; e.more.setAttribute('aria-expanded', on); e.more.title = on ? 'Hide the stations' : 'Show the stations'; };
@@ -1175,6 +1183,7 @@ $('fdvList').onmouseleave = () => { if ($('fdvList').contains(document.activeEle
 $('fdvSpots').append(...[14.236, 7.177, 3.803, 18.118, 21.313, 28.33].map((f) => el('button', { type: 'button', textContent: f.toFixed(3), onclick: () => R.call('tuneTo', Math.round(f * 1e6), D.rade || 1) })));
 // Showing this station on the public list is the operator's choice, and off to begin with.
 function paintShow() {
+  paintMe();
   $('fdvShow').checked = cfg.fdvShow; if (document.activeElement !== $('fdvGrid')) $('fdvGrid').value = cfg.grid;
   $('fdvGridRow').hidden = $('fdvNoteRow').hidden = !cfg.fdvShow; if (document.activeElement !== $('fdvNote')) $('fdvNote').value = cfg.fdvNote;
   const live = fdv.listed, ok = /^(?:[A-Z0-9]+\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?$/.test(cfg.call || '');
@@ -1287,7 +1296,7 @@ async function paintMap() {
   $('mapHint').textContent = !j || bad ? 'Everyone can then see your call sign, square, frequency and signal reports.' : S.simulated ? 'A practice radio is never shown to others.' : fdv.listed ? `You are on the map with RigDeck ${h.version}.` : D.rade ? 'Connecting…' : 'You appear when RADE is on.';
   $('mapHint').classList.toggle('ok', !!fdv.listed && j);
 }
-async function saveNote(v) { cfg = await R.call('save', { fdvNote: v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 120) }); $('mapNote').value = $('mapNote').dataset.was = $('fdvNote').value = cfg.fdvNote; }
+async function saveNote(v) { cfg = await R.call('save', { fdvNote: v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 120) }); $('mapNote').value = $('mapNote').dataset.was = $('fdvNote').value = cfg.fdvNote; paintMe(); }
 $('mapMe').onsubmit = async (e) => {
   e.preventDefault();
   if (joined() && $('mapJoin').hidden) return $('mapNote').blur();

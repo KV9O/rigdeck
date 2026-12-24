@@ -2,6 +2,10 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## Next version (not released yet)
+
+- **Your own card on the FreeDV page opens.** It now has an arrow, and opens in place with your message, who heard you, how strong and how far away, and whether others see you. The separate section at the bottom of the page is gone.
+
 ## [0.10.8](https://github.com/KV9O/rigdeck/releases/tag/v0.10.8) (December 24, 2026)
 
 - **The RADE map is now flat and true to shape.** Countries keep their shape however close you zoom. It fills the whole pane, and coastlines are much finer up close.

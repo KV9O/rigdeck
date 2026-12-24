@@ -282,7 +282,7 @@ header .stat,header .call{flex:none}header .link{flex:0 1 auto}
 @media(max-width:1180px){#tciStat span{display:none}}
 
 .mapping .gauges{display:none}.rade #heardBy{display:flex;flex-direction:column;align-items:flex-start}.rade .vubar b{transition:none}
-#tab-fdv:not([hidden]){display:flex;flex-direction:column}#tab-fdv>*{flex:none}.stn>span{text-align:right}#fdvNoteRow{grid-template-columns:auto 1fr;gap:12px}#fdvMap{padding:9px}
+#tab-fdv:not([hidden]){display:flex;flex-direction:column}#tab-fdv>*{flex:none}.stn>span{text-align:right}#fdvMap{padding:9px}
 #mapWho h4{margin:0 0 2px;font-size:11px;font-weight:600;color:var(--sea)}#mapWho h4:not(:first-child){margin-top:10px}#mapWho h4.gold,.mapcard .gold{color:#f0cf87;font-weight:600}#mapWho .gold i{background:linear-gradient(90deg,#f0cf87 calc(var(--n)*100%),#2b3032 0)}#mapWho .gold.live i{box-shadow:0 0 8px #f0cf8766}#mapWho button:disabled{opacity:1}#mapWho small{font-size:11px;color:var(--dim)}
 @media(max-height:790px){#mapWho h4+button+button~button:not(h4+button):not(h4+button+button){display:none}#mapWho button{padding:1px 0}#mapWho small{display:none}#mapWho h4:not(:first-child){margin-top:5px}.maphead p{margin-bottom:6px}}
 #mapWho h4{display:flex;align-items:baseline;gap:7px;font-size:12px}#mapWho h4 b{font-size:20px;font-weight:600;line-height:1.2}
@@ -293,3 +293,9 @@ header .stat,header .call{flex:none}header .link{flex:0 1 auto}
 /* While sending in a small window, the wide Stop button takes the place of the speaker level, which has nothing to do then. */
 @media(max-width:1180px){.tx .foot .vol{display:none}}
 #cFound{gap:4px}#cFound button{border-radius:4px}
+/* Your own card on the FreeDV page opens in place. */
+#fdvMine{margin-bottom:6px;border:1px solid var(--line);border-radius:3px}#fdvMine:has(#fdvMe:hover){border-color:#93c9ba66}
+#fdvMine .stn.me{border:0;margin:0;grid-template-columns:minmax(0,1fr) auto 22px}#fdvMe>:nth-child(1),#fdvMe>:nth-child(3){grid-column:1}#fdvMe>:nth-child(2),#fdvMe>:nth-child(4){grid-column:2}#fdvMe q,#fdvMe u{grid-column:1/3}
+#fdvMe::after{content:'';grid-column:3;grid-row:1/3;place-self:center end;width:6px;height:6px;margin-right:4px;border:solid var(--soft);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}#fdvMe:hover::after{border-color:var(--ink)}#fdvMe[aria-expanded=true]::after{transform:translateY(2px) rotate(-135deg)}#fdvMe.ask q{color:var(--sea)}
+#fdvMeMore:not([hidden]){display:grid;gap:12px;padding:11px 10px 12px;border-top:1px solid var(--line)}#fdvMeMore label:not(.check,[hidden]){display:grid;gap:5px;font-size:12px;color:var(--soft)}#fdvMeMore label:not(.check) input{width:100%}#fdvMeMore #fdvGridRow:not([hidden]){grid-template-columns:1fr 96px;align-items:center}#fdvMeMore p,#fdvMeMore .check{margin:0}
+#fdvEars:not([hidden]){display:grid;gap:3px;max-height:150px;overflow:auto;font-size:12px}#fdvEars h4{margin:0 0 3px;font-size:12px;font-weight:600;color:var(--sea)}#fdvEars div{display:grid;grid-template-columns:minmax(0,1fr) auto 46px;gap:10px;color:var(--soft)}#fdvEars b{font-weight:600}#fdvEars em{font-style:normal;text-align:right}#fdvEars .live{color:#fff}
