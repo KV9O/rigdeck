@@ -1363,16 +1363,18 @@ async function paintMap() {
   $('mapNum').classList.toggle('with', /here with you$/.test($('mapNum').textContent));
   $('mapSay').textContent = from ? [`${from.snr} dB`, home && byCall.has(baseCall(from.call)) && far(list.find((s) => s.id === byCall.get(baseCall(from.call))).km)].filter(Boolean).join(', ') : top ? `Farthest: ${top.call}, ${far(top.km)}` : fdv.state !== 'live' ? '' : !joined() ? 'Click a station to see more.' : !D.rade ? 'Turn on RADE to join them.' : S.ptt ? 'Stations light up as they hear you.' : 'Talk, and see who lights up.';
   // Green for those who hear you, gold for those you hear, the same as on the map.
-  const fits = clamp(Math.floor(($('mapView').clientHeight - 200) / 50), 1, 5);       // as many of each as there is room for
-  const bars = (title, kind, total, rows, tip) => (total || rows.length ? [el('h4', { className: kind, title: tip }, el('b', { textContent: total }), title), ...rows.slice(0, fits).map(({ id, call, snr, live: on }) => {
-    const b = el('button', { type: 'button', className: kind + (on ? ' live' : ''), disabled: !id }, el('b', { textContent: call }), el('i'), el('span', { textContent: snr + ' dB' }));
+  const fits = clamp(Math.floor(($('mapView').clientHeight - 200) / 50), 1, innerHeight <= 790 ? 2 : 5);       // as many of each as there is room for; the arrow opens the rest
+  $('mapWho').style.maxHeight = Math.max(60, $('mapView').clientHeight - $('mapWho').offsetTop - 28) + 'px';
+  const bars = (title, kind, total, rows, tip) => (total || rows.length ? [el('h4', { className: kind, title: tip }, el('b', { textContent: total }), title), ...rows.slice(0, allOpen[kind] ? rows.length : fits).map(({ id, call, snr, live: on, old }) => {
+    const b = el('button', { type: 'button', className: kind + (on ? ' live' : '') + (old ? ' old' : ''), title: old ? `Last heard ${old}` : '', disabled: !id }, el('b', { textContent: call }), el('i'), el('span', { textContent: snr + ' dB' }));
     b.children[1].style.setProperty('--n', clamp((snr + 5) / 30, 0.04, 1)); b.dataset.id = id || ''; b.onclick = () => { spot = id; paintMap(); }; return b;
-  }), ...(rows.length > fits ? [el('small', { textContent: `and ${rows.length - fits} more` })] : [])] : []);
-  const gold = [...ears.keys()].map(iHear).filter(Boolean).map((h) => ({ ...h, id: byCall.get(baseCall(h.call)) })).sort((x, y) => y.at - x.at);
+  }), ...(rows.length > fits ? [moreKey(kind, rows.length - fits)] : [])] : []);
+  const gold = [...ears].map(([k, h]) => iHear(k) || { ...h, live: false, old: ago(h.at) }).map((h) => ({ ...h, id: byCall.get(baseCall(h.call)) })).sort((x, y) => y.at - x.at);
   // Rebuilt only when something changed, so a row stays put under the pointer and keeps the keyboard's place.
-  const rows = near.map((s) => ({ id: s.id, call: s.call, snr: s.mine.snr, live: s.mine.live })), who = JSON.stringify([here, !!from, fits, allIHeard.size, rows, gold.map((h) => [h.id, h.call, h.snr, h.live])]);
-  if ($('mapWho').dataset.k !== who) $('mapWho').replaceChildren(...(here && (from || near.length) ? [el('h4', { className: 'with', title: 'Stations listed on the frequency you are on' }, el('b', { textContent: here }), 'here with you')] : []), ...bars(near.length === 1 ? 'station heard you' : 'stations heard you', 'ear', near.length, rows, 'On this frequency, in the last 10 minutes'), ...bars(allIHeard.size === 1 ? 'station you heard' : 'stations you heard', 'gold', allIHeard.size, gold, 'Different stations since you opened RigDeck. The list below is the last 15 minutes.'));
-  $('mapWho').dataset.k = who;
+  const rows = near.map((s) => ({ id: s.id, call: s.call, snr: s.mine.snr, live: s.mine.live })), who = JSON.stringify([here, !!from, fits, allIHeard.size, rows, gold.map((h) => [h.id, h.call, h.snr, h.live, h.old]), allOpen]), had = document.activeElement?.dataset?.more;
+  if ($('mapWho').dataset.k !== who) $('mapWho').replaceChildren(...(here && (from || near.length) ? [el('h4', { className: 'with', title: 'Stations listed on the frequency you are on' }, el('b', { textContent: here }), 'here with you')] : []), ...bars(near.length === 1 ? 'station heard you' : 'stations heard you', 'ear', near.length, rows, 'On this frequency, in the last 10 minutes'), ...bars(allIHeard.size === 1 ? 'station you heard' : 'stations you heard', 'gold', allIHeard.size, gold, 'Different stations since you opened RigDeck, the latest first. Those not heard for 15 minutes are gray.'));
+  $('mapWho').dataset.k = who; if (had && !document.activeElement?.dataset?.more) $('mapWho').querySelector(`[data-more=${had}]`)?.focus();
+  $('mapWho').parentElement.classList.toggle('open', (allOpen.ear && rows.length > fits) || (allOpen.gold && gold.length > fits)); fadeList();
   const p = list.find((s) => s.id === spot), card = $('mapCard'); card.hidden = !p;
   if (p) {
     const k = JSON.stringify([p.id, p.call, p.freq, p.rade, p.note, p.tx, p.mine?.snr, p.mine?.live, p.heard?.snr, p.heard?.live, p.here, D.rade, home, !!S.ptt, worked.has(baseCall(p.call))]);
@@ -1399,6 +1401,14 @@ $('mapMe').onsubmit = async (e) => {
   cfg = await R.call('save', { call, grid, fdvShow: true }); paintCfg(); paintShow(); paintMap();
 };
 $('mapIn').onclick = async () => (await map).zoom(1 / 1.4); $('mapOut').onclick = async () => (await map).zoom(1.4); $('mapAuto').onclick = async () => (await map).auto();
+// The arrow under a list shows all of it. A press counts at once, because the list may be redrawn before the button is let go.
+const allOpen = { ear: false, gold: false };
+// A list with more below fades out at the bottom instead of being cut through.
+const fadeList = () => { const w = $('mapWho'); w.classList.toggle('below', w.scrollHeight - w.clientHeight - w.scrollTop > 4); };
+$('mapWho').addEventListener('scroll', fadeList);
+const moreKey = (kind, n) => { const b = el('button', { type: 'button', className: 'more' + (allOpen[kind] ? ' open' : ''), textContent: allOpen[kind] ? 'Show fewer' : `${n} more` }); b.dataset.more = kind; b.setAttribute('aria-expanded', allOpen[kind]); return b; };
+const openAll = (e) => { const kind = e.target.closest('[data-more]')?.dataset.more; if (kind) { allOpen[kind] = !allOpen[kind]; paintMap(); } };
+$('mapWho').addEventListener('pointerdown', (e) => { if (!e.button) openAll(e); }); $('mapWho').addEventListener('click', (e) => { if (!e.detail) openAll(e); });
 $('mapWho').onmouseover = async (e) => (await map).point(e.target.closest('button')?.dataset.id || null); $('mapWho').onpointerdown = (e) => { const id = e.target.closest('button')?.dataset.id; if (id) { spot = id; paintMap(); } }; $('mapWho').onmouseleave = async () => (await map).point(null); $('mapShut').onclick = () => openMap(false); $('fdvMap').onclick = () => openMap(!mapOn);
 R.onHeard((h) => { noteHeard(h.call, h.snr); paintDsp(); paintMap(); });
 track($('map'), ['link', 'ptt'], () => { if (!online() && mapOn) openMap(false); else paintMap(); });

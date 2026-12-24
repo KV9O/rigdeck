@@ -2,6 +2,10 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.10](https://github.com/KV9O/rigdeck/releases/tag/v0.10.10) (December 24, 2026)
+
+- **See every station that heard you, and every one you heard.** Under each list on the map, an arrow opens the rest. A long list scrolls. Stations you have not heard for 15 minutes stay in the list, in gray.
+
 ## [0.10.9](https://github.com/KV9O/rigdeck/releases/tag/v0.10.9) (December 24, 2026)
 
 - **RADE V2 comes first.** FreeDV 3.0 dropped V1, and most stations now use V2. The usual frequencies follow the version you are using. V1 is still there.

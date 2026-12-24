@@ -284,7 +284,7 @@ header .stat,header .call{flex:none}header .link{flex:0 1 auto}
 .mapping .gauges{display:none}.rade #heardBy{display:flex;flex-direction:column;align-items:flex-start}.rade .vubar b{transition:none}
 #tab-fdv:not([hidden]){display:flex;flex-direction:column}#tab-fdv>*{flex:none}.stn>span{text-align:right}#fdvMap{padding:9px}
 #mapWho h4{margin:0 0 2px;font-size:11px;font-weight:600;color:var(--sea)}#mapWho h4:not(:first-child){margin-top:10px}#mapWho h4.gold,.mapcard .gold{color:#f0cf87;font-weight:600}#mapWho .gold i{background:linear-gradient(90deg,#f0cf87 calc(var(--n)*100%),#2b3032 0)}#mapWho .gold.live i{box-shadow:0 0 8px #f0cf8766}#mapWho button:disabled{opacity:1}#mapWho small{font-size:11px;color:var(--dim)}
-@media(max-height:790px){#mapWho h4+button+button~button:not(h4+button):not(h4+button+button){display:none}#mapWho button{padding:1px 0}#mapWho small{display:none}#mapWho h4:not(:first-child){margin-top:5px}.maphead p{margin-bottom:6px}}
+@media(max-height:790px){#mapWho button{padding:1px 0}#mapWho h4:not(:first-child){margin-top:5px}.maphead p{margin-bottom:6px}}
 #mapWho h4{display:flex;align-items:baseline;gap:7px;font-size:12px}#mapWho h4 b{font-size:20px;font-weight:600;line-height:1.2}
 #mapWho h4.with{color:var(--here);margin-bottom:6px}.mapcard .with{color:var(--here);font-weight:600}#mapNum.with{color:var(--here)}#mapWho h4.with+h4{margin-top:4px}
 .quick button{min-width:70px;white-space:nowrap}.quick button:not(:last-child){border-radius:0}.quick button:first-child{border-radius:3px 0 0 3px}#qAir{min-width:104px;box-shadow:inset 0 0 0 1px #e4523b8c}#qAir i{width:0;height:0;border:5px solid transparent;border-left:8px solid var(--tx);border-right:0}#qAir.go{background:var(--tx);color:#fff}#qAir.go i{border:0;border-radius:1px;width:9px;height:9px;background:currentColor}
@@ -317,3 +317,9 @@ header button.call{background:none;border:0;padding:0}header button.call.ask{fon
 .byhand{margin:0;padding:4px 22px 16px;color:var(--dim)}.byhand b{color:var(--ink);font-weight:600}.handtuned .meter,.handtuned .gauges{display:none}.byhand[hidden],#cKeyRow[hidden],#cPortRow[hidden],#cSpeed[hidden]{display:none!important}.offline .byhand{visibility:hidden}
 @media(max-height:760px){.connect{gap:8px}.connect .tagline{display:none}.connect .stack{gap:9px}.connect input,.connect select{padding-block:6px}.connect .hint{margin-top:2px;padding-top:8px}#cMe{padding-top:8px}}
 #mapLeave{order:9;flex:none;white-space:nowrap}#mapLeave[hidden],.vfobtns [hidden],#modes [hidden]{display:none!important}
+/* The lists of who heard whom: an arrow shows the rest, and a long list scrolls. */
+#mapWho{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#4a5053 transparent;padding-right:4px;margin-right:-4px}#mapWho .old{opacity:.5}
+#mapWho button.more{display:flex;gap:7px;color:var(--soft);font-size:12px;padding:4px 0}#mapWho button.more::after{content:'';width:6px;height:6px;margin-top:-4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}#mapWho button.more.open::after{transform:rotate(-135deg);margin-top:3px}
+#mapWho.below{-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent)}
+.maphead.open::before{content:'';position:absolute;z-index:-1;inset:-10px -14px -8px -14px;border-radius:10px;background:#111415e0}.maphead.open{z-index:1}
+#mapWho button:focus-visible{outline-offset:-2px}
