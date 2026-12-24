@@ -61,7 +61,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 
 The radio menu marks these too. RigDeck asks you to accept a short warning the first time you connect to an untested radio.
 
-**Only the IC-7700, and the IC-705 by Wi-Fi, have been used with a real radio, and even there transmitting has not been confirmed.** Every other radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
+**Only the IC-7700, the IC-705 by Wi-Fi and a FlexRadio have been used for real. Transmitting has been tested only on the FlexRadio.** Every other radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
 
 ## No warranty, no liability
 
@@ -141,7 +141,7 @@ RigDeck follows the slice you select there and opens no slice or window of its o
 - **AetherSDR's TCI server** uses the same port as RigDeck's, 50001. To run both, give one of them another port, such as 50002. In RigDeck it is under Settings.
 - **No sound or scope?** Allow RigDeck through this computer's firewall, for private and public networks.
 
-Connecting and the band scope have worked on a real Flex. The rest has only been tested against a simulated radio. Connecting over the internet (SmartLink) is not included.
+Connecting, the band scope, receiving and transmitting have been tested on a real Flex. The rest has only been tested against a simulated radio. Connecting over the internet (SmartLink) is not included.
 
 ## Connect a USB radio
 
