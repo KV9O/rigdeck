@@ -10,13 +10,14 @@
 <div id="splash"><canvas aria-hidden="true"></canvas><div><strong>RigDeck</strong><span>KV9O</span></div></div>
 <header>
   <strong id="radioName">RigDeck</strong>
-  <span id="call" class="call" hidden></span>
+  <button type="button" id="call" class="call"></button>
   <span id="link" class="link" role="status">Not connected</span>
   <span class="gap"></span>
   <button id="recNow" class="recnow" type="button" hidden title="Recording. Click to open the Record page."><i></i><span>REC</span><time></time><canvas width="52" height="10" aria-hidden="true"></canvas></button>
   <span id="onAir" class="onair" role="status" aria-label="Receiving">ON AIR</span>
   <button id="tciStat" class="stat" type="button"></button>
   <time id="utc" class="stat"></time>
+  <button id="openLog" class="plain" title="Log a contact (Ctrl or Cmd + L)">Log</button>
   <button id="openReport" class="plain">Send feedback</button>
   <button id="openSettings" class="plain">Settings</button>
   <button id="disconnect" class="plain">Disconnect</button>
@@ -40,6 +41,7 @@
     <div class="vfo sub"><div class="tag" id="tagB"></div><div class="digits" id="digB"></div></div>
   </section>
 
+  <p id="byHand" class="byhand" hidden></p>
   <section class="meter" aria-label="Meters">
     <svg id="scale" aria-hidden="true"></svg>
     <div class="bar"><i id="barFill"></i><b id="barPeak"></b></div>
@@ -50,7 +52,7 @@
   <section class="rows">
     <div class="keys" id="bands" role="group" aria-label="Band"></div>
     <div class="moderow"><div class="keys" id="modes" role="group" aria-label="Mode"></div>
-      <div class="keys" id="radeKeys" role="group" aria-label="RADE digital voice"><button type="button" data-rade="1" aria-pressed="false" title="RADE digital voice, for receiving and transmitting. Most stations use V1. Press again to turn it off.">RADE V1</button><button type="button" data-rade="2" aria-pressed="false" title="The new version of RADE digital voice, for receiving and transmitting. Press again to turn it off.">V2</button></div></div>
+      <div class="keys" id="radeKeys" role="group" aria-label="RADE digital voice"><button type="button" data-rade="2" aria-pressed="false" title="RADE digital voice, for receiving and transmitting. Most stations use V2. Press again to turn it off.">RADE V2</button><button type="button" data-rade="1" aria-pressed="false" title="The older version of RADE, for stations that have not updated yet. Press again to turn it off.">V1</button></div></div>
   </section>
 
   <section class="scope" aria-label="Spectrum">
@@ -61,6 +63,11 @@
     </div>
     <div id="rade" class="rade" hidden aria-label="RADE signal"></div>
     <p id="radeSay" class="radesay"></p>
+    <section id="radeMore" class="rademore" hidden aria-label="RADE signal details">
+      <div class="rmgraph"><p><i class="hear"></i>How you hear them<i class="them"></i>How others hear you<span>Last 5 minutes</span></p><canvas id="rmLine" role="img" aria-label="Signal to noise over the last five minutes"></canvas></div>
+      <dl id="rmList"></dl>
+      <button type="button" id="rmShut" title="Close" aria-label="Close the details">✕</button>
+    </section>
     <canvas id="spec"></canvas>
     <div id="cwTags" aria-label="CW signals"></div>
     <canvas id="fall"></canvas>
@@ -74,6 +81,7 @@
         <label id="mapCallRow">Call sign<input id="mapCall" maxlength="12" spellcheck="false"></label>
         <label id="mapGridRow">Grid square<input id="mapGrid" maxlength="6" spellcheck="false" placeholder="EN53"></label>
         <button type="submit" id="mapJoin" class="solid">Put me on the map</button>
+        <button type="button" id="mapLeave" class="plain" hidden title="Others stop seeing you at once. You can come back any time.">Take me off the map</button>
         <label id="mapNoteRow" class="wide">Your message<input id="mapNote" maxlength="120" placeholder="Shown to everyone beside your call sign"></label>
         <span id="mapHint" role="status"></span>
       </form>
@@ -111,8 +119,9 @@
     <div class="pair who"><label>Radio<select id="cModel"></select></label>
     <label>Name<input id="cName" maxlength="40" spellcheck="false"></label></div>
     <div id="cUsb" class="stack" hidden>
-    <div class="pair"><label>USB port<select id="cPath"></select></label>
-    <label class="narrow">Speed<select id="cBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label></div>
+    <label id="cKeyRow" hidden>Transmit<select id="cKey"><option value="none">Off, receive only</option><option value="vox">Voice keying (VOX), such as SignaLink</option><option value="rts">Keying port, RTS line, such as Digirig</option><option value="dtr">Keying port, DTR line</option></select></label>
+    <div class="pair" id="cPortRow"><label>USB port<select id="cPath"></select></label>
+    <label class="narrow" id="cSpeed">Speed<select id="cBaud"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label></div>
     <div class="pair even"><label>Sound from the radio<select id="cFrom"></select></label>
     <label>Sound to the radio<select id="cTo"></select></label></div>
     </div>
@@ -124,6 +133,11 @@
     <label>Password<input id="cPass" type="password" maxlength="16"></label></div>
     <label class="check" data-login><input type="checkbox" id="cRemember"><span>Remember the password on this computer</span></label>
     </div>
+    </div>
+    <div id="cMe" hidden>
+      <div class="pair"><label>Your call sign<input id="cCall" maxlength="12" spellcheck="false" placeholder="W1AW"></label>
+      <label class="narrow">Grid square<input id="cGrid" maxlength="6" spellcheck="false" placeholder="EN53"></label></div>
+      <p id="cMeSay">Puts you on the map and names you in RADE and your log. Others see you only if you choose to be listed.</p>
     </div>
     <div class="go"><button type="submit" class="solid" id="cGo">Connect</button><button type="button" class="plain" id="cSave">Save</button><button type="button" class="plain" id="cCancel">Cancel</button><button type="button" class="plain" id="cSim">Try it without a radio</button></div>
     <p class="hint" id="cHint"></p>
@@ -178,6 +192,18 @@
 <div id="notice" role="alert" hidden></div>
 
 <dialog id="entry"><form method="dialog"><label>Frequency in MHz<input id="entryHz" inputmode="decimal" autocomplete="off"></label></form></dialog>
+
+<dialog id="logbook"><form method="dialog">
+  <h2>Log a contact</h2>
+  <div class="logform">
+    <label class="w2">Call sign<input id="lCall" maxlength="16" spellcheck="false" autocomplete="off"></label><label class="w2">Name<input id="lName" maxlength="40" autocomplete="off"></label><label class="w2">Grid square<input id="lGrid" maxlength="6" spellcheck="false" autocomplete="off"></label>
+    <label>You heard them<input id="lSent" maxlength="8" autocomplete="off" title="The report you send"></label><label>They heard you<input id="lRcvd" maxlength="8" autocomplete="off" title="The report you got"></label><label>MHz<input id="lFreq" inputmode="decimal" autocomplete="off"></label><label>Mode<select id="lMode"></select></label><label class="w2">Started, UTC<input id="lTime" maxlength="16" autocomplete="off"></label>
+    <label class="w6">Comment<input id="lNote" maxlength="200" autocomplete="off"></label>
+  </div>
+  <div class="loggo"><p id="lSay" role="status"></p><button value="cancel" class="plain">Close</button><button type="button" id="lSave" class="solid">Log contact</button></div>
+  <div class="loghead"><h3 id="lHead">Logged with RigDeck</h3><button type="button" id="lExport" class="plain">Save as a log file</button></div>
+  <div id="lList"></div>
+</form></dialog>
 
 <dialog id="report"><form method="dialog">
   <h2>Send feedback</h2>
@@ -238,6 +264,7 @@
     <h2>Settings</h2>
     <fieldset><legend>This station</legend>
       <label>Your call sign<input id="sCall" maxlength="12" spellcheck="false" autocomplete="off"></label>
+      <label>Grid square<input id="sGrid" maxlength="6" spellcheck="false" autocomplete="off" placeholder="EN53"></label>
       <label>Speaker<select id="sSpeaker"></select></label>
       <label>Microphone<select id="sMic"></select></label>
     </fieldset>
@@ -253,6 +280,12 @@
       <p>TCI has no password. With this on, anyone on your network can control the radio.</p>
       <div id="tciReach" hidden><p>In the program on the other computer, enter:</p><div id="tciAddrs"></div></div>
       <p id="tciErr" class="bad" hidden></p>
+    </fieldset>
+    <fieldset><legend>Logging program</legend>
+      <label class="check"><input type="checkbox" id="sLog"><span>Send each contact to my logging program</span></label>
+      <label>Address<input id="sLogHost" maxlength="200" spellcheck="false" autocomplete="off"></label>
+      <label>Port<input id="sLogPort" inputmode="numeric"></label>
+      <p>For programs that take contacts from WSJT-X, such as Log4OM. 127.0.0.1 is this computer.</p>
     </fieldset>
     <fieldset><legend>Transmit safety</legend>
       <label>Stop after<select id="sLimit" data-num><option value="1">1 minute</option><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></label>

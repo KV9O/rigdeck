@@ -10,6 +10,7 @@ const { TciServer } = require('./tci/server');
 const { Resampler, TxPacer, pcmToFloat, floatToPcm } = require('./audio/resample');
 const { Dsp } = require('./dsp/dsp');
 const { AM } = require('./dsp/engine');
+const { Log, adif, deliver } = require('./log');
 const { Tape, levels } = require('./tape');
 const { SimRadio } = require('./sim/icom');
 const { simUsb } = require('./sim/usb');
@@ -114,6 +115,9 @@ dsp.on('failed', (e) => {
 // V2 is always upper sideband. V1 follows the voice custom, with 60 m the exception.
 const freqNow = () => rig.state['freq' + rig.state.vfo];
 const sideFor = (v, f) => (v === 1 && f < 1e7 && !(f > 5.2e6 && f < 5.5e6) ? 'LSB' : 'USB');
+// A station that says which sideband it is on is met there, for as long as we stay on its frequency.
+let theirSide = '', theirFreq = 0;
+const sideNow = (v, f) => (theirSide && Math.abs(f - theirFreq) < 500 ? theirSide : sideFor(v, f));
 let radeFreq = 0, reband = null;
 async function setRade(v) {
   if (rig.state.ptt || ending || !rig.online || v === rade) return;
@@ -123,7 +127,7 @@ async function setRade(v) {
   rade = v; radeAt = Date.now(); radeSeen = null;
   plan();
   if (v) {
-    await rig.setMode(sideFor(v, f), 1);
+    await rig.setMode(sideNow(v, f), 1);
     await rig.setData(1);
   } else if (before) {
     const b = before; before = null;
@@ -333,7 +337,7 @@ rig.on('change', (c) => {
   // On another band the radio may recall another mode, and V1 may need the other sideband.
   if (rade && freqNow() && Math.abs(freqNow() - radeFreq) > 5e5) {
     radeFreq = freqNow(); radeAt = Date.now(); clearTimeout(reband);
-    reband = setTimeout(async () => { if (!rade || rig.state.ptt || !rig.online) return; await rig.setMode(sideFor(rade, freqNow()), 1); await rig.setData(1); }, 700);
+    reband = setTimeout(async () => { if (!rade || rig.state.ptt || !rig.online) return; await rig.setMode(sideNow(rade, freqNow()), 1); await rig.setData(1); }, 700);
   }
   plan();
   if (!rig.state.ptt) station.tune(freqNow(), rade ? '' : modeNow(), rig.online);
@@ -363,6 +367,12 @@ rig.on('audio', (pcm) => {
   } else if (!rig.state.ptt) keep(f, rig.state.rxRate);
 });
 rig.on('tx-audio', (pcm) => { if (!rig.state.simulated) send('tx-audio', pcm); });   // on to the radio's USB sound device
+// Nothing can be read from a radio tuned by hand, so remember where it was left.
+let handed = null;
+rig.on('change', (c) => {
+  if (rig.model.family !== 'plain' || rig.state.simulated || !rig.online || !(['freqA', 'freqB', 'modeA', 'modeB', 'vfo'].some((k) => k in c))) return;
+  clearTimeout(handed); handed = setTimeout(() => { if (rig.model.family === 'plain' && freqNow()) settings.save({ handFreq: freqNow(), handMode: modeNow() }); }, 1000);
+});
 rig.on('scope', (s) => send('scope', s));
 rig.on('notice', (t) => send('notice', t));
 let reach = '';
@@ -383,10 +393,19 @@ const restartTci = () => (tciJob = tciJob.then(async () => {
   if (s.tciOn) await tci.start({ port: s.tciPort, lan: s.tciLan, allowTx: s.tciTx });
 }));
 
+// Returns off, sent, nobody (nothing listens there) or failed.
+let contacts = null;
+async function passOn(c, asked) {
+  const d = settings.data; if (!d.logSend && !asked) return 'off';
+  const state = await deliver(c, d.logHost, d.logPort, app.getVersion());
+  try { contacts.mark(c.id, state); } catch { /* the contact itself is already saved */ }
+  return state;
+}
+
 // ---- what the window may ask for -------------------------------------------
 const RIG = new Set(['set', 'setFreq', 'setMode', 'setData', 'setAntenna', 'selectVfo', 'swapVfos', 'equalVfos', 'selectBand', 'sendCw', 'stopCw', 'power', 'syncVfos', 'setScopeSpan']);
 const api = {
-  hello: () => ({ problem: settings.problem, models: LIST.map(profile), state: rig.state, settings: settings.forUi(), tci: tci.status(), dsp: dspInfo(), tape: tapeInfo(), platform: process.platform, version: app.getVersion() }),
+  hello: () => ({ problem: settings.problem || contacts.problem, models: LIST.map(profile), state: rig.state, settings: settings.forUi(), tci: tci.status(), dsp: dspInfo(), tape: tapeInfo(), platform: process.platform, version: app.getVersion() }),
   rig: (name, ...args) => { if (RIG.has(name)) return Promise.resolve(rig[name](...args)).then(() => undefined); },
   async ptt(on, withMic) {
     if (on) return !!await keyUp(withMic ? 'mic' : null);
@@ -400,12 +419,30 @@ const api = {
     return stations.info();
   },
   retryStations: () => stations.retry(),
-  async tuneTo(hz, version) {
+  async tuneTo(hz, version, side) {
     if (!rig.online || !Number.isFinite(hz)) return;
     if (rig.state.ptt || ending) return notice('Stop transmitting first.');
     if (hz < rig.model.fmin || hz > rig.model.fmax) return notice('This radio does not cover that frequency.');
     await rig.setFreq(Math.round(hz), rig.state.vfo);
-    if ([1, 2].includes(version)) await setRade(version);
+    theirSide = ['USB', 'LSB'].includes(side) ? side : ''; theirFreq = Math.round(hz);
+    if (![1, 2].includes(version)) return;
+    const was = rade; await setRade(version);
+    if (was === version && ['USB', 'LSB'].includes(modeNow()) && modeNow() !== sideNow(rade, theirFreq)) { await rig.setMode(sideNow(rade, theirFreq), 1); await rig.setData(1); }
+  },
+  // Contacts are kept here and handed to the operator's own logging program.
+  contacts: () => contacts.list,
+  async logContact(c) {
+    if (rig.state.simulated) return { error: 'This is the practice radio, so there is no real contact to log.' };
+    let r; try { r = contacts.add({ ...c, me: settings.data.call, myGrid: settings.data.grid }); } catch { return { error: 'The contact could not be saved. Is the disk full?' }; }
+    return r.error ? r : { state: await passOn(r.contact), list: contacts.list };
+  },
+  async sendContact(id) { const c = contacts.get(id); return c ? { state: await passOn(c, true), list: contacts.list } : { list: contacts.list }; },
+  dropContact(id) { contacts.remove(id); return contacts.list; },
+  async saveContacts() {
+    if (!contacts.list.length) return false;
+    const { canceled, filePath } = await dialog.showSaveDialog(win, { title: 'Save your contacts', defaultPath: path.join(app.getPath('documents'), 'RigDeck contacts.adi'), filters: [{ name: 'ADIF log', extensions: ['adi'] }] });
+    if (canceled || !filePath) return false;
+    await fs.promises.writeFile(filePath, adif(contacts.list, app.getVersion())); return true;
   },
   // Opens a ready-made form in the browser. Only the version, radio model and system are filled in.
   github(kind) {
@@ -470,7 +507,7 @@ const api = {
     saidData = false;
     diag.begin(model.name);
     rig.txLimitMs = s.txLimitMin * 60000;
-    if (model.link === 'usb') rig.connect(model.id, { path: p.path, baud: p.baud });
+    if (model.link === 'usb') rig.connect(model.id, { path: p.path, baud: p.baud, key: p.keying, to: p.to, start: { freq: s.handFreq, mode: s.handMode } });
     else if (model.family === 'flex') rig.connect(model.id, { host: p.host });
     else if (p.host) rig.connect(model.id, { host: p.host, port: p.port, username: p.username, password: form.password || settings.getPassword(), rxRate: s.rxRate, txRate: s.txRate });
     return settings.forUi();
@@ -482,7 +519,7 @@ const api = {
     diag.begin(model.name + ', simulated');
     if (model.link === 'usb') {
       const pretend = simUsb(model);
-      rig.connect(model.id, { path: 'simulated', Port: pretend.Port });
+      rig.connect(model.id, { path: 'simulated', Port: pretend.Port, key: 'rts', to: 'simulated' });
       const link = rig.lan;
       pretend.onAudio = (pcm) => link.pushAudio(pcm);
       rig.patch({ simulated: true });
@@ -568,6 +605,7 @@ app.whenReady().then(async () => {
   speech = new ModelStore(path.join(app.getPath('userData'), 'speech'), (url, o) => net.fetch(url, o));
   second = new ModelStore(path.join(app.getPath('userData'), 'speech'), (url, o) => net.fetch(url, o), SECOND);
   settings = new Settings(app.getPath('userData'), safeStorage, ['TCI Console', 'IC-7700 Remote'].map((n) => path.join(app.getPath('appData'), n)));
+  contacts = new Log(app.getPath('userData'));
   tape = new Tape(path.join(app.getPath('userData'), 'Recordings'));
   rig.select(settings.data.model);
   protocol.handle('app', (req) => {

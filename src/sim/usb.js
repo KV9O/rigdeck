@@ -143,5 +143,14 @@ class SimCat {
   }
 }
 
-const simUsb = (model) => (model.family === 'civ' ? new SimIcomUsb(model) : new SimCat(model));
+// A radio that only gives sound, keyed by a serial line.
+class SimPlain {
+  constructor() { this.lines = {}; this.band = new SimRadio(); this.band.samples = 0; this.band.vfos[0].m = 1; this.Port = portFor(this); }
+  get keyed() { return !!(this.lines.rts || this.lines.dtr); }
+  plugged() { sound(this, (n, r) => { this.band.reg.ptt.value = this.keyed; return this.band.synth(n, r); }); }
+  stop() { clearInterval(this.audioTimer); }
+  hear() {}
+}
+
+const simUsb = (model) => (model.family === 'plain' ? new SimPlain() : model.family === 'civ' ? new SimIcomUsb(model) : new SimCat(model));
 module.exports = { simUsb };

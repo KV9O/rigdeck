@@ -4,6 +4,7 @@ const { EventEmitter } = require('node:events');
 const { Rig } = require('./rig');
 const { CatRig } = require('./cat');
 const { FlexRig } = require('./flex');
+const { PlainRig } = require('./plain');
 const { MODELS } = require('./models');
 
 const EVENTS = ['change', 'audio', 'tx-audio', 'scope', 'notice', 'online', 'offline', 'wire', 'answer', 'raw'];
@@ -14,7 +15,7 @@ class Station extends EventEmitter {
 
   _use(id) {
     const model = MODELS[id] || MODELS.ic7700;
-    const rig = model.family === 'civ' ? new Rig(model) : model.family === 'flex' ? new FlexRig(model) : new CatRig(model);
+    const rig = model.family === 'civ' ? new Rig(model) : model.family === 'flex' ? new FlexRig(model) : model.family === 'plain' ? new PlainRig(model) : new CatRig(model);
     rig.txLimitMs = this.limit;
     this.rig?.disconnect();
     this.rig = rig;

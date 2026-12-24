@@ -7,6 +7,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = window.radio;
 const rig = (name, ...a) => { endTuning(); return R.call('rig', name, ...a); };
 
+let contacts = [], worked = new Map(), logStart = 0;      // the log, needed by the lists and the map from the start
 const S = {};            // the radio, as the main process sees it
 let cfg = {};
 let M = null;            // the chosen radio: its bands, controls, gauges and scales
@@ -163,12 +164,72 @@ function paintDsp() {
   const was = $('rade').hidden;
   $('rade').hidden = !D.rade;
   document.querySelector('.scope').classList.toggle('digital', !!D.rade);
+  if (!D.rade) showMore(false); paintSpots();
   if (was && D.rade) { snrs = []; paintStats({ sync: false }); }
 }
 R.onDsp((d) => { D = d; if (cfg.nr !== d.nr) cfg.nr = d.nr; cfg.nrAm = d.nrAm; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); paintCw(); });
 track($('rade'), ['modeA', 'modeB', 'vfo', 'data', 'link', 'canTx'], paintDsp);
-for (const b of $('radeKeys').children) b.onclick = () => { if (S.ptt) return notice('Stop transmitting first.'); R.call('rade', D.rade === +b.dataset.rade ? 0 : +b.dataset.rade); };
+for (const b of $('radeKeys').children) b.onclick = () => { if (S.ptt) return notice('Stop transmitting first.'); const v = +b.dataset.rade, on = D.rade !== v; if (on) document.querySelector('[data-tab=fdv]').click(); R.call('rade', on ? v : 0); };
 let snrs = [], cells = null, wasSending = false;
+// ---------- signal details ----------
+// One point a second for five minutes: how you hear them. `theirs` is how others hear you.
+const SPAN = 300;
+let trace = [], theirs = [], drops = [], lockedNow = false, lostAt = 0, endedAt = 0, latest = null;
+function keepTrace(s, now = Date.now()) {
+  latest = s;
+  if (s.ended) endedAt = now;
+  // Lost and found again within ten seconds, without the station having signed off, is a dropout.
+  if (lockedNow && !s.sync) lostAt = now - endedAt > 2000 ? now : 0;
+  else if (!lockedNow && s.sync && lostAt && now - lostAt < 10000) drops.push(now);
+  lockedNow = !!s.sync;
+  const at = Math.floor(now / 1000), last = trace[trace.length - 1];
+  if (last?.at === at) { if (s.sync) Object.assign(last, { snr: s.snr, off: s.offset }); } else trace.push({ at, snr: s.sync ? s.snr : null, off: s.sync ? s.offset : null });
+  while (trace.length && trace[0].at < at - SPAN) trace.shift();
+  while (drops.length && drops[0] < now - SPAN * 1000) drops.shift();
+  if (!$('radeMore').hidden && last?.at !== at) paintMore();
+}
+function keepTheirs(now = Date.now()) {
+  for (const [s, h] of listeners()) if (h.live && !theirs.some((x) => x.id === s.id && x.when === h.at)) theirs.push({ id: s.id, call: s.call, when: h.at, snr: h.snr });
+  while (theirs.length && theirs[0].when < now - SPAN * 1000) theirs.shift();
+}
+// How fast their frequency moves, in Hz a minute, over the last half minute of steady signal.
+function driftOf(list) {
+  const p = []; for (let i = list.length - 1; i >= 0 && list[i].off !== null && p.length < 30; i--) p.push(list[i]);
+  if (p.length < 12) return null;
+  const mx = p.reduce((a, x) => a + x.at, 0) / p.length, my = p.reduce((a, x) => a + x.off, 0) / p.length;
+  return 60 * p.reduce((a, x) => a + (x.at - mx) * (x.off - my), 0) / p.reduce((a, x) => a + (x.at - mx) ** 2, 0);
+}
+function showMore(on) {
+  if ($('radeMore').hidden === !on) return;
+  $('radeMore').hidden = !on; $('radeSig')?.setAttribute('aria-expanded', on); if (on) paintMore();
+}
+$('rmShut').onclick = () => showMore(false);
+function paintMore() {
+  const now = Date.now(), s = latest || {}, on = s.sync && !S.ptt, seen = trace.filter((p) => p.snr !== null), sign = (v, n = 0) => (v > 0 ? '+' : '') + v.toFixed(n).replace(/^-(0(\.0+)?)$/, '$1');
+  const drift = on ? driftOf(trace) : null, byCall = new Map(); for (const x of theirs) byCall.set(x.call, x);
+  const best = [...byCall.values()].sort((a, b) => b.snr - a.snr)[0], v2 = D.rade === 2;
+  const rows = [
+    ['Signal now', on ? s.snr.toFixed(1) + ' dB' : '–'],
+    ['Average', seen.length ? (seen.reduce((a, p) => a + p.snr, 0) / seen.length).toFixed(1) + ' dB' : '–'],
+    ['Lowest, highest', seen.length ? `${Math.min(...seen.map((p) => p.snr)).toFixed(0)}, ${Math.max(...seen.map((p) => p.snr)).toFixed(0)} dB` : '–'],
+    ['Dropouts', String(drops.length), drops.length > 2 ? 'bad' : ''],
+    ['Off frequency', on ? sign(s.offset) + ' Hz' : '–'],
+    ['Drift', drift === null ? '–' : Math.abs(drift) < 1.5 ? 'Steady' : sign(drift) + ' Hz a minute', Math.abs(drift || 0) > 20 ? 'bad' : ''],
+    ...(v2 ? [['Sound clock', on ? sign(s.ppm) + ' ppm' : '–', on && Math.abs(s.ppm) > 125 ? 'bad' : ''], ['Auto gain', on && s.gain > 0 ? dB(s.gain).toFixed(0) + ' dB' : '–']] : []),
+    ['Best report', best ? `${best.call}, ${best.snr} dB` : '–'],
+    ['Engine load', s.load === undefined ? '–' : Math.round(s.load * 100) + '%', s.load > 0.8 ? 'bad' : '']
+  ];
+  $('rmList').replaceChildren(...rows.map(([a, b, cls]) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b, className: cls || '' }))));
+  const [g, w, hh] = fit($('rmLine')); if (w < 40) return;
+  g.clearRect(0, 0, w, hh);
+  const L = 26, bottom = hh - 4, lo = -10, hi = 30, y = (v) => bottom - (clamp(v, lo, hi) - lo) / (hi - lo) * (bottom - 6), x = (t) => L + (1 - (now / 1000 - t) / SPAN) * (w - L - 2);
+  g.font = '10px system-ui'; g.textAlign = 'right'; g.lineWidth = 1;
+  for (const v of [-10, 0, 10, 20, 30]) { g.strokeStyle = v ? '#ffffff12' : '#ffffff2b'; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(w, y(v)); g.stroke(); g.fillStyle = '#8f918d'; g.fillText(v, L - 6, y(v) + 3); }
+  const line = (pts, color, gap) => { g.strokeStyle = color; g.lineWidth = 1.75; g.lineJoin = 'round'; g.beginPath(); let was = null; for (const p of pts) { if (p.v === null) { was = null; continue; } if (was !== null && p.t - was <= gap) g.lineTo(x(p.t), y(p.v)); else { g.moveTo(x(p.t) - 1, y(p.v)); g.lineTo(x(p.t), y(p.v)); } was = p.t; } g.stroke(); };
+  for (const call of byCall.keys()) line(theirs.filter((p) => p.call === call).map((p) => ({ t: p.when / 1000, v: p.snr })), call === best.call ? '#93c9ba' : '#93c9ba55', 6);
+  line(trace.map((p) => ({ t: p.at, v: p.snr })), '#f0cf87', 2);
+  g.strokeStyle = '#e3725f'; g.lineWidth = 1; for (const d of drops) { g.beginPath(); g.moveTo(x(d / 1000), 4); g.lineTo(x(d / 1000), bottom); g.stroke(); }
+}
 function buildStats() {
   cells = {};
   const cell = (k, name, line) => { const o = el('output'), n = el('span', { textContent: name }), box = el('div', {}, n, o); cells[k] = { o, n }; if (line) { box.className = 'withline'; box.append(cells.line = el('canvas')); } return box; };
@@ -176,7 +237,9 @@ function buildStats() {
   const more = ['d', 'e', 'f'].map((k, i) => { const c = cell(k, ['Clock error', 'Timing', 'Auto gain'][i]); c.classList.add('v2only'); return c; });
   const hb = cells.hb = el('button', { type: 'button', id: 'heardBy', title: 'See who is hearing you, on the map' }, el('span'), el('b'));
   hb.onclick = () => openMap(!mapOn);
-  $('rade').replaceChildren(cell('a', 'RADE'), cell('b', 'Signal to noise', true), vu, cell('c', 'Tuning'), ...more, cell('g', 'Engine'), hb);
+  const sig = cell('b', 'Signal to noise', true); sig.id = 'radeSig'; sig.tabIndex = 0; sig.setAttribute('role', 'button'); sig.title = 'Click for signal details';
+  sig.onclick = () => showMore($('radeMore').hidden); sig.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sig.onclick(); } };
+  $('rade').replaceChildren(cell('a', 'RADE'), sig, vu, cell('c', 'Tuning'), ...more, cell('g', 'Engine'), hb);
   paintHeard();
 }
 const put = (k, name, text, cls = '') => { cells[k].n.textContent = name; cells[k].o.textContent = text; cells[k].o.className = cls; };
@@ -208,6 +271,7 @@ function paintStats(s) {
     put('f', 'Engine', load, s.load > 0.8 ? 'bad' : ''); put('g', 'SWR', r === null ? '–' : r.toFixed(1), r > 2 ? 'bad' : '');
     snrs.push((clamp(v, -60, 0) + 60) / 60 * 30 - 5);
   } else {
+    keepTrace(s);
     put('a', name, s.sync ? 'Locked ' + mmss(s.locked || 0) : s.mistune ? 'Off frequency' : 'Listening', s.sync ? 'good' : s.mistune ? 'bad' : '');
     put('b', 'Signal to noise', s.sync ? s.snr.toFixed(1) + ' dB' : '–', s.sync ? 'good' : '');
     // Positive means the signal sits above us in the audio, so on upper sideband tune up.
@@ -247,8 +311,9 @@ $('tab-tx').replaceChildren(
   ...part('', knob('rfPower', 'RF power', ['civ', 'flex'].includes(M.family) ? undefined : watts), knob('micGain', 'Mic gain'), knob('drive', 'Drive'),
     has('tuner') && choice('tuner', 'Tuner', [['Off', 0], ['On', 1]]), opts('txWidth', 'Bandwidth', [['Wide', 0], ['Mid', 1], ['Narrow', 2]])),
   ...part('Processing', pairOf('compLevel', 'Compressor', 'comp'), pairOf('moniGain', 'Monitor', 'monitor'), pairOf('voxGain', 'VOX', 'vox'), knob('antiVox', 'Anti-VOX')),
-  ...part('Audio from', opts('modOff', 'Voice'), opts('modData1', 'Data mode'), knob('lanModLevel', 'Net level'), knob('usbModLevel', 'USB level'),
-    M.family === 'yaesu' ? hint('Data sends this computer\'s audio. In plain voice modes the radio uses its own microphone unless its menu says otherwise.')
+  ...part(M.family === 'plain' ? 'Transmitting' : 'Audio from', opts('modOff', 'Voice'), opts('modData1', 'Data mode'), knob('lanModLevel', 'Net level'), knob('usbModLevel', 'USB level'),
+    M.family === 'plain' ? hint('Set power, microphone gain and compression on the radio. Keep its ALC near zero, with compression off. With Microphone on, RigDeck sends this computer\'s sound.')
+      : M.family === 'yaesu' ? hint('Data sends this computer\'s audio. In plain voice modes the radio uses its own microphone unless its menu says otherwise.')
       : ['kenwood', 'flex'].includes(M.family) ? hint('With Microphone on, the radio sends this computer\'s sound. With it off, the radio sends its own microphone.' + (M.family === 'flex' ? ' SmartSDR or AetherSDR gets its microphone back after every over.' : ''))
         : hint(usb ? 'These change the radio\'s own menu and stay set. USB is this computer or a TCI program. Choose Mic to go back to the microphone on the radio.'
           : 'These change the radio\'s own menu and stay set. Net is this computer or a TCI program. S/P is the digital audio input, and Both is Mic plus ACC. Choose Mic to go back to the microphone on the radio.'))
@@ -453,7 +518,7 @@ track($('bands'), ['freqA', 'freqB', 'vfo'], () => bandBtns.forEach(([b, lo, hi]
 const modeBtns = M.modes.map((m) => { const b = el('button', { textContent: m }); b.onclick = () => rig('setMode', m, S.filter || 1); return [b, m]; });
 const dataBtn = el('button', { textContent: 'Data' }); dataBtn.onclick = () => rig('setData', S.data ? 0 : 1);
 const lockBtn = el('button', { textContent: 'Lock' }); lockBtn.onclick = () => rig('set', 'dialLock', !S.dialLock);
-lockBtn.hidden = !has('dialLock'); $('tune').hidden = !has('tuner');
+lockBtn.hidden = !has('dialLock'); $('tune').hidden = !has('tuner'); dataBtn.hidden = document.querySelector('.vfobtns [data-act=split]').hidden = M.family === 'plain';
 $('modes').replaceChildren(...modeBtns.map((x) => x[0]), dataBtn, lockBtn);
 track($('modes'), ['modeA', 'modeB', 'vfo', 'data', 'dialLock'], () => { modeBtns.forEach(([b, m]) => b.classList.toggle('on', mode() === m)); dataBtn.classList.toggle('on', !!S.data); dataBtn.disabled = !['LSB', 'USB', 'AM', 'FM'].includes(mode()); lockBtn.classList.toggle('on', !!S.dialLock); });
 }
@@ -475,6 +540,11 @@ function scale() {
 }
 track($('scale'), ['ptt'], scale);
 let peak = 0, peakAt = 0;
+// A radio tuned by hand has no meter to show, so the place is used to say what to set on it.
+track($('byHand'), ['freqA', 'freqB', 'modeA', 'modeB', 'vfo', 'link'], () => {
+  const on = online() && M.family === 'plain'; $('byHand').hidden = !on; document.body.classList.toggle('handtuned', on);
+  if (on && freq()) $('byHand').replaceChildren('Set your radio to ', el('b', { textContent: `${(freq() / 1e6).toFixed(freq() % 1000 ? 4 : 3)} MHz ${mode()}` }), '. RigDeck cannot tune it for you.');
+});
 track($('meterText'), ['sMeter', 'poMeter', 'ptt'], () => {
   const tx = S.ptt, p = clamp((tx ? S.poMeter : S.sMeter) / full(tx ? 'po' : 's') || 0, 0, 1);
   if (p > peak || performance.now() - peakAt > 1200) { peak = p; peakAt = performance.now(); }
@@ -792,7 +862,7 @@ $('micOn').onclick = async () => { cfg.useMic = !cfg.useMic; paintCfg(); paintDs
 $('tciTx').onchange = (e) => R.call('save', { tciTx: e.target.checked }).then((c) => { cfg = c; });
 $('volume').oninput = (e) => { cfg.volume = +e.target.value; if (gain && !listening) gain.gain.value = cfg.volume ** 2; if (listening?.gain) listening.gain.gain.value = cfg.volume ** 2; e.target.style.setProperty('--p', cfg.volume * 100 + '%'); };
 $('volume').onchange = () => R.call('save', { volume: cfg.volume });
-function paintCfg() { $('micOn').classList.toggle('on', cfg.useMic); $('micOn').setAttribute('aria-pressed', cfg.useMic); $('tciTx').checked = cfg.tciTx; $('call').textContent = cfg.call; $('call').hidden = !cfg.call; $('volume').value = cfg.volume; $('volume').style.setProperty('--p', cfg.volume * 100 + '%'); paintSteps(); }
+function paintCfg() { $('micOn').classList.toggle('on', cfg.useMic); $('micOn').setAttribute('aria-pressed', cfg.useMic); $('tciTx').checked = cfg.tciTx; $('call').textContent = cfg.call || 'Add your call sign'; $('call').classList.toggle('ask', !cfg.call); $('call').title = cfg.call ? 'Your call sign. Click to change it.' : 'It names you in RADE, on the map and in your log'; $('volume').value = cfg.volume; $('volume').style.setProperty('--p', cfg.volume * 100 + '%'); paintSteps(); }
 
 // ---------- recording ----------
 let T = { on: false, source: null, air: null }, recMic = false, recs = [], listening = null, vuNow = 0, vuTop = 0, vuAt = 0, recSecs = 0, airSecs = 0;
@@ -907,14 +977,14 @@ const chosen = () => cfg.profiles.find((p) => p.id === cfg.profile) || cfg.profi
 const picked = () => models.find((m) => m.id === (editing === null ? chosen()?.model : $('cModel').value)) || models[0];
 const formValues = () => {
   const m = picked(), base = { id: editing || undefined, model: m.id, name: $('cName').value };
-  return m.link === 'usb' ? { ...base, path: $('cPath').value, baud: num('cBaud'), from: $('cFrom').value, to: $('cTo').value }
+  return m.link === 'usb' ? { ...base, path: $('cPath').value, baud: num('cBaud'), from: $('cFrom').value, to: $('cTo').value, keying: $('cKey').value }
     : { ...base, host: $('cHost').value, port: num('cPort') || 50001, username: $('cUser').value, password: $('cPass').value, remember: $('cRemember').checked };
 };
 function edit(id, why) {
   const p = cfg.profiles.find((x) => x.id === id) || {};
   editing = p.id || ''; blank = true;
   $('cModel').value = p.model || cfg.model; $('cName').value = p.name || '';
-  $('cHost').value = p.host || ''; $('cPort').value = p.port || 50001; $('cUser').value = p.username || ''; $('cRemember').checked = p.remember !== false;
+  $('cKey').value = p.keying || 'none'; $('cHost').value = p.host || ''; $('cPort').value = p.port || 50001; $('cUser').value = p.username || ''; $('cRemember').checked = p.remember !== false;
   $('cPass').value = ''; $('cPass').placeholder = p.hasPassword ? 'Saved' : '';
   paintForm();
   if (why) { $('cPass').placeholder = why; $('cPass').focus(); } else if (cfg.profiles.length) $('cModel').focus();
@@ -924,7 +994,7 @@ function connectTo(form, model) {
   const m = models.find((x) => x.id === model);
   if (!m.tested && !cfg.understood[m.id]) {
     waiting = () => connectTo(form, model);
-    $('uTitle').textContent = `The ${m.name} has not been tested with RigDeck`;
+    $('uTitle').textContent = m.family === 'plain' ? 'RigDeck has not been tested with your radio' : `The ${m.name} has not been tested with RigDeck`;
     $('uOk').checked = false; $('uGo').disabled = true;
     $('caution').showModal();
     return;
@@ -932,8 +1002,8 @@ function connectTo(form, model) {
   // The answer arrives before the radio does, so its sound devices are known in time.
   R.call('connect', form).then((c) => { if (c) { cfg = c; showList(); } });
 }
-$('connect').onsubmit = (e) => {
-  e.preventDefault();
+$('connect').onsubmit = async (e) => {
+  e.preventDefault(); await saveMe();
   if (S.link === 'connecting') return;
   if (editing !== null) return connectTo(formValues(), $('cModel').value);
   const p = chosen();
@@ -950,17 +1020,30 @@ function paintCards(ports = []) {
   const inCard = $('cards').contains(document.activeElement);
   $('cards').replaceChildren(...cfg.profiles.map((p) => {
     const m = models.find((x) => x.id === p.model), usb = m.link === 'usb';
-    const where = !usb ? p.host : !p.path ? 'no USB port chosen' : p.path.replace('/dev/cu.', '') + (ports.some((x) => x.path === p.path) ? '' : ', not plugged in');
+    const where = m.family === 'plain' ? { vox: 'voice keying', rts: 'keyed by RTS', dtr: 'keyed by DTR' }[p.keying] || 'receive only' : !usb ? p.host : !p.path ? 'no USB port chosen' : p.path.replace('/dev/cu.', '') + (ports.some((x) => x.path === p.path) ? '' : ', not plugged in');
     const pick = el('input', { type: 'radio', name: 'card', value: p.id, checked: p.id === chosen().id });
     pick.onchange = async () => { cfg = await R.call('chooseRadio', p.id); paintForm(); };
-    const card = el('label', { className: 'card' }, pick, el('b', { textContent: p.name }), el('span', { textContent: `${m.brand} ${m.name}` }), el('em', { textContent: where }));
+    const card = el('label', { className: 'card' }, pick, el('b', { textContent: p.name }), el('span', { textContent: `${m.brand} ${m.name}`.trim() }), el('em', { textContent: where }));
     card.ondblclick = () => $('connect').requestSubmit();
     return card;
   }));
   const on = $('cards').querySelector('input:checked');
   if (inCard) on?.focus(); on?.parentNode.scrollIntoView({ block: 'nearest' });
 }
-$('cSim').onclick = () => R.call('simulate', picked().id);
+// First setup asks who you are. It can be skipped: the top bar goes on offering it.
+const GRID = /^[A-R]{2}\d\d([A-X]{2})?$/, SIGN = /^(?:[A-Z0-9]+\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?$/;
+let askMe = false;
+async function saveMe() {
+  if ($('cMe').hidden) return;
+  const call = $('cCall').value.trim().toUpperCase(), grid = $('cGrid').value.trim().toUpperCase(), okCall = !call || SIGN.test(call), okGrid = !grid || GRID.test(grid);
+  $('cMeSay').classList.toggle('bad', !okCall || !okGrid);
+  $('cMeSay').textContent = !okCall ? 'That does not look like a call sign, such as W1AW.' : !okGrid ? 'A grid square looks like EN53 or EN53AB.' : 'Puts you on the map and names you in RADE and your log. Others see you only if you choose to be listed.';
+  const to = { ...(call && okCall ? { call } : {}), ...(grid && okGrid ? { grid } : {}) };
+  if (Object.keys(to).some((k) => to[k] !== cfg[k])) { cfg = await R.call('save', to); paintCfg(); paintShow(); paintMap(); }
+}
+$('cCall').onchange = $('cGrid').onchange = saveMe;
+$('call').onclick = () => { $('openSettings').click(); $('sCall').focus(); };
+$('cSim').onclick = async () => { await saveMe(); R.call('simulate', picked().id); };
 $('uOk').onchange = () => { $('uGo').disabled = !$('uOk').checked; };
 $('uGo').onclick = async () => { cfg = await R.call('understand', picked().id); $('caution').close(); waiting?.(); };
 $('wOk').onchange = () => { $('wGo').disabled = !$('wOk').checked; };
@@ -969,6 +1052,7 @@ $('wQuit').onclick = () => R.call('quit');
 // Escape must not be a way around it.
 $('welcome').oncancel = (e) => e.preventDefault();
 $('welcome').onclose = () => { if (!cfg.agreed) $('welcome').showModal(); };
+$('cKey').onchange = () => paintForm();
 $('cModel').onchange = () => { blank = true; paintForm(); };
 // A FlexRadio announces itself on the network, so nobody has to know its address.
 let looking = false, lookedAt = 0;
@@ -992,7 +1076,8 @@ async function paintForm() {
   $('cList').hidden = !list; $('cForm').hidden = list; $('cSim').hidden = !list && !first; $('cSave').hidden = list || first; $('cCancel').hidden = (list || first) && S.link !== 'connecting';
   $('cTitle').textContent = list ? 'Choose your radio' : first ? 'Connect to your radio' : editing ? 'Edit radio' : 'Add a radio';
   $('cGo').textContent = S.link === 'connecting' ? 'Connecting' : list || first ? 'Connect' : 'Save and connect';
-  $('cName').placeholder = m.name;
+  const plain = m.family === 'plain', key = $('cKey').value; $('cKeyRow').hidden = !plain; $('cPortRow').hidden = plain && key !== 'rts' && key !== 'dtr'; $('cSpeed').hidden = plain;
+  $('cName').placeholder = m.name; $('cMe').hidden = !askMe;
   $('cUsb').hidden = !usb; $('cLan').hidden = usb; $('cHost').required = !usb && !list; $('cHint').textContent = m.setup;
   $('cTested').hidden = m.tested === 'all' && !m.testedNote;
   $('cTested').textContent = m.testedNote ? m.testedNote : m.tested === 'receive' ? 'Receiving has been tested on this radio. Transmitting has not: start with a dummy load and low power.'
@@ -1118,11 +1203,11 @@ function paintStations() {
   for (const s of fdv.list) {
     want.add(s.id);
     let r = fdvRows.get(s.id);
-    if (!r) { const b = el('button', { type: 'button', className: 'stn' }, el('b'), el('span'), el('em'), el('small'), el('q'), el('u')); r = { b, s }; b.onclick = () => R.call('tuneTo', r.s.freq, r.s.rade); b.onmouseenter = async () => mapOn && (await map)?.point(r.s.id); b.onmouseleave = async () => mapOn && (await map)?.point(null); fdvRows.set(s.id, r); }
+    if (!r) { const b = el('button', { type: 'button', className: 'stn' }, el('b'), el('span'), el('em'), el('small'), el('q'), el('u')); r = { b, s }; b.onclick = () => R.call('tuneTo', r.s.freq, r.s.rade, r.s.side); b.onmouseenter = async () => mapOn && (await map)?.point(r.s.id); b.onmouseleave = async () => mapOn && (await map)?.point(null); fdvRows.set(s.id, r); }
     r.s = s;
     const [call, hz, how, last, note, ear] = r.b.children, h = hearsMe(s);
     note.textContent = s.note; note.hidden = !s.note; ear.hidden = !h; ear.textContent = h ? `${h.live ? 'Hears' : 'Heard'} you at ${h.snr} dB` : '';
-    call.textContent = s.call; how.textContent = `RADE V${s.rade}${s.soft ? ', ' + s.soft : ''}`;
+    call.textContent = s.call; if (worked.has(baseCall(s.call))) call.append(el('i', { className: 'worked', textContent: '✓', title: workedOn(s.call) })); how.textContent = `RADE V${s.rade}${s.soft ? ', ' + s.soft : ''}`;
     last.textContent = s.tx ? 'Transmitting' : s.listens ? 'Listening only' : s.last ? 'Sent ' + ago(s.last) : 'Listening';
     const from = place(cfg.grid), to = from && place(s.grid); r.away = to ? far(way(from, to).km) : ''; r.b.title = [r.away && r.away + ' away', s.grid, s.soft && 'uses ' + s.soft].filter(Boolean).join(', ');
     r.b.classList.toggle('tx', s.tx); r.b.classList.toggle('here', withMe(s));
@@ -1180,7 +1265,12 @@ function makeGroup() {
   return e;
 }
 $('fdvList').onmouseleave = () => { if ($('fdvList').contains(document.activeElement)) document.activeElement.blur(); paintStations(); };
-$('fdvSpots').append(...[14.236, 7.177, 3.803, 18.118, 21.313, 28.33].map((f) => el('button', { type: 'button', textContent: f.toFixed(3), onclick: () => R.call('tuneTo', Math.round(f * 1e6), D.rade || 1) })));
+// V2 is on upper sideband everywhere, so on 40 and 80 m its dial frequency is 3 kHz below the one V1 uses.
+function paintSpots() {
+  const v = D.rade || 2; if ($('fdvSpots').dataset.v === String(v)) return; $('fdvSpots').dataset.v = v;
+  $('fdvSpots').replaceChildren(...[14.236, v === 1 ? 7.177 : 7.174, v === 1 ? 3.803 : 3.8, 18.118, 21.313, 28.33].map((f) => el('button', { type: 'button', textContent: f.toFixed(3), onclick: () => R.call('tuneTo', Math.round(f * 1e6), v) })));
+}
+paintSpots();
 // Showing this station on the public list is the operator's choice, and off to begin with.
 function paintShow() {
   paintMe();
@@ -1196,7 +1286,7 @@ $('fdvNote').onchange = $('mapNote').onchange = (e) => saveNote(e.target.value);
 $('fdvRetry').onclick = () => R.call('retryStations');
 R.onStations((i) => { fdv = i; paintStations(); paintMap(); });
 addEventListener('online', () => { if (fdvOn) R.call('retryStations'); });
-setInterval(() => { if (!document.hidden) { if (fdvOn) paintStations(); paintMap(); if (D.rade) paintDsp(); } }, 1000);
+setInterval(() => { if (D.rade && S.ptt) { keepTheirs(); if (!$('radeMore').hidden) paintMore(); } if (!document.hidden) { if (fdvOn) paintStations(); paintMap(); if (D.rade) paintDsp(); } }, 1000);
 // ---------- the RADE map ----------
 // Who hears you: a station's report counts as live for a few seconds, and is remembered for a while.
 const MILES = /^en-(US|GB)$/.test(navigator.language), LIVE = 6000;
@@ -1214,10 +1304,10 @@ function moved() {
 const listeners = () => fdv.list.map((s) => [s, hearsMe(s)]).filter(([, h]) => h).sort((a, b) => b[1].live - a[1].live || b[1].snr - a[1].snr);
 let mapOn = false, map = null, spot = null;
 // Whom you hear: named by their own signal, or, sooner, the one listed station sending on this frequency.
-const ears = new Map();
+const ears = new Map(), metAt = new Map();      // metAt: when this conversation with them began
 // Everyone since RigDeck was opened, kept apart: those who heard you, and those you heard.
 const allHeardMe = new Set(), allIHeard = new Set();
-const noteHeard = (call, snr) => { allIHeard.add(baseCall(call)); ears.set(baseCall(call), { call, snr: Math.round(snr), at: Date.now() }); };
+const noteHeard = (call, snr) => { const was = ears.get(baseCall(call)), met = metAt.get(baseCall(call)); if (!met || met < movedAt || !was || Date.now() - was.at > 15 * 60000) metAt.set(baseCall(call), Date.now()); allIHeard.add(baseCall(call)); ears.set(baseCall(call), { call, snr: Math.round(snr), at: Date.now() }); };
 const iHear = (call) => { const h = ears.get(baseCall(call)); return h && Date.now() - h.at < 15 * 60000 ? { ...h, live: !S.ptt && Date.now() - h.at < LIVE } : null; };
 // A line on the map is a contact: a station here with you that you have heard. It stays bright for a minute after
 // they last spoke, is gone two minutes later, and waits while you talk.
@@ -1283,20 +1373,21 @@ async function paintMap() {
   $('mapWho').dataset.k = who;
   const p = list.find((s) => s.id === spot), card = $('mapCard'); card.hidden = !p;
   if (p) {
-    const k = JSON.stringify([p.id, p.call, p.freq, p.rade, p.note, p.tx, p.mine?.snr, p.mine?.live, p.heard?.snr, p.heard?.live, p.here, D.rade, home, !!S.ptt]);
+    const k = JSON.stringify([p.id, p.call, p.freq, p.rade, p.note, p.tx, p.mine?.snr, p.mine?.live, p.heard?.snr, p.heard?.live, p.here, D.rade, home, !!S.ptt, worked.has(baseCall(p.call))]);
     if (card.dataset.k !== k) {
       card.dataset.k = k;
-      const go = el('button', { type: 'button', className: 'solid', textContent: p.here ? `Switch to RADE V${p.rade}` : 'Tune here', hidden: p.here && p.rade === D.rade, disabled: !!S.ptt || p.freq < M.fmin || p.freq > M.fmax, onclick: () => R.call('tuneTo', p.freq, p.rade) });
-      card.replaceChildren(el('b', { textContent: p.call }), ...[p.mine && ['ear', `${p.mine.live ? 'Hearing' : 'Heard'} you at ${p.mine.snr} dB`], p.heard && ['gold', `You ${p.heard.live ? 'hear' : 'heard'} them at ${p.heard.snr} dB`], p.tx && ['air', 'Transmitting'], p.here && ['with', 'On your frequency'], home && ['', `${far(p.km)}, heading ${Math.round(p.deg)}°`], ['', `${(p.freq / 1e6).toFixed(p.freq % 1000 ? 4 : 3)} MHz, RADE V${p.rade}`], p.soft && ['', p.soft], p.note && ['note', p.note]].filter(Boolean).map(([className, textContent]) => el('span', { className, textContent })), go);
+      const go = el('button', { type: 'button', className: 'solid', textContent: p.here ? `Switch to RADE V${p.rade}` : 'Tune here', hidden: p.here && p.rade === D.rade, disabled: !!S.ptt || p.freq < M.fmin || p.freq > M.fmax, onclick: () => R.call('tuneTo', p.freq, p.rade, p.side) }), log = el('button', { type: 'button', className: 'key', textContent: 'Log contact', onclick: () => openLog(p.call) });
+      card.replaceChildren(el('b', { textContent: p.call }), ...[p.mine && ['ear', `${p.mine.live ? 'Hearing' : 'Heard'} you at ${p.mine.snr} dB`], p.heard && ['gold', `You ${p.heard.live ? 'hear' : 'heard'} them at ${p.heard.snr} dB`], p.tx && ['air', 'Transmitting'], p.here && ['with', 'On your frequency'], home && ['', `${far(p.km)}, heading ${Math.round(p.deg)}°`], ['', `${(p.freq / 1e6).toFixed(p.freq % 1000 ? 4 : 3)} MHz, RADE V${p.rade}`], p.soft && ['', p.soft], workedOn(p.call) && ['', workedOn(p.call)], p.note && ['note', p.note]].filter(Boolean).map(([className, textContent]) => el('span', { className, textContent })), go, log);
     }
   }
   const j = joined(), bad = !/^(?:[A-Z0-9]+\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?$/.test(cfg.call || ''), fill = (id, v) => { if (document.activeElement !== $(id) && $(id).dataset.was !== v) $(id).value = $(id).dataset.was = v; };
-  fill('mapCall', cfg.call); fill('mapGrid', cfg.grid); fill('mapNote', cfg.fdvNote);
+  $('mapLeave').hidden = !j; fill('mapCall', cfg.call); fill('mapGrid', cfg.grid); fill('mapNote', cfg.fdvNote);
   $('mapCallRow').hidden = j && !bad; $('mapGridRow').hidden = $('mapJoin').hidden = j && !bad; $('mapNoteRow').hidden = !j || bad;
   $('mapHint').textContent = !j || bad ? 'Everyone can then see your call sign, square, frequency and signal reports.' : S.simulated ? 'A practice radio is never shown to others.' : fdv.listed ? `You are on the map with RigDeck ${h.version}.` : D.rade ? 'Connecting…' : 'You appear when RADE is on.';
   $('mapHint').classList.toggle('ok', !!fdv.listed && j);
 }
 async function saveNote(v) { cfg = await R.call('save', { fdvNote: v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 120) }); $('mapNote').value = $('mapNote').dataset.was = $('fdvNote').value = cfg.fdvNote; paintMe(); }
+$('mapLeave').onclick = async () => { cfg = await R.call('save', { fdvShow: false }); paintShow(); paintMap(); };
 $('mapMe').onsubmit = async (e) => {
   e.preventDefault();
   if (joined() && $('mapJoin').hidden) return $('mapNote').blur();
@@ -1311,6 +1402,52 @@ R.onHeard((h) => { noteHeard(h.call, h.snr); paintDsp(); paintMap(); });
 track($('map'), ['link', 'ptt'], () => { if (!online() && mapOn) openMap(false); else paintMap(); });
 track($('tab-fdv'), ['link', 'ptt', 'freqA', 'freqB', 'vfo'], () => { moved(); showStations(); paintStations(); paintMap(); });
 for (const [id, kind] of [['ghProblem', 'problem'], ['ghFeature', 'feature']]) $(id).onclick = async () => { $('rOut').textContent = await R.call('github', kind) ? 'The form is opening in your browser.' : 'The browser could not be opened.'; };
+// ---------- the log ----------
+// It only feeds the operator's own logging program, and keeps a copy here.
+const setContacts = (l) => { contacts = l; worked = new Map(l.map((c) => [baseCall(c.call), c])); };
+setContacts(await R.call('contacts'));
+const dayOf = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const workedOn = (call) => { const c = worked.get(baseCall(call)); return c ? `In your log, ${dayOf(c.start)}` : ''; };
+const utcText = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' '), db = (v) => (v < 0 ? '-' : '+') + String(Math.abs(Math.round(v))).padStart(2, '0');
+$('lMode').append(...['RADE', 'USB', 'LSB', 'CW', 'RTTY', 'AM', 'FM'].map((m) => el('option', { value: m, textContent: m })));
+// Fills in what is known: the station asked for, or else the one you last heard here.
+function fillLog(call) {
+  const last = [...ears.values()].filter((x) => Date.now() - x.at < 15 * 60000 && x.at >= movedAt).sort((a, b) => b.at - a.at)[0];
+  call = call || (D.rade && last?.call) || ''; const k = baseCall(call), s = call && fdv.list.find((x) => baseCall(x.call) === k), mine = s && hearsMe(s), ear = ears.get(k);
+  const m = D.rade ? 'RADE' : (mode() || 'USB').replace(/-R$/, ''), plainReport = /^(CW|RTTY)/.test(m) ? '599' : '59', at = metAt.get(k);
+  logStart = call && at && Date.now() - at < 6 * 36e5 ? at : Date.now();
+  const v = { lCall: call, lName: worked.get(k)?.name || '', lGrid: s?.grid?.toUpperCase() || worked.get(k)?.grid || '', lSent: m === 'RADE' ? (ear ? db(ear.snr) : '') : plainReport, lRcvd: m === 'RADE' ? (mine ? db(mine.snr) : '') : plainReport, lFreq: freq() ? (freq() / 1e6).toFixed(freq() % 1000 ? 4 : 3) : '', lMode: m, lTime: utcText(logStart), lNote: '' };
+  for (const [id, x] of Object.entries(v)) $(id).value = x;
+  sayLog(S.simulated && online() ? 'This is the practice radio, so nothing is logged.' : call && workedOn(call) ? `${call} is already in your log, ${dayOf(worked.get(k).start)}.` : '');
+  $('lSave').disabled = !!(S.simulated && online());
+}
+const sayLog = (t, bad) => { $('lSay').textContent = t; $('lSay').classList.toggle('bad', !!bad); };
+function openLog(call) { if (document.querySelector('dialog[open]')) return; fillLog(typeof call === 'string' ? call : ''); paintLog(); $('logbook').showModal(); $('lCall').focus(); }
+const STATE = { sent: ['Sent', 'Sent to your logging program. It does not confirm what it receives.'], nobody: ['Not sent', 'No logging program was listening at that address.'], failed: ['Not sent', 'The address in Settings could not be reached.'], off: ['Kept here', 'Sending to a logging program is off in Settings.'] };
+const told = (call, state) => (state === 'sent' ? [`${call} is logged and sent to your logging program.`] : state === 'off' ? [`${call} is logged.`] : [`${call} is saved here, but ${state === 'nobody' ? 'no logging program was listening' : 'your logging program could not be reached'}. Start it, then press Send.`, true]);
+function paintLog() {
+  $('lHead').textContent = contacts.length ? `Logged with RigDeck: ${contacts.length}` : 'Logged with RigDeck'; $('lExport').hidden = !contacts.length;
+  $('lList').replaceChildren(...(contacts.length ? [...contacts].sort((a, b) => b.start - a.start).slice(0, 200).map((c) => {
+    const [t, tip] = STATE[c.state] || STATE.off, again = el('button', { type: 'button', className: 'plain', textContent: c.state === 'sent' ? 'Send again' : 'Send', onclick: async () => { again.disabled = true; const r = await R.call('sendContact', c.id); setContacts(r.list); sayLog(...told(c.call, r.state)); paintLog(); } });
+    const drop = el('button', { type: 'button', className: 'plain', textContent: 'Remove', onclick: async () => { if (drop.textContent === 'Remove') { drop.textContent = 'Sure?'; drop.classList.add('bad'); setTimeout(() => { drop.textContent = 'Remove'; drop.classList.remove('bad'); }, 4000); return; } setContacts(await R.call('dropContact', c.id)); paintLog(); paintStations(); paintMap(); } });
+    return el('div', {}, el('b', { textContent: c.call }), el('span', { textContent: `${utcText(c.start)}` }), el('span', { textContent: `${(c.freq / 1e6).toFixed(3)} ${c.mode}` }), el('em', { textContent: t, title: tip, className: c.state === 'nobody' || c.state === 'failed' ? 'bad' : '' }), again, drop);
+  }) : [el('p', { textContent: 'Nothing yet. Contacts you log are listed here and sent to your logging program.' })]));
+}
+$('openLog').onclick = () => openLog();
+$('lCall').onchange = () => { const v = $('lCall').value.trim().toUpperCase(); if (v) fillLog(v); };
+$('lSave').onclick = async () => {
+  const f = parseFloat($('lFreq').value.replace(',', '.')), typed = $('lTime').value.trim(), t = /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(typed) ? Date.parse(typed.replace(' ', 'T') + ':00Z') : NaN, start = typed === utcText(logStart) ? logStart : t;
+  $('lSave').disabled = true;
+  const r = await R.call('logContact', { call: $('lCall').value, name: $('lName').value, grid: $('lGrid').value, sent: $('lSent').value, rcvd: $('lRcvd').value, freq: f * 1e6, mode: $('lMode').value, start, end: Date.now(), note: $('lNote').value });
+  $('lSave').disabled = false;
+  if (r.error) return sayLog(r.error, true);
+  setContacts(r.list); const c = r.list[r.list.length - 1]; for (const id of ['lCall', 'lName', 'lGrid', 'lSent', 'lRcvd', 'lNote']) $(id).value = '';
+  sayLog(...told(c.call, r.state)); paintLog(); paintStations(); paintMap();
+};
+$('lExport').onclick = async () => { if (await R.call('saveContacts').catch(() => { sayLog('The file could not be saved.', true); })) sayLog('Saved. Most logging programs, LoTW and QRZ can import this file.'); };
+// Enter in a field logs the contact instead of closing the window.
+$('logbook').querySelector('form').onsubmit = (e) => { if (e.submitter?.value !== 'cancel' || document.activeElement?.tagName === 'INPUT') { e.preventDefault(); if (!$('lSave').disabled) $('lSave').click(); } };
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'l') { e.preventDefault(); openLog(); } });
 $('openReport').onclick = () => { $('rOut').textContent = ''; $('report').showModal(); };
 $('rSave').onclick = async () => {
   $('rSave').disabled = true;
@@ -1323,7 +1460,7 @@ $('openSettings').onclick = () => {
   document.querySelectorAll('#settings [data-7700]').forEach((n) => { n.hidden = (online() ? M : picked()).id !== 'ic7700'; });
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
-  $('sCall').value = cfg.call;
+  $('sCall').value = cfg.call; $('sGrid').value = cfg.grid; $('sLog').checked = cfg.logSend; $('sLogHost').value = cfg.logHost; $('sLogPort').value = cfg.logPort;
   $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; $('sWork').value = cfg.capWork; $('sStrict').value = cfg.capStrict; paintCard(); $('capDrop').hidden = !cap.ready;
   $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
   if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
@@ -1332,8 +1469,10 @@ $('openSettings').onclick = () => {
 $('settings').onclose = async () => {
   if ($('settings').returnValue !== 'save') return;
   const old = cfg;
-  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
+  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), grid: $('sGrid').value.trim().toUpperCase(), logSend: $('sLog').checked, logHost: $('sLogHost').value.trim(), logPort: num('sLogPort'), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
   if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
+  if ($('sGrid').value.trim() && cfg.grid !== $('sGrid').value.trim().toUpperCase()) notice('A grid square looks like EN53 or EN53AB.');
+  paintShow(); paintMap();
   if (old.speaker !== cfg.speaker) out?.setSinkId(cfg.speaker).catch(() => notice('Could not switch to that speaker.'));
   paintCfg();
 };
@@ -1505,8 +1644,10 @@ const clock = () => { $('utc').textContent = new Date().toISOString().slice(11, 
 
 const h = await R.call('hello');
 Object.assign(S, h.state); cfg = h.settings;
+askMe = !cfg.call || !cfg.grid; $('cCall').value = cfg.call; $('cGrid').value = cfg.grid;
 const models = h.models;
 for (const brand of ['Icom', 'Yaesu', 'Kenwood', 'FlexRadio']) { const g = el('optgroup', { label: brand }, ...models.filter((m) => m.brand === brand).map((m) => el('option', { value: m.id, textContent: `${brand === 'FlexRadio' ? '' : brand + ' '}${m.name}${{ all: '', receive: ' (receive tested)' }[m.tested] ?? ' (untested)'}` }))); $('cModel').append(g); }
+$('cModel').append(el('optgroup', { label: 'Any other' }, ...models.filter((m) => m.family === 'plain').map((m) => el('option', { value: m.id, textContent: 'Other (sound interface)' }))));
 $('ver').textContent = h.version;
 build();
 setTimeout(listDevices, 1500);

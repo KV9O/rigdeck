@@ -21,7 +21,7 @@ See [what is new](CHANGELOG.md) in each version. Older versions are under [Relea
 
 ### FreeDV digital voice
 
-- **RADE V1 and V2,** receive and transmit, one click from the main window. No second program and no audio cables to set up inside the computer.
+- **RADE V2 and V1,** receive and transmit, one click from the main window. No second program and no audio cables to set up inside the computer.
 - **See who hears you, live.** A sleek world map that frames you and your contacts, where stations light up as they hear you, with signal reports.
 - **See who is here.** The map marks the stations on your frequency, draws a line to the ones you are in contact with, and counts who heard you and whom you heard.
 - **Be seen.** Your call sign goes out inside the signal. List your station and others see your message and your signal reports too.
@@ -59,6 +59,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 | USB, Kenwood | TS-590S, TS-590SG, TS-890S, TS-990S | Not yet |
 | Network, FlexRadio | FLEX-6000 series | Yes, receiving and transmitting |
 | Network, FlexRadio | FLEX-8000 series, Aurora | Not yet |
+| Sound interface | Any other radio, tuned by hand | Not yet |
 
 The radio menu marks these too. RigDeck asks you to accept a short warning the first time you connect to an untested radio.
 
@@ -123,6 +124,8 @@ Only if you turn on "List my station", RigDeck also sends that site your call si
 
 Captions are made on your computer. What you hear is not sent anywhere, and the text is kept only until you press Clear or quit. The description of each voice that RigDeck uses to color the captions stays in memory for that conversation only and is never saved. The one-time speech files come from huggingface.co and github.com, only when you press Download. With Translate on, the files for a language come from Mozilla the first time that language is heard, so Mozilla's site sees a request for that language, but nothing of what was said. Clicking a call sign opens QRZ.com in your browser, so that site sees which one you looked up.
 
+Contacts you log stay on your computer and go only to the logging program address in Settings, which is this computer unless you change it.
+
 Your settings stay on your computer. Network passwords are stored encrypted by Windows or the Mac keychain, and only if you choose to remember them.
 
 Icom's network connection only scrambles the password and does not encrypt the audio, so anyone on the same network could read them. Use it on a network you trust.
@@ -181,6 +184,16 @@ Type the address, ID and password into the app. The radio uses UDP ports 50001, 
 4. In RigDeck, choose **IC-705 by Wi-Fi**, and type the address, ID and password.
 
 Close other programs that use the radio over Wi-Fi first. To transmit, set "Audio from" to WLAN on the Transmit page. The other Icoms with a network socket work the same way: choose the name that ends in "by network", and look for Network Control under Set, Network.
+
+## Connect any other radio
+
+For a radio that is not in the list, with a sound interface such as a SignaLink or Digirig, choose **Other (sound interface)**.
+
+1. Under **Transmit**, choose how the radio is keyed. **Voice keying** is for interfaces that transmit when they hear sound. **RTS** or **DTR** is for those with a keying port. It starts at receive only.
+2. Choose the interface's sound devices, and its USB port if it has a keying port.
+3. Connect, and tune the radio yourself to what RigDeck shows. RigDeck cannot read or change anything on the radio.
+
+RADE, the map, captions, the CW reader, noise reduction, recording, the log and TCI all work. Meters, radio controls and typed CW do not. On a Mac, opening a keying port can key the radio for an instant as you connect, so connect a dummy load the first time. With voice keying, choose the interface only here, never as the computer's normal speaker, or other sounds would go on the air.
 
 ## First session
 
@@ -262,18 +275,28 @@ In tests with made-up signals it made almost no mistakes from 6 to 75 words a mi
 RADE, from the FreeDV project, sends clear speech in a narrow channel and can be understood on weak signals. Both stations need it.
 
 1. Open the FreeDV page and click a station, best one marked Transmitting. RigDeck tunes to it and turns on the right version of RADE. It never transmits by itself.
-2. To tune yourself, press **RADE V1** next to the mode buttons on the main window. Most stations use V1 today, so try that first, then **V2**. The same button covers receiving and transmitting, and pressing it again turns RADE off. RigDeck sets the radio's mode for you, and puts it back afterward. V2 needs a station within about 90 Hz of your frequency. RigDeck corrects the rest by itself, which can take about 3 seconds.
-3. The strip above the spectrum shows whether it is locked, the signal to noise ratio, tuning error and more.
+2. To tune yourself, press **RADE V2** next to the mode buttons on the main window. FreeDV 3.0 uses only V2, and most stations now do. **V1** is there for stations that have not updated. V2 is always on upper sideband. The same button covers receiving and transmitting, and pressing it again turns RADE off. RigDeck sets the radio's mode for you, and puts it back afterward. V2 needs a station within about 90 Hz of your frequency. RigDeck corrects the rest by itself, which can take about 3 seconds.
+3. The strip above the spectrum shows whether it is locked, the signal to noise ratio, tuning error and more. Click **Signal to noise** for the details: a graph of the last five minutes, dropouts, frequency drift, and how others hear you.
 
 The list comes from [qso.freedv.org](https://qso.freedv.org) and needs the internet. Without it, the page says so and reconnects by itself, the usual frequencies still work, and so does the rest of RigDeck.
 
 To be shown there yourself, click your own card on the FreeDV page, turn on "List my station while RADE is on" and type your grid square. It is off to begin with. While you are listed, RigDeck also reports the RADE signals you receive, so those stations can see how well you hear them.
 
-**Who hears you.** While RADE is on, **Heard by** at the right of the status row counts the stations hearing you. Click it for the map. If you are not listed yet, type your call sign and grid square there and press **Put me on the map**, and add a message if you like. Blue marks the stations on your frequency, and a line goes to those among them that you have heard in the last few minutes. The map frames by itself those in contact with you, with the whole path between you, or else those on your frequency. Drag it to look around, use the mouse wheel to go closer where you point, and press **Auto** to hand it back. Lines follow the great circle, the shortest way around the earth, and an arrow at the edge points to a contact out of view. Point at a station for its distance. Green is who hears you, gold is whom you hear, and a half-and-half dot is both. Lines fade after a minute without hearing the station and are gone after three. Stations that heard you drop off after ten minutes, and start again when you change frequency. The total of stations you heard counts from when you opened RigDeck. Most stations report a signal without saying whose it is, so RigDeck matches each report to the one station transmitting on that frequency. If two are transmitting there, it does not guess. Only stations that report to FreeDV Reporter can appear, so others may hear you too. The map is built into RigDeck and uses no map service.
+**Who hears you.** While RADE is on, **Heard by** at the right of the status row counts the stations hearing you. Click it for the map. If you are not listed yet, type your call sign and grid square there and press **Put me on the map**, and add a message if you like. **Take me off the map** is in the same place. Blue marks the stations on your frequency, and a line goes to those among them that you have heard in the last few minutes. The map frames by itself those in contact with you, with the whole path between you, or else those on your frequency. Drag it to look around, use the mouse wheel to go closer where you point, and press **Auto** to hand it back. Lines follow the great circle, the shortest way around the earth, and an arrow at the edge points to a contact out of view. Point at a station for its distance. Green is who hears you, gold is whom you hear, and a half-and-half dot is both. Lines fade after a minute without hearing the station and are gone after three. Stations that heard you drop off after ten minutes, and start again when you change frequency. The total of stations you heard counts from when you opened RigDeck. Most stations report a signal without saying whose it is, so RigDeck matches each report to the one station transmitting on that frequency. If two are transmitting there, it does not guess. Only stations that report to FreeDV Reporter can appear, so others may hear you too. The map is built into RigDeck and uses no map service.
 
 To transmit, turn on Microphone and press Transmit. Set the power so the ALC meter barely moves. Your call sign from Settings goes out inside the RADE signal: all through each transmission in V2, and at the end of it in V1, where it can have 8 characters and no slash. Say it too, as your rules require. Call signs read from stations you receive appear under the status row.
 
 **RADE transmit has made a contact on the air, but the call signs, signal reports and map in this version have been tested only on recordings and with the simulator.** Start with a dummy load and low power.
+
+## Log a contact
+
+RigDeck does not replace your logging program. It feeds it. Press **Log** at the top of the window, or Ctrl+L (Cmd+L on a Mac). The call sign, grid square, time, frequency, mode and signal reports are filled in as far as RigDeck knows them. Check them and press **Log contact**.
+
+The contact goes to your logging program the way WSJT-X sends it, so any program that takes contacts from WSJT-X should work. In that program, turn on its WSJT-X or UDP connection. RigDeck sends to port 2237 on this computer; to change that, open Settings, **Logging program**. RADE is logged as DIGITALVOICE with the submode FREEDV, as FreeDV does.
+
+RigDeck also keeps its own copy. If the logging program was closed, the contact waits in the list and **Send** delivers it later. These messages are never answered, so "Sent" means that something was listening, not that it saved the contact. **Save as a log file** makes an ADIF file that most logging programs can import. A check mark beside a station means you have logged it with RigDeck before.
+
+This has been tested with a stand-in for a logging program, not yet with a real one.
 
 ## Record and play back
 

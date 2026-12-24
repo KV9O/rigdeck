@@ -12,6 +12,8 @@ const DEFAULTS = {
   tciOn: true, tciPort: 50001, tciLan: false, tciTx: false,
   cwRead: true, cwAuto: false,  // read Morse in CW mode; match the other station's speed
   capOn: false, capSize: 22, capFun: true, capVoices: true, capSmart: true, capTranslate: false, capCard: false, capWork: 2, capStrict: 0,   // live captions: on, letter size, radio mishaps for swear words
+  logSend: true, logHost: '127.0.0.1', logPort: 2237,     // hand each logged contact to a logging program
+  handFreq: 14236000, handMode: 'USB',       // where a radio that is tuned by hand was left
   fdvShow: false, grid: '', fdvNote: '',     // show this station on FreeDV Reporter, with a message
   nr: 0, nrStrength: 50,        // AI noise reduction: off, standard, premium
   nrAm: -1,                     // in AM mode: off, voice, broadcast; -1 follows `nr`
@@ -23,7 +25,7 @@ const WHEN = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
 const cleanDates = (o) => Object.fromEntries(Object.entries(o).filter(([id, d]) => Object.hasOwn(MODELS, id) && WHEN.test(d)));
 // Port, speed and sound device are remembered for each radio on its own.
 const cleanRigs = (o) => Object.fromEntries(Object.entries(o).filter(([id, r]) => Object.hasOwn(MODELS, id) && r && typeof r === 'object')
-  .map(([id, r]) => [id, { path: String(r.path || ''), baud: [4800, 9600, 19200, 38400, 57600, 115200].includes(r.baud) ? r.baud : MODELS[id].baud, from: String(r.from || ''), to: String(r.to || '') }]));
+  .map(([id, r]) => [id, { path: String(r.path || ''), baud: [4800, 9600, 19200, 38400, 57600, 115200].includes(r.baud) ? r.baud : MODELS[id].baud, from: String(r.from || ''), to: String(r.to || ''), ...(MODELS[id].family === 'plain' ? { keying: ['vox', 'rts', 'dtr'].includes(r.keying) ? r.keying : 'none' } : {}) }]));
 // A saved radio: which one, what the operator calls it, and how to reach it.
 const str = (v, n) => String(v ?? '').slice(0, n), MAX = 40;
 function cleanProfile(p) {
@@ -39,6 +41,7 @@ const CHECK = {
   call: (v) => /^[A-Z0-9/]{0,12}$/.test(v), grid: (v) => /^([A-R]{2}\d\d([A-X]{2})?)?$/.test(v),
   model: (v) => Object.hasOwn(MODELS, v), rigs: (v) => v !== null && !Array.isArray(v),
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
+  logHost: (v) => /^[A-Za-z0-9.:-]{1,200}$/.test(v), logPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
   rxRate: (v) => [8000, 16000, 24000, 48000].includes(v), txRate: (v) => [8000, 16000, 24000, 48000].includes(v),
   capWork: (v) => [0, 1, 2].includes(v), capStrict: (v) => [-2, -1, 0, 1, 2].includes(v), capSize: (v) => v >= 14 && v <= 56,
   fdvNote: (v) => v.length <= 120 && !/[\p{C}\p{Zl}\p{Zp}]/u.test(v),

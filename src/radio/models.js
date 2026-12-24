@@ -226,7 +226,11 @@ const LIST = [
   kenwood('ts890s', 'TS-890S', { ids: ['024'], om: true, tb: true, cat: { preamp: code('PA'), att: code('RA'), agc: code('GC'), nr: code('NR') }, controls: { agc: KAGC, preamp: PRE, att: [['Off', 0], ['6', 1], ['12', 2], ['18 dB', 3]], nr: [['Off', 0], ['1', 1], ['2', 2]] } }),
   kenwood('ts990s', 'TS-990S', { ids: ['022'], om: true, noPsk: true, tb: true, fr: false, main0: true, watts: 200, supply: 50, cat: {}, cal: { swr: SWR.ts990, po: [[0, 0], [70, 200]] } }),
   { ...flex('flex6000', 'FLEX-6000 / 8000', 100), tested: 'all', testedNote: 'Tested on the 6000 series. Nobody has tried an 8000 yet: start with a dummy load and low power.' },
-  flex('flexaurora', 'Aurora', 500)
+  flex('flexaurora', 'Aurora', 500),
+  // Any other transceiver through a sound interface. Nothing can be read from it, so it has no meters and no controls.
+  { id: 'other', name: 'Other radio', brand: '', family: 'plain', link: 'usb', baud: 9600, modes: ['LSB', 'USB', 'CW', 'RTTY', 'AM', 'FM'], bands: [...HF, ...up({ 2: 13, 70: 14 })], fmin: 100000, fmax: 47e7, watts: 100, poTicks: WATTS[100], params: {}, controls: {}, scope: null, gauges: [], noCw: true,
+    cal: { s: [[0, -54], [255, 60]], po: [[0, 0], [255, 100]] },
+    setup: 'For any radio on a sound interface, such as a SignaLink or Digirig. Voice keying suits interfaces that transmit when they hear sound. RTS or DTR suits those with a keying port. You tune the radio by hand.' }
 ].flatMap((m) => {
   if (!NET[m.id]) return [m];
   return [{ ...m, setup: `${m.setup} To connect without a cable, choose ${m.name} by ${NET[m.id][0]} in the list above.` }, byNet(m, ...NET[m.id])];

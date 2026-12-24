@@ -54,6 +54,7 @@ class SimRadio {
     s.id = (0x77000000 + s.port) >>> 0;
     sock.on('message', (m, from) => {
       if (this.drop && Math.random() < this.drop) { this.lost++; return; }
+      if (m.length < 16) return;      // a stray from another program, not one of ours
       const type = m.readUInt16LE(4), seq = m.readUInt16LE(6);
       if (type === 3) {
         Object.assign(s, { peer: from, peerId: m.readUInt32LE(8), seq: 1, hi: null });

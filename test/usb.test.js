@@ -40,7 +40,8 @@ test('every profile is complete and its scales only climb', () => {
 });
 
 // What TCI needs from a radio, on every USB model.
-for (const m of LIST.filter((x) => x.link === 'usb')) test(`${m.name}: tune, mode, data, split, transmit, meters, CW, audio`, async (t) => {
+// The radio tuned by hand answers nothing; test/plain.test.js covers it.
+for (const m of LIST.filter((x) => x.link === 'usb' && x.family !== 'plain')) test(`${m.name}: tune, mode, data, split, transmit, meters, CW, audio`, async (t) => {
   const { sim, st } = await plug(t, m.id);
   const vhf = m.fmin > 1e8, f1 = vhf ? 144300120 : 21234560, f2 = vhf ? 144400120 : 18101000;
   let heard = 0; st.on('audio', (p) => { heard += p.length; });

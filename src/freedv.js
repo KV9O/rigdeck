@@ -127,13 +127,13 @@ class Stations extends EventEmitter {
     if (!id) return;
     if (name === 'new_connection') {
       const call = text(d.callsign, 16).toUpperCase();
-      if (/^[A-Z0-9/-]{3,16}$/.test(call) && (this.map.has(id) || this.map.size < 1000)) this.map.set(id, { id, call, grid: text(d.grid_square, 8), listens: d.rx_only === true, freq: 0, rade: 0, tx: false, last: 0, note: '', soft: text(d.version, 40), snr: null, snrAt: 0, txAt: 0, hears: new Map() });
+      if (/^[A-Z0-9/-]{3,16}$/.test(call) && (this.map.has(id) || this.map.size < 1000)) this.map.set(id, { id, call, grid: text(d.grid_square, 8), listens: d.rx_only === true, freq: 0, rade: 0, side: '', tx: false, last: 0, note: '', soft: text(d.version, 40), snr: null, snrAt: 0, txAt: 0, hears: new Map() });
       return;
     }
     const s = this.map.get(id);
     if (!s) return;
     if (name === 'remove_connection') this.map.delete(id);
-    else if (name === 'freq_change') s.freq = Number.isFinite(d.freq) && d.freq >= 1e5 && d.freq < 5e8 ? Math.round(d.freq) : 0;
+    else if (name === 'freq_change') { s.freq = Number.isFinite(d.freq) && d.freq >= 1e5 && d.freq < 5e8 ? Math.round(d.freq) : 0; s.side = ['USB', 'LSB'].includes(d.sideband) ? d.sideband : ''; }
     else if (name === 'tx_report') { const tx = d.transmitting === true; if (tx && !s.tx) s.txAt = Date.now(); s.rade = version(d.mode); s.tx = tx; s.last = time(d.last_tx); }
     else if (name === 'message_update') s.note = text(d.message, 120);
     else if (name === 'rx_report') {
