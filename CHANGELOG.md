@@ -5,7 +5,7 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 ## Next version (not released yet)
 
 - **Your own card on the FreeDV page opens.** It now has an arrow, and opens in place with your message, who heard you, how strong and how far away, and whether others see you. The separate section at the bottom of the page is gone.
-- **Tested on real radios:** receiving and transmitting on the IC-7700 and on a FlexRadio.
+- **Tested on real radios:** receiving and transmitting on the IC-7700 and the FLEX-6000 series.
 
 ## [0.10.8](https://github.com/KV9O/rigdeck/releases/tag/v0.10.8) (December 24, 2026)
 

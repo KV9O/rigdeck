@@ -225,7 +225,7 @@ const LIST = [
   kenwood('ts590sg', 'TS-590SG', { ...K59, ids: ['023'], cat: { ...K59.cat, agc: code('GC') }, controls: { ...K59.controls, agc: KAGC } }),
   kenwood('ts890s', 'TS-890S', { ids: ['024'], om: true, tb: true, cat: { preamp: code('PA'), att: code('RA'), agc: code('GC'), nr: code('NR') }, controls: { agc: KAGC, preamp: PRE, att: [['Off', 0], ['6', 1], ['12', 2], ['18 dB', 3]], nr: [['Off', 0], ['1', 1], ['2', 2]] } }),
   kenwood('ts990s', 'TS-990S', { ids: ['022'], om: true, noPsk: true, tb: true, fr: false, main0: true, watts: 200, supply: 50, cat: {}, cal: { swr: SWR.ts990, po: [[0, 0], [70, 200]] } }),
-  flex('flex6000', 'FLEX-6000 / 8000', 100),
+  { ...flex('flex6000', 'FLEX-6000 / 8000', 100), tested: 'all', testedNote: 'Tested on the 6000 series. Nobody has tried an 8000 yet: start with a dummy load and low power.' },
   flex('flexaurora', 'Aurora', 500)
 ].flatMap((m) => {
   if (!NET[m.id]) return [m];
@@ -234,7 +234,7 @@ const LIST = [
 const MODELS = Object.fromEntries(LIST.map((m) => [m.id, m]));
 
 // What the window needs: plain data, no functions.
-const PLAIN = ['id', 'name', 'brand', 'family', 'link', 'baud', 'modes', 'bands', 'fmin', 'fmax', 'watts', 'poTicks', 'controls', 'netSrc', 'scope', 'gauges', 'cal', 'setup', 'cwNote', 'modeB', 'tested'];
+const PLAIN = ['id', 'name', 'brand', 'family', 'link', 'baud', 'modes', 'bands', 'fmin', 'fmax', 'watts', 'poTicks', 'controls', 'netSrc', 'scope', 'gauges', 'cal', 'setup', 'cwNote', 'modeB', 'tested', 'testedNote'];
 const profile = (m) => JSON.parse(JSON.stringify(Object.fromEntries(PLAIN.map((k) => [k, m[k]]))));
 
 module.exports = { MODELS, LIST, profile };

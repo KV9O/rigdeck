@@ -57,11 +57,12 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 | USB, Icom | IC-705, IC-7100, IC-7200, IC-7300, IC-7300MK2, IC-7600, IC-7610, IC-7760, IC-7850 / 7851, IC-9100, IC-9700 | Not yet |
 | USB, Yaesu | FT-991 / 991A, FT-710, FTDX10, FTDX101D, FTDX101MP | Not yet |
 | USB, Kenwood | TS-590S, TS-590SG, TS-890S, TS-990S | Not yet |
-| Network, FlexRadio | FLEX-6000 and 8000 series, Aurora | Receiving and transmitting, on one of them |
+| Network, FlexRadio | FLEX-6000 series | Yes, receiving and transmitting |
+| Network, FlexRadio | FLEX-8000 series, Aurora | Not yet |
 
 The radio menu marks these too. RigDeck asks you to accept a short warning the first time you connect to an untested radio.
 
-**Only the IC-7700, the IC-705 by Wi-Fi and a FlexRadio have been used for real. Transmitting has been tested on the IC-7700 and the FlexRadio.** Every other radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
+**Only the IC-7700, the IC-705 by Wi-Fi and the FLEX-6000 series have been used for real. Transmitting has been tested on the IC-7700 and the FLEX-6000 series.** Every other radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
 
 ## No warranty, no liability
 
@@ -141,7 +142,7 @@ RigDeck follows the slice you select there and opens no slice or window of its o
 - **AetherSDR's TCI server** uses the same port as RigDeck's, 50001. To run both, give one of them another port, such as 50002. In RigDeck it is under Settings.
 - **No sound or scope?** Allow RigDeck through this computer's firewall, for private and public networks.
 
-Connecting, the band scope, receiving and transmitting have been tested on a real Flex. The rest has only been tested against a simulated radio. Connecting over the internet (SmartLink) is not included.
+Connecting, the band scope, receiving and transmitting have been tested on a real FLEX-6000 series radio. The rest has only been tested against a simulated radio. Connecting over the internet (SmartLink) is not included.
 
 ## Connect a USB radio
 

@@ -994,8 +994,8 @@ async function paintForm() {
   $('cGo').textContent = S.link === 'connecting' ? 'Connecting' : list || first ? 'Connect' : 'Save and connect';
   $('cName').placeholder = m.name;
   $('cUsb').hidden = !usb; $('cLan').hidden = usb; $('cHost').required = !usb && !list; $('cHint').textContent = m.setup;
-  $('cTested').hidden = m.tested === 'all';
-  $('cTested').textContent = m.tested === 'receive' ? 'Receiving has been tested on this radio. Transmitting has not: start with a dummy load and low power.'
+  $('cTested').hidden = m.tested === 'all' && !m.testedNote;
+  $('cTested').textContent = m.testedNote ? m.testedNote : m.tested === 'receive' ? 'Receiving has been tested on this radio. Transmitting has not: start with a dummy load and low power.'
     : 'Nobody has tested RigDeck on this radio yet. Start with a dummy load and low power, and please send feedback.';
   const flex = m.family === 'flex';
   document.querySelectorAll('#cLan [data-login]').forEach((n) => { n.hidden = flex; });
