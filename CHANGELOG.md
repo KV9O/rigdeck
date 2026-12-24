@@ -2,7 +2,7 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
-## Next version (not released yet)
+## [0.10.8](https://github.com/KV9O/rigdeck/releases/tag/v0.10.8) (December 24, 2026)
 
 - **The RADE map is now flat and true to shape.** Countries keep their shape however close you zoom. It fills the whole pane, and coastlines are much finer up close.
 - **It frames what matters by itself:** you, your contacts and the whole path between you, north or south. Drag it to look around, or zoom with the mouse wheel where you point. **Auto** takes over again.
