@@ -2,7 +2,7 @@
 
 ## FreeDV and TCI for the radio you already own
 
-**RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. It also adds live captions with translation, an AI CW reader, AI noise reduction and recording. See the [supported radios](#radios).
+**RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW reader, AI noise reduction and recording. See the [supported radios](#radios).
 
 KV9O
 
@@ -10,10 +10,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.10.8.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.8/RigDeck-Setup-0.10.8.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.8-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.8/RigDeck-0.10.8-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.10.8-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.8/RigDeck-0.10.8-x64.dmg) |
-| Source code | [RigDeck-0.10.8-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.8/RigDeck-0.10.8-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.10.9.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.9/RigDeck-Setup-0.10.9.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.9-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.9/RigDeck-0.10.9-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.10.9-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.9/RigDeck-0.10.9-x64.dmg) |
+| Source code | [RigDeck-0.10.9-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.9/RigDeck-0.10.9-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -23,9 +23,11 @@ See [what is new](CHANGELOG.md) in each version. Older versions are under [Relea
 
 - **RADE V2 and V1,** receive and transmit, one click from the main window. No second program and no audio cables to set up inside the computer.
 - **See who hears you, live.** A sleek world map that frames you and your contacts, where stations light up as they hear you, with signal reports.
+- **Watch your signal go out.** While you transmit, red lines run across the map from you to every station hearing you at that moment.
 - **See who is here.** The map marks the stations on your frequency, draws a line to the ones you are in contact with, and counts who heard you and whom you heard.
 - **Be seen.** Your call sign goes out inside the signal. List your station and others see your message and your signal reports too.
 - **Find a contact.** Everyone on the air with RADE is listed by frequency, busiest first, with who is talking. One click takes you there.
+- **Signal details when you want them.** A five-minute graph, dropouts, frequency drift, and how others hear you.
 
 ### TCI server
 
@@ -44,6 +46,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 - **CW reader and chat.** Reads every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
 - **AI noise reduction** for voice, CW and AM broadcast stations.
 - **A recorder** for the radio or your own voice, with a level meter, and playback on the air.
+- **Feeds your logging program.** One click logs a contact with nearly everything filled in, sent the way WSJT-X does. It does not replace your log.
 - **Saved radios.** Keep several, each with its own name, connection and password, and pick one when RigDeck opens. One is connected at a time.
 - **An ON AIR light** at the top of the window.
 
@@ -79,9 +82,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.10.8.exe` |
-| Mac, Apple silicon | `RigDeck-0.10.8-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.10.8-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.10.9.exe` |
+| Mac, Apple silicon | `RigDeck-0.10.9-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.10.9-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -353,6 +356,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.8-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.9-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics.

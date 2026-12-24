@@ -2,7 +2,7 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
-## Next version (not released yet)
+## [0.10.9](https://github.com/KV9O/rigdeck/releases/tag/v0.10.9) (December 24, 2026)
 
 - **RADE V2 comes first.** FreeDV 3.0 dropped V1, and most stations now use V2. The usual frequencies follow the version you are using. V1 is still there.
 - **See your signal go out.** While you transmit, red lines run on the map from you to every station hearing you at that moment. They fade when you stop, so the receive lines are clear again.
