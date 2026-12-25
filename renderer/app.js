@@ -1192,7 +1192,7 @@ function paintStations() {
   paintShow();
   const live = fdv.state === 'live', n = fdv.list.length, soon = Math.max(0, Math.round((fdv.retryAt - Date.now()) / 1000)), old = !live && n ? ` This list is from ${ago(fdv.updated)}.` : '';
   const when = soon > 90 ? `in ${Math.round(soon / 60)} minutes` : soon > 2 ? `in ${soon} seconds` : 'now';
-  $('fdvSay').textContent = live ? (n ? 'Busiest first. Click a frequency to go there.' : 'Nobody is listed with RADE right now.')
+  $('fdvSay').textContent = live ? (n ? 'Most people first. Click a frequency to go there.' : 'Nobody is listed with RADE right now.')
     : fdv.state === 'offline' ? 'This computer is not connected to the internet. The list comes back by itself when it is, and everything else works without it.' + old
     : fdv.state === 'unreachable' ? `The FreeDV site is not answering. Trying again ${when}.` + old : 'Getting the list\u2026';
   paintMe();
@@ -1203,7 +1203,7 @@ function paintStations() {
   for (const s of fdv.list) {
     want.add(s.id);
     let r = fdvRows.get(s.id);
-    if (!r) { const b = el('button', { type: 'button', className: 'stn' }, el('b'), el('span'), el('em'), el('small'), el('q'), el('u')); r = { b, s }; b.onclick = () => R.call('tuneTo', r.s.freq, r.s.rade, r.s.side); b.onmouseenter = async () => mapOn && (await map)?.point(r.s.id); b.onmouseleave = async () => mapOn && (await map)?.point(null); fdvRows.set(s.id, r); }
+    if (!r) { const b = el('button', { type: 'button', className: 'stn' }, el('b'), el('span'), el('em'), el('small'), el('q'), el('u'), voiceBars(5)); r = { b, s }; b.onclick = () => R.call('tuneTo', r.s.freq, r.s.rade, r.s.side); b.onmouseenter = async () => mapOn && (await map)?.point(r.s.id); b.onmouseleave = async () => mapOn && (await map)?.point(null); fdvRows.set(s.id, r); }
     r.s = s;
     const [call, hz, how, last, note, ear] = r.b.children, h = hearsMe(s);
     note.textContent = s.note; note.hidden = !s.note; ear.hidden = !h; ear.textContent = h ? `${h.live ? 'Hears' : 'Heard'} you at ${h.snr} dB` : '';
@@ -1213,7 +1213,7 @@ function paintStations() {
     r.b.classList.toggle('tx', s.tx); r.b.classList.toggle('here', withMe(s));
     r.b.disabled = !!S.ptt || s.freq < M.fmin || s.freq > M.fmax;
   }
-  // One heading for each frequency, with its stations under it. Yours is open, or else the busiest.
+  // One heading for each frequency, with its stations under it. Yours is open, or else the one with the most people.
   const me = baseCall(cfg.call), all = groupStations(fdv.list.filter((s) => !me || baseCall(s.call) !== me)), box = $('fdvList'), yours = all.find((g) => g.list.some(withMe));
   // Nothing may move or vanish under the pointer just before a click.
   const held = (box.matches(':hover') || box.contains(document.activeElement)) && box.children.length;
@@ -1221,7 +1221,7 @@ function paintStations() {
   for (const e of use) {
     const g = e.g, talk = g.list.filter((s) => s.tx).map((s) => s.call), rest = g.list.filter((s) => !s.tx).map((s) => s.call), [hz, n, now, who] = e.go.children;
     hz.textContent = mhz(g.freq); n.textContent = g.count === 1 ? '1 station' : `${g.count} stations`;
-    now.textContent = g.talking ? `${g.talking} talking` : g.last ? ago(g.last) : 'quiet'; who.replaceChildren(...(talk.length ? [el('i', { textContent: talk.join(', ') }), rest.length ? ', ' : ''] : []), rest.join(', '));
+    now.textContent = talk.length === 1 ? `${talk[0]} talking` : g.talking ? `${g.talking} talking` : g.last ? ago(g.last) : 'quiet'; who.replaceChildren(...(talk.length ? [el('i', { textContent: talk.join(', ') }), rest.length ? ', ' : ''] : []), rest.join(', '));
     e.go.title = g === yours ? 'You are on this frequency' : 'Go to this frequency'; e.go.disabled = !!S.ptt || g.freq < M.fmin || g.freq > M.fmax;
     e.div.classList.toggle('here', g === yours); e.div.classList.toggle('tx', !!g.talking);
     if (!held) { if (e.was !== (g === yours)) e.mine = null; e.was = g === yours; e.auto = yours ? g === yours : g === all[0]; }
@@ -1255,10 +1255,12 @@ function paintEars() {
   box.replaceChildren(el('h4', { textContent: 'Heard you in the last 10 minutes' }), ...rows.map(([call, snr, away, live]) => el('div', { className: live ? 'live' : '' }, el('b', { textContent: call }), el('span', { textContent: away }), el('em', { textContent: snr }))));
 }
 let fdvGroups = [];
+// Moving bars behind the name of whoever is talking. Only drawn while they do.
+function voiceBars(n) { const w = el('div', { className: 'wave' }, ...Array.from({ length: n }, (_, i) => { const b = el('i'); b.style.cssText = `--h:${(0.35 + 0.65 * Math.abs(Math.sin(i * 2.4) * Math.cos(i * 0.9))).toFixed(2)};animation-duration:${520 + (i * 197) % 460}ms;animation-delay:-${(i * 331) % 900}ms`; return b; })); w.setAttribute('aria-hidden', 'true'); return w; }
 const mhz = (f) => (f / 1e6).toFixed(f % 1000 ? 4 : 3);
 const showGroup = (e) => { const on = e.mine ?? e.auto ?? false; e.body.hidden = !on; e.go.children[3].hidden = on; e.more.setAttribute('aria-expanded', on); e.more.title = on ? 'Hide the stations' : 'Show the stations'; };
 function makeGroup() {
-  const e = { go: el('button', { type: 'button', className: 'grpgo' }, el('b'), el('span'), el('small'), el('em')), more: el('button', { type: 'button', className: 'grpmore' }), body: el('div', { className: 'grprows' }) };
+  const e = { go: el('button', { type: 'button', className: 'grpgo' }, el('b'), el('span'), el('small'), el('em'), voiceBars(7)), more: el('button', { type: 'button', className: 'grpmore' }), body: el('div', { className: 'grprows' }) };
   e.more.setAttribute('aria-label', 'Stations on this frequency'); e.div = el('div', { className: 'grp' }, el('div', { className: 'grphead' }, e.go, e.more), e.body);
   e.go.onclick = () => R.call('tuneTo', e.g.freq, e.g.rade);
   e.more.onclick = () => { e.mine = e.body.hidden; showGroup(e); };
@@ -1357,7 +1359,7 @@ async function paintMap() {
   const byCall = new Map(list.map((s) => [baseCall(s.call), s.id]));
   if (spot && !list.some((s) => s.id === spot)) spot = null;
   $('mapCard').hidden = spot === null;       // the map keeps clear of it
-  (await map).show({ stations: list, home, picked: spot, miles: MILES, sending: !!S.ptt });
+  (await map).show({ stations: list, home, picked: spot, miles: MILES, sending: !!S.ptt, me: joined() ? cfg.call : '' });
   const here = list.filter((s) => s.here).length, from = hearing(), near = list.filter((s) => s.mine).sort((a, b) => b.mine.live - a.mine.live || b.mine.snr - a.mine.snr), live = near.filter((s) => s.mine.live), use = live.length ? live : near, top = home && use.length ? use.reduce((a, b) => (a.km > b.km ? a : b)) : null;
   $('mapNum').textContent = live.length ? `${live.length} hearing you now` : from ? `Hearing ${from.call}` : near.length ? `Heard by ${near.length} station${near.length === 1 ? '' : 's'}` : fdv.state === 'live' ? (here ? `${here} here with you` : `${list.length} on with RADE`) : fdv.state === 'offline' ? 'No internet' : fdv.state === 'unreachable' ? 'Trying again soon' : 'Finding stations…';
   $('mapNum').classList.toggle('with', /here with you$/.test($('mapNum').textContent));

@@ -46,21 +46,22 @@ function load(file = path.join(__dirname, 'engine.wasm')) {
       if (!h) throw new Error('RADE could not start');
       const io = x.ra_io(h);
       let wait = new Float32Array(0), closing = false, calls = 0, part = false;
-      const mover = v2 ? new Mover() : null;
+      const mover = v2 ? new Mover() : null; let past = new Float32Array(0);
       const bytes = (p, n) => new Uint8Array(x.memory.buffer, p, n), text = (p) => { const b = bytes(p, 40); return String.fromCharCode(...b.subarray(0, b.indexOf(0))); };
       return {
         v2, free: () => x.ra_free(h),
         // Modem audio at 8 kHz in; calls back with speech at 16 kHz and the receiver's state.
         receive(f, done) {
-          if (mover) f = mover.run(f);
-          const all = new Float32Array(wait.length + f.length);
+          if (mover) { const p = new Float32Array(Math.min(BACK, past.length + f.length)); const keep = p.length - f.length; if (keep > 0) p.set(past.subarray(past.length - keep)); p.set(keep < 0 ? f.subarray(-keep) : f, Math.max(0, keep)); past = p; f = mover.run(f); }
+          let all = new Float32Array(wait.length + f.length);
           all.set(wait); all.set(f, wait.length);
           let at = 0;
           for (let n = x.ra_nin(h); at + n <= all.length; n = x.ra_nin(h)) {
             view(io, n).set(all.subarray(at, at + n)); at += n;
             const got = x.ra_rx(h), s = view(x.ra_stats(h), 12);
             done(got ? view(io, got).slice() : null, { sync: !!s[0], snr: s[1], offset: s[2] - (mover?.hz || 0), moved: mover?.hz || 0, ppm: s[3], mistune: s[4], gain: s[5], timing: s[6], there: s[11], ended: !!s[7] && !closing, symbol: s[8], valid: !!s[9], heard: s[10] !== calls ? (calls = s[10], text(x.ra_heard(h))) : null });
-            mover?.steer(!!s[0], s[4], n / 8000);
+            // Moved: what was said until now went by unread. Go back and read it at the right frequency.
+            if (mover?.steer(!!s[0], s[4], n / 8000)) { mover.old.fill(0); x.ra_again(h, past.length); all = mover.run(past); at = 0; }
             if (s[7]) closing = true; else if (s[9]) closing = false;
           }
           wait = all.slice(at);
@@ -83,7 +84,7 @@ function load(file = path.join(__dirname, 'engine.wasm')) {
 }
 // V2 only locks within 31 Hz of its own frequency, but two radios often differ by more. It can tell which
 // way it is off, so the sound is moved by one carrier spacing (62.5 Hz) to bring the station into reach.
-const STEP = 62.5, TAPS = 65, MID = 32;
+const BACK = 8000 * 2.5, STEP = 62.5, TAPS = 65, MID = 32;
 const HILBERT = Array.from({ length: TAPS }, (_, i) => { const k = i - MID; return k % 2 ? 2 / (Math.PI * k) * (0.54 + 0.46 * Math.cos(Math.PI * k / 33)) : 0; });
 class Mover {
   constructor() { this.hz = 0; this.phase = 0; this.old = new Float32Array(TAPS - 1); this.off = 0; this.idle = 0; this.rest = 0; }
@@ -105,7 +106,7 @@ class Mover {
     this.idle = 0; this.off += s;
     // Its hint outlasts a move by up to two seconds, so wait before believing it again.
     if (this.off < 0.25 || this.rest) return;
-    this.hz = Math.max(-STEP, Math.min(STEP, this.hz - Math.sign(mistune) * STEP)); this.off = 0; this.rest = 3;
+    this.hz = Math.max(-STEP, Math.min(STEP, this.hz - Math.sign(mistune) * STEP)); this.off = 0; this.rest = 3; return true;
   }
 }
 module.exports = { load, broadcast, AM: 4 };

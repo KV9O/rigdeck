@@ -30,3 +30,13 @@ test('a red line comes quickly while they hear you, and fades after', async () =
   let v = 1; for (let i = 0; i < 38; i++) v = glow(v, false, 33); assert.ok(v > 0.4 && v < 0.6, String(v));
   for (let i = 0; i < 40; i++) v = glow(v, false, 33); assert.equal(v, 0);
 });
+
+test('map: the outline of your reach goes past everyone who heard you, and only toward them', async () => {
+  const { reach } = await import('../renderer/map.js'), at = (r, deg) => r[Math.round(deg / 2) % 180];
+  assert.equal(reach([]), null);
+  const who = [{ deg: 150, km: 8500 }, { deg: 200, km: 1500 }, { deg: 52, km: 7000 }, { deg: 359, km: 400 }], r = reach(who);
+  assert.equal(r.length, 180); for (const s of who) assert.ok(at(r, s.deg) >= s.km, `${s.deg} degrees`);
+  assert.ok(at(r, 285) < 2000, 'nobody heard you there'); assert.ok(Math.max(...r) < 11000);
+  for (let i = 0; i < 180; i++) assert.ok(Math.abs(r[i] - r[(i + 1) % 180]) < 900, 'no spikes');
+  assert.ok(reach([{ deg: 10, km: 100 }]).every((v) => v < 130), 'a neighbor alone is a small circle');
+});

@@ -63,23 +63,25 @@ class AmSound {
 class Player extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.buf = new Float32Array(sampleRate);
+    this.buf = new Float32Array(sampleRate * 5);
     this.r = this.n = 0;
     this.run = false;
+    this.room = 0;                // seconds of speech that came in a burst (the first words of a RADE over) and may wait their turn
     this.lead = 0.08;             // decoded speech arrives in lumps and needs a longer start
     this.am = new AmSound(sampleRate);
     this.port.onmessage = ({ data }) => {
       if (data.lead !== undefined) { this.lead = data.lead; return; }
       if (data.am) { this.am.set(data.am); return; }
+      if (data.length > sampleRate * 0.2) this.room = Math.min(4, this.room + data.length / sampleRate);
       for (const v of data) {
         if (this.n === this.buf.length) { this.r = (this.r + 1) % this.buf.length; this.n--; }
         this.buf[(this.r + this.n++) % this.buf.length] = v;
       }
-      if (this.n > sampleRate * (this.lead + 0.27)) { const cut = this.n - Math.floor(sampleRate * (this.lead + 0.02)); this.r = (this.r + cut) % this.buf.length; this.n -= cut; }
+      if (this.n > sampleRate * (this.lead + 0.27 + this.room)) { const cut = this.n - Math.floor(sampleRate * (this.lead + 0.02 + this.room)); this.r = (this.r + cut) % this.buf.length; this.n -= cut; }
     };
   }
   process(_, [out]) {
-    const o = out[0];
+    const o = out[0]; if (this.room > 0) this.room = Math.max(0, this.room - 0.09 * o.length / sampleRate);
     if (!this.run && this.n > sampleRate * this.lead) this.run = true;
     if (this.run && this.n < o.length) this.run = false;
     if (this.run) { for (let i = 0; i < o.length; i++) { o[i] = this.buf[this.r]; this.r = (this.r + 1) % this.buf.length; } this.n -= o.length; }

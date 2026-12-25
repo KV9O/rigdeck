@@ -62,6 +62,16 @@ for (const v2 of [true, false]) test(`RADE ${v2 ? 'V2' : 'V1'}: a deep fade is q
   }).sort((a, b) => a - b);
   assert.ok(fades[1] < -25, 'fades ' + fades); tx.free();
 });
+test('RADE V2: the words said before the receiver locked are heard', () => {
+  // Loud from the very first moment. What was missed comes in one piece as soon as the receiver locks.
+  const x = speech(), at = x.findIndex((v) => Math.abs(v) > 0.05), tx = engine.rade(true), rx = engine.rade(true), parts = [];
+  for (let i = at; i + 160 <= x.length; i += 160) { const m = tx.send(x.subarray(i, i + 160)); if (m) parts.push(m); }
+  const m = join([new Float32Array(8000), ...parts, tx.finish(), new Float32Array(4000)]), p = levels(m).rms, first = []; let since = -1;
+  for (let i = 0; i < m.length; i += 80) rx.receive(m.subarray(i, i + 80).map((v) => v + gauss() * p * 0.3), (s) => { if (!s) return; if (since < 0) since = i; if (i - since <= 400) first.push(s.slice()); });
+  const early = join(first), missing = (since + 400) / 8000 - 1 - early.length / 16000;       // it started after one second
+  assert.ok(missing > -0.1 && missing < 0.2, 'missing ' + missing); assert.ok(since / 8000 < 1.8, 'heard at ' + since / 8000); assert.ok(levels(early).rms > 0.01, 'loud ' + levels(early).rms);
+  tx.free(); rx.free();
+});
 test('RADE: noise alone is not mistaken for speech', () => {
   const rx = engine.rade(true); let said = 0;
   rx.receive(Float32Array.from({ length: 8000 * 20 }, () => gauss() * 0.1), (s) => { if (s) said += s.length; });

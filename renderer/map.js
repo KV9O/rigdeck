@@ -27,6 +27,22 @@ export const flat = (p, mid) => { const f = p.lat * RAD; return [wrap(p.lon - mi
 const level = (y) => { let a = -Math.PI / 2, b = -a; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (upward(m) * EARTH < y) a = m; else b = m; } return (a + b) / 2; };
 // How strongly a red line shows: there in a third of a second while they hear you, gone two and a half seconds after.
 export const glow = (v, on, ms) => (on ? Math.min(1, v + ms / 330) : Math.max(0, v - ms / 2500));
+// How far your signal reached in every direction (km, one for every 2 degrees), from the stations that heard you:
+// a smooth shape with a lobe toward each, like the pattern of an antenna. `list` has their headings and distances.
+export function reach(list) {
+  if (!list.length) return null;
+  const least = Math.min(1400, Math.max(...list.map((s) => s.km)) * 0.4);
+  return Array.from({ length: 180 }, (_, i) => { let q = least ** 3; for (const s of list) { const d = Math.abs(wrap(i * 2 - s.deg)) / 44; q += (s.km * 1.04 * Math.exp(-d * d)) ** 3; } return Math.min(17000, q ** (1 / 3)); });
+}
+// Your station: a small lattice tower, standing on x, y.
+function tower(c, x, y, sending) {
+  const path = () => { c.beginPath(); c.moveTo(x - 6, y); c.lineTo(x - 1, y - 18); c.lineTo(x + 1, y - 18); c.lineTo(x + 6, y); c.moveTo(x, y - 18); c.lineTo(x, y - 23); c.moveTo(x - 5.2, y - 3); c.lineTo(x + 3.6, y - 9); c.moveTo(x + 5.2, y - 3); c.lineTo(x - 3.6, y - 9); c.moveTo(x - 3.6, y - 9); c.lineTo(x + 2.2, y - 14); c.moveTo(x + 3.6, y - 9); c.lineTo(x - 2.2, y - 14); };
+  c.save(); c.lineCap = c.lineJoin = 'round';
+  c.strokeStyle = '#101314e0'; c.lineWidth = 4.5; path(); c.stroke();
+  if (sending) { c.shadowColor = TX; c.shadowBlur = 12; }
+  c.strokeStyle = sending ? '#ff8a73' : TX; c.lineWidth = 1.5; path(); c.stroke();
+  c.fillStyle = sending ? '#fff' : '#ff8a73'; c.beginPath(); c.arc(x, y - 23.5, 2.2, 0, TAU); c.fill(); c.restore();
+}
 // The point `km` from p at heading `deg`.
 const off = (p, km, deg) => { const d = km / EARTH, a = p.lat * RAD, h = deg * RAD, q = Math.asin(Math.max(-1, Math.min(1, Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(h)))); return { lat: q / RAD, lon: wrap(p.lon + Math.atan2(Math.sin(h) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(q)) / RAD) }; };
 // Long straight stretches get points in between, so that they bend with the map.
@@ -57,7 +73,7 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
   world.fill('evenodd');
   const px = world.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H); for (let i = 0; i < mask.length; i++) mask[i] = px[i * 4 + 3];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let home = { lat: 35, lon: -45 }, own = false, cam = null, aim = null, hand = false, drag = null, moved = false, rings = [], glide = null, hover = null, rolling = null, base = null, key = '', dots = [], state = { stations: [], picked: null }, frame = 0, last = 0; const air = new Map();
+  let home = { lat: 35, lon: -45 }, own = false, cam = null, aim = null, hand = false, drag = null, moved = false, rings = [], glide = null, hover = null, rolling = null, base = null, key = '', dots = [], state = { stations: [], picked: null }, frame = 0, last = 0, cover = null, shown = 0, glint = 0; const air = new Map();
 
   // The camera: which point of the map (km) is in the middle, and how many pixels a km gets.
   const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; return { w, h, least: Math.min((w - 16) / 2 / WIDE, (h - 16) / 2 / TALL), most: h / 2 / NEAR }; };
@@ -158,6 +174,21 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     // While you transmit, a red line goes to everyone hearing you at that moment, contact or not. It fades when you
     // stop, so that the lines for receiving are clear to see again.
     const ms = Math.min(5000, t - last); last = t;
+    // Between your transmissions: the outline of how far you got. It opens from where you are as the red lines fade,
+    // a glint runs around it, and then it rests. Whoever you are hearing comes first, so it steps back for them.
+    const goal = own ? reach(state.stations.filter((s) => s.mine).map((s) => way(home, s.at))) : null, open = !!goal && !state.sending;
+    if (still.matches) shown = +open; else { const v = open ? Math.min(1, shown + ms / 1500) : Math.max(0, shown - ms / 350); if (v !== shown) busy = true; if (!shown && v) glint = t; shown = v; }
+    if (goal) { if (!cover || still.matches || !shown) cover = goal; else { let far = 0; cover = cover.map((r, i) => { const d = goal[i] - r; far = Math.max(far, Math.abs(d)); return r + d * (1 - Math.exp(-ms / 260)); }); if (far > 8) busy = true; else cover = goal; } }
+    if (shown && cover) {
+      const e = 1 - (1 - shown) ** 3, quiet = state.stations.some((s) => s.heard?.live) ? 0.45 : 1, pts = cover.map((r, i) => xy(off(home, r * e, i * 2), g)), jump = (a, b) => Math.abs(a[2] - b[2]) > WIDE * 0.8, whole = pts.every((p, i) => !jump(p, pts[(i + 1) % 180])), size = Math.max(...pts.map((p) => Math.hypot(p[0] - hx, p[1] - hy)));
+      const line = (from, n) => { c.beginPath(); for (let i = 0; i <= n; i++) { const p = pts[(from + i) % 180]; if (i && !jump(p, pts[(from + i - 1) % 180])) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); } };
+      c.save(); c.globalAlpha = Math.min(1, shown * 2) * quiet;
+      if (whole) { const f = c.createRadialGradient(hx, hy, 0, hx, hy, size); f.addColorStop(0, '#ff8a7000'); f.addColorStop(0.6, '#ff8a7008'); f.addColorStop(1, '#ff8a701a'); c.fillStyle = f; line(0, 180); c.fill(); }
+      for (const [color, w] of [['#ff8a700e', 7], ['#ff9a8468', 1]]) { c.strokeStyle = color; c.lineWidth = w; line(0, 180); c.stroke(); }
+      const u = (t - glint) / 3200; if (move && u < 1) { busy = true; const at = Math.floor((u % 1) * 180), fade = 0.45 * Math.min(1, u * 5, (1 - u) * 3); for (let k = 0; k < 6; k++) { c.globalAlpha = quiet * fade * ((k + 1) / 6) ** 2; c.strokeStyle = '#ffd9cf'; c.lineWidth = 1.2; line((at + k * 4) % 180, 4); c.stroke(); } }
+      c.restore();
+    }
+    canvas.dataset.cover = own ? shown.toFixed(1) : '0.0';
     for (const s of state.stations) {
       const on = !!(state.sending && s.mine?.live), was = air.get(s.id) || 0, v = still.matches ? +on : glow(was, on, ms);
       if (v > 0) air.set(s.id, v); else air.delete(s.id);
@@ -185,11 +216,15 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
       dots.push({ s, x, y });
     }
     // Rings spread from you for as long as you transmit.
-    if (own && state.sending && move) { busy = true; for (let i = 0; i < 2; i++) { const u = (t / 1500 + i / 2) % 1; c.strokeStyle = TX; c.globalAlpha = (1 - u) ** 1.5 * 0.85; c.lineWidth = 1.8; c.beginPath(); c.arc(hx, hy, 8 + u * 26, 0, TAU); c.stroke(); } c.globalAlpha = 1; }
-    if (own) { c.fillStyle = '#fff'; c.beginPath(); c.arc(hx, hy, 4.5, 0, TAU); c.fill(); c.strokeStyle = state.sending ? '#ff6a50' : '#ffffff80'; c.lineWidth = 2; c.beginPath(); c.arc(hx, hy, 8, 0, TAU); c.stroke(); }
+    if (own && state.sending && move) { busy = true; for (let i = 0; i < 2; i++) { const u = (t / 1500 + i / 2) % 1; c.strokeStyle = TX; c.globalAlpha = (1 - u) ** 1.5 * 0.85; c.lineWidth = 1.8; c.beginPath(); c.arc(hx, state.me ? hy - 23 : hy, (state.me ? 3 : 8) + u * 28, 0, TAU); c.stroke(); } c.globalAlpha = 1; }
+    // On the map for others: a red tower with your call sign. Otherwise only a dot.
+    if (own && state.me) tower(c, hx, hy, state.sending);
+    else if (own) { c.fillStyle = '#fff'; c.beginPath(); c.arc(hx, hy, 4.5, 0, TAU); c.fill(); c.strokeStyle = state.sending ? '#ff6a50' : '#ffffff80'; c.lineWidth = 2; c.beginPath(); c.arc(hx, hy, 8, 0, TAU); c.stroke(); }
     // Names, the ones that matter first; one that would cover another waits for you to zoom or click.
-    const taken = [text, card, box('.maptools'), own && [hx - 10, hy - 10, hx + 10, hy + 10]].filter(Boolean);
+    const taken = [text, card, box('.maptools'), own && (state.me ? [hx - 9, hy - 28, hx + 9, hy + 4] : [hx - 10, hy - 10, hx + 10, hy + 10])].filter(Boolean);
     c.textAlign = 'left'; c.lineWidth = 3; c.strokeStyle = '#101314d9';
+    if (own && state.me) { c.font = '700 13px system-ui'; const tw = c.measureText(state.me).width, tx = hx + 13 + tw > g.w - 4 ? hx - 13 - tw : hx + 12; c.lineWidth = 4; c.strokeText(state.me, tx, hy - 12); c.fillStyle = '#fff'; c.fillText(state.me, tx, hy - 12); c.lineWidth = 3; taken.push([tx - 2, hy - 25, tx + tw + 2, hy - 7]); }
+    canvas.dataset.me = own && state.me ? state.me : '';
     for (const { s, x, y } of [...dots].reverse()) {
       const top = rank(s) >= 2; c.font = (top ? '600 12px' : '11px') + ' system-ui'; const tw = c.measureText(s.call).width, left = x + 9 + tw > g.w - 4;
       const tx = left ? x - 9 - tw : x + 8, box = [tx - 2, y - 8, tx + tw + 2, y + 7];

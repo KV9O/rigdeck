@@ -323,3 +323,12 @@ header button.call{background:none;border:0;padding:0}header button.call.ask{fon
 #mapWho.below{-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent)}
 .maphead.open::before{content:'';position:absolute;z-index:-1;inset:-10px -14px -8px -14px;border-radius:10px;background:#111415e0}.maphead.open{z-index:1}
 #mapWho button:focus-visible{outline-offset:-2px}
+/* Somebody is talking: the card lights up and a voice moves across it. */
+.grpgo,.stn{position:relative;overflow:hidden}.grpgo>*,.stn>*{position:relative;z-index:1}
+.wave{display:none}.tx>.grphead .grpgo>.wave,.stn.tx>.wave{position:absolute;z-index:1;display:flex;align-items:center;gap:2px;right:10px;pointer-events:none}
+.tx>.grphead .grpgo>.wave{top:9px;height:22px}.stn.tx>.wave{bottom:7px;height:15px}.grp.tx .grpgo small{padding-right:34px}.stn.tx small{padding-right:25px}
+.wave i{flex:none;width:2px;height:calc(var(--h)*100%);border-radius:2px;background:linear-gradient(#ff9a87,#e4523b);transform:scaleY(.35)}
+.grp.tx .grpgo{background:linear-gradient(90deg,#e4523b30,#e4523b0c 70%),var(--key);box-shadow:inset 2px 0 #ff7a60}.grp.tx.here .grpgo{box-shadow:inset 2px 0 #ff7a60,inset 0 0 0 1px #8fc7ff40}
+.stn.tx{background:linear-gradient(90deg,#e4523b22,transparent 75%),#202223;box-shadow:inset 2px 0 #ff7a60}
+@media(prefers-reduced-motion:no-preference){.grp.tx .wave i,.stn.tx .wave i{animation:voice .7s ease-in-out infinite alternate}.grp.tx .grpgo::after,.stn.tx::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 30%,#ff9a8738 50%,transparent 70%);transform:translateX(-100%);animation:sweep 2.6s cubic-bezier(.4,0,.2,1) infinite}}
+@keyframes voice{from{transform:scaleY(.18)}to{transform:scaleY(1)}}@keyframes sweep{55%,to{transform:translateX(100%)}}

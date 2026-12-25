@@ -20,11 +20,12 @@ OP="-include ../config.h -I.. -Iopus/dnn -Iopus/celt -Iopus/include -Iopus/silk 
 RA="-DIS_BUILDING_RADE_API=1 -Irade/src -Iopus/dnn -Iopus/celt -Iopus/include -Iopus/silk -Iopus"
 NN="-I.. -I../nnr"
 rm -f o/*.o
-for f in enc dec enc_data dec_data dsp ofdm bpf acq tx rx enc_v2 dec_v2 sync enc_v2_data dec_v2_data sync_data v2_ofdm tx_v2 rx_v2; do "$CC" $C $RA -c -o o/r_$f.o rade/src/rade_$f.c & done; wait
+for f in enc dec enc_data dec_data dsp ofdm bpf acq tx rx enc_v2 dec_v2 sync enc_v2_data dec_v2_data sync_data v2_ofdm tx_v2; do "$CC" $C $RA -c -o o/r_$f.o rade/src/rade_$f.c & done; wait
 for f in fargan fargan_data freq kiss99 lpcnet_enc lpcnet_tables nnet nnet_default parse_lpcnet_weights pitchdnn pitchdnn_data burg; do "$CC" $C $OP -c -o o/d_$f.o opus/dnn/$f.c & done; wait
 for f in kiss_fft pitch celt_lpc mathops entcode cwrs bands rate laplace; do "$CC" $C $OP -c -o o/c_$f.o opus/celt/$f.c & done; wait
 for f in nnet nnio nnr; do "$CC" $C $NN -c -o o/n_$f.o ../nnr/$f.c & done; wait
 for i in 0 1 2 3; do "$CC" $C $NN -c -o o/n_model_$i.o nnr_model_$i.c & done; wait
+"$CC" $C $RA -c -o o/early.o ../early.c          # RADE's own rade_rx_v2.c, plus the first words of an over
 "$CC" $C $RA -c -o o/quality.o ../quality.c      # RADE's own rade_api.c, plus one measurement
 "$CC" $C $NN -c -o o/fft.o ../fft.c
 # Call signs inside RADE, by the FreeDV project. Both versions use the same names, so V1's get a prefix.

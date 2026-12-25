@@ -1,4 +1,4 @@
-// Stations sorted into the frequencies they share, the busiest first. Two radios never agree to the last hertz.
+// Stations sorted into the frequencies they share, the most people first. Two radios never agree to the last hertz.
 (() => {
   const NEAR = 300;
   const most = (list) => { const n = new Map(); for (const v of list) n.set(v, (n.get(v) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0]; };
@@ -11,7 +11,7 @@
       const others = all.filter((s) => !isMe(s)), talk = others.filter((s) => s.tx), last = Math.max(0, ...others.map((s) => s.last || 0));
       out.push({ freq: talk[0]?.freq ?? mid, rade: talk[0]?.rade ?? most(all.map((s) => s.rade)), list: all, count: others.length, talking: talk.length, last, fresh: others.filter((s) => now - s.last < 15 * 60000).length });
     }
-    return out.sort((a, b) => !!b.talking - !!a.talking || b.fresh - a.fresh || b.count - a.count || a.freq - b.freq);
+    return out.sort((a, b) => b.count - a.count || b.talking - a.talking || b.fresh - a.fresh || a.freq - b.freq);
   }
   globalThis.groupStations = groups; globalThis.NEAR_HZ = NEAR;
 })();

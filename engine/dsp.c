@@ -4,6 +4,7 @@
 #include <string.h>
 #include <math.h>
 #include "rade_api.h"
+#include "early.h"
 #include "lpcnet.h"
 #include "fargan.h"
 #include "nnr.h"
@@ -31,7 +32,7 @@ typedef struct {
   FARGANState fg; int ready, held; float cont[5*F];
   float *io; RADE_COMP *iq; float *feat, *eoo; int fi;      /* shared sample buffer, feature frames waiting to send */
   LPCNetEncState *enc; float st[12]; float last;
-  rade_text_t txt; char call[40], heard[40]; int calls, was; float run[2], open; int on;      /* call signs: ours, and the last one heard */
+  rade_text_t txt; char call[40], heard[40]; int calls, was; float run[2], open; int on; Early *early; float *old; int late, kept, behind; float loud;      /* call signs: ours, and the last one heard */
 } Ra;
 static void got_text(rade_text_t t,const char*s,int n,void*p){ Ra*a=p; if(n<1)return; if(n>39)n=39; memcpy(a->heard,s,n); a->heard[n]=0; a->calls++; }
 static int up;
@@ -39,24 +40,27 @@ API(ra_new) Ra *ra_new(int v2){ if(!up){rade_initialize();up=1;} Ra*a=calloc(1,s
   a->r=rade_open("",RADE_VERBOSE_0|(v2?RADE_MODE_V2:0)); if(!a->r)return 0;
   a->nf=rade_n_features_in_out(a->r); a->ntx=rade_n_tx_out(a->r); a->neoo=rade_n_tx_eoo_out(a->r); a->ninmax=rade_nin_max(a->r);
   int m=a->ntx>a->neoo?a->ntx:a->neoo; if(a->ninmax>m)m=a->ninmax;
-  a->iq=calloc(m,sizeof(RADE_COMP)); a->io=calloc(m>8000?m:8000,4); a->feat=calloc(a->nf,4); a->eoo=calloc(rade_n_eoo_bits(a->r)+1,4);
+  a->iq=calloc(m,sizeof(RADE_COMP)); a->io=calloc(m>24000?m:24000,4); a->feat=calloc(a->nf,4); a->eoo=calloc(rade_n_eoo_bits(a->r)+1,4);
+  if(v2){ a->early=calloc(1,sizeof(Early)); a->old=calloc((2*EARLY+8)*F,4); }
   a->enc=lpcnet_encoder_create(); fargan_init(&a->fg);
   if(v2){ a->txt=rade_text_create(); rade_text_enable_stats_output(a->txt,0); rade_text_enable_rx_combine_confirm(a->txt,1); rade_text_set_rx_callback(a->txt,got_text,a); }
   else { a->txt=v1_rade_text_create(); v1_rade_text_set_rx_callback(a->txt,got_text,a); }
   return a; }
-API(ra_free) void ra_free(Ra*a){ if(a->v2)rade_text_destroy(a->txt); else v1_rade_text_destroy(a->txt); lpcnet_encoder_destroy(a->enc); rade_close(a->r); free(a->iq);free(a->io);free(a->feat);free(a->eoo);free(a); }
+API(ra_free) void ra_free(Ra*a){ if(a->v2)rade_text_destroy(a->txt); else v1_rade_text_destroy(a->txt); lpcnet_encoder_destroy(a->enc); rade_close(a->r); free(a->early); free(a->old); free(a->iq);free(a->io);free(a->feat);free(a->eoo);free(a); }
 API(ra_io) float *ra_io(Ra*a){ return a->io; }
 API(ra_nin) int ra_nin(Ra*a){ return rade_nin(a->r); }
 /* io: nin samples at 8 kHz (int16 scale / 16384) -> speech at 16 kHz; returns how many */
 API(ra_rx) int ra_rx(Ra*a){ int nin=rade_nin(a->r), eoo=0, out=0; float g=2.0f;
   for(int i=0;i<nin;i++){a->iq[i].real=a->io[i]*g;a->iq[i].imag=0;}
-  int n=rade_rx(a->r,a->feat,&eoo,a->v2?NULL:a->eoo,a->iq);
+  int was=rade_sync(a->r), n=rade_rx(a->r,a->feat,&eoo,a->v2?NULL:a->eoo,a->iq), old=0; float sym[EARLY];
+  /* Just locked on a V2 station: its first words, sent while the receiver was making sure, are decoded now. */
+  if(a->v2){ if(was) a->early->n=0; else { early_keep(a->early,&a->r->rx_v2,nin); if(rade_sync(a->r)) old=early_decode(a->early,&a->r->rx_v2,a->old,sym); } }
   struct rade_stats s; memset(&s,0,sizeof s); if(a->v2) rade_get_stats(a->r,&s);
   a->st[0]=rade_sync(a->r); a->st[1]=rade_snrdB_3k_est(a->r); a->st[2]=rade_freq_offset(a->r); a->st[3]=rade_clock_offset_ppm(a->r);
   a->st[4]=rade_mistune(a->r); a->st[5]=s.gain; a->st[6]=s.delta_hat; a->st[7]=eoo; a->st[8]=n>0&&a->v2?rade_rx_get_data_symbol(a->r):0; a->st[9]=n>0;
   /* V1 names the station once, as it stops sending; V2 spells it out over and over while it talks. */
   if(!a->v2){ if(eoo) v1_rade_text_rx(a->txt,a->eoo,rade_n_eoo_bits(a->r)/2); }
-  else { if(n>0) rade_text_rx_symbol(a->txt,a->st[8]); if(a->was&&!a->st[0]) rade_text_rx_reset(a->txt); a->was=a->st[0]>0; }
+  else { for(int i=0;i<old/4;i++) rade_text_rx_symbol(a->txt,sym[i]); if(n>0) rade_text_rx_symbol(a->txt,a->st[8]); if(a->was&&!a->st[0]) rade_text_rx_reset(a->txt); a->was=a->st[0]>0; }
   a->st[10]=a->calls;
   /* In a deep fade the decoder goes on talking, with nothing real behind it. Turn it down while the signal is gone. */
   int on=a->st[0]>0; float q=on?rade_quality(a->r,a->run,!a->on):0, sure=q, lo=a->v2?.14f:.11f;
@@ -65,11 +69,20 @@ API(ra_rx) int ra_rx(Ra*a){ int nin=rade_nin(a->r), eoo=0, out=0; float g=2.0f;
   if(on&&!a->on)a->open=want; a->on=on; a->last=q; a->st[11]=q;
   /* each over starts the voice afresh, or the first words would carry the last speaker's tail */
   if(eoo){a->ready=0;a->held=0;fargan_init(&a->fg);}
-  for(int f=0;f<n/F;f++){ float*x=a->feat+f*F;
+  /* The first words come late, so the voice runs behind. It catches up by leaving out 10 ms here and there: every
+     other piece of a pause, every seventh of speech. */
+  if(a->behind>0){ a->behind-=nin/80; if(a->behind<0)a->behind=0; }
+  if(old){ a->late=old+a->behind-14;      /* what the player keeps in hand anyway */
+    a->behind=0; a->kept=0; float *x=a->old; a->loud=-99; float p[5*NB_FEATURES],z[FARGAN_CONT_SAMPLES]={0}; for(int i=0;i<5;i++)memcpy(p+i*NB_FEATURES,x,NB_FEATURES*4); fargan_init(&a->fg); fargan_cont(&a->fg,z,p); a->ready=1; }
+  if(!on) a->late=0;
+  for(int f=0;f<old+n/F;f++){ float*x=f<old?a->old+f*F:a->feat+(f-old)*F;
+    if(a->late>0){ a->loud=fmaxf(a->loud-.01f,x[0]); if(++a->kept>=(x[0]<a->loud-3?2:a->late>60?5:7)){ a->kept=0; a->late--; continue; } }
     if(!a->ready){ memcpy(a->cont+a->held*F,x,F*4); if(++a->held>=5){ float p[5*NB_FEATURES],z[FARGAN_CONT_SAMPLES]={0}; for(int i=0;i<5;i++)memcpy(p+i*NB_FEATURES,a->cont+i*F,NB_FEATURES*4); fargan_cont(&a->fg,z,p); a->ready=1; } continue; }
     fargan_synthesize(&a->fg,a->io+out,x); out+=LPCNET_FRAME_SIZE; }
   for(int i=0;i<out;i++){ a->open+=fminf(1/640.f,fmaxf(-1/320.f,want-a->open)); a->io[i]*=a->open; }      /* down in 20 ms, up in 40 */
   return out; }
+/* The last `n` samples are about to be given again, moved in frequency: forget them, and know that the voice will run behind. */
+API(ra_again) void ra_again(Ra*a,int n){ if(a->early)a->early->n=0; a->behind=n/80; }
 API(ra_stats) float *ra_stats(Ra*a){ return a->st; }
 /* io: 160 speech samples at 16 kHz -> modem samples at 8 kHz, when a frame is full */
 static int put(Ra*a,int n){ for(int i=0;i<n;i++)a->io[i]=a->iq[i].real*0.5f; return n; }

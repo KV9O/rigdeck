@@ -49,6 +49,8 @@ function receive(f) {
       if (st.heard) said.push({ t: 'heard', call: st.heard, snr: level });
       if (turn && !on) said.push({ t: 'over', on });
     });
+    // Speech that comes in a burst goes out in one piece, so that the player can tell and makes room for it.
+    for (let i = 0; i < said.length; i++) { if (said[i].t) continue; let j = i; while (j < said.length && !said[j].t) j++; if (j > i + 1) { const f = new Float32Array(said.slice(i, j).reduce((n, s) => n + s.length, 0)); let at = 0; for (const s of said.slice(i, j)) { f.set(s, at); at += s.length; } said.splice(i, j - i, f); } }
     for (const s of said) if (s.t) out(s); else out({ t: 'voice' }, s);      // in the order it happened: captions rely on it
   } else if (noise && cfg.slot >= 0) {
     quiet = blocks(quiet, noise.up.process(f), noise.size, (b) => out({ t: 'voice' }, Float32Array.from(noise.down.process(noise.run(b)))));
