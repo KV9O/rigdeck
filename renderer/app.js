@@ -1359,7 +1359,7 @@ async function paintMap() {
   const byCall = new Map(list.map((s) => [baseCall(s.call), s.id]));
   if (spot && !list.some((s) => s.id === spot)) spot = null;
   $('mapCard').hidden = spot === null;       // the map keeps clear of it
-  (await map).show({ stations: list, home, picked: spot, miles: MILES, sending: !!S.ptt, me: joined() ? cfg.call : '' });
+  (await map).show({ stations: list, home, picked: spot, miles: MILES, sending: !!S.ptt, since: movedAt, me: joined() ? cfg.call : '' });
   const here = list.filter((s) => s.here).length, from = hearing(), near = list.filter((s) => s.mine).sort((a, b) => b.mine.live - a.mine.live || b.mine.snr - a.mine.snr), live = near.filter((s) => s.mine.live), use = live.length ? live : near, top = home && use.length ? use.reduce((a, b) => (a.km > b.km ? a : b)) : null;
   $('mapNum').textContent = live.length ? `${live.length} hearing you now` : from ? `Hearing ${from.call}` : near.length ? `Heard by ${near.length} station${near.length === 1 ? '' : 's'}` : fdv.state === 'live' ? (here ? `${here} here with you` : `${list.length} on with RADE`) : fdv.state === 'offline' ? 'No internet' : fdv.state === 'unreachable' ? 'Trying again soon' : 'Finding stations…';
   $('mapNum').classList.toggle('with', /here with you$/.test($('mapNum').textContent));

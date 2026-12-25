@@ -5,7 +5,7 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 ## Next version (not released yet)
 
 - **Hear the first words of a RADE V2 transmission.** A receiver needs a moment to lock on, and what was said until then used to be lost. RigDeck now goes back, decodes it, and catches up within about two seconds. The gain is largest for stations off your frequency and for people who start talking right away. Tested with simulated signals, not yet on the air.
-- **See how far you reached.** When the red lines fade, a faint outline on the map shows how far away you were heard, in each direction.
+- **See how far you reached.** When the red lines fade, a faint outline on the map shows how far away you were heard, in each direction. When a station is no longer active, its part fades away over two minutes.
 - **Your station on the map is a red tower** with your call sign, while you are on the map for others.
 - **The FreeDV list puts the most people first.**
 - **A new opening screen.** A tower sends Morse, and the signal rolls across the earth and bounces around it. A click or any key skips it.

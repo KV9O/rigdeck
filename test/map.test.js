@@ -40,3 +40,8 @@ test('map: the outline of your reach goes past everyone who heard you, and only 
   for (let i = 0; i < 180; i++) assert.ok(Math.abs(r[i] - r[(i + 1) % 180]) < 900, 'no spikes');
   assert.ok(reach([{ deg: 10, km: 100 }]).every((v) => v < 130), 'a neighbor alone is a small circle');
 });
+test('map: a station that is no longer active fades out of your reach', async () => {
+  const { stay } = await import('../renderer/map.js');
+  assert.equal(stay(0, 5000), 1); assert.equal(stay(0, 400000), 1, 'still on the frequency');
+  assert.equal(stay(60000, 70000), 0.5); assert.equal(stay(120000, 130000), 0); assert.equal(stay(0, 540000), 0.5); assert.equal(stay(0, 600000), 0);
+});
