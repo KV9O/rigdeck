@@ -455,8 +455,14 @@ const api = {
   captions: () => capInfo(),
   station: () => station.now,
   setCaptions(on) { if (on && !speech.ready) return; smartFails = 0; settings.save({ capOn: !!on }); plan(); return settings.forUi(); },
-  // Packed beside the program; in the source it is at the top.
-  notices: async () => { const file = [path.join(process.resourcesPath, '..', 'NOTICE.txt'), path.join(__dirname, '..', 'NOTICE.txt')].find((f) => fs.existsSync(f)); if (!file || await shell.openPath(file)) notice('The license file could not be opened. It is NOTICE.txt, beside RigDeck.'); },
+  // Both files are packed inside the program, where other programs cannot open them, so a copy is shown.
+  notices: async () => {
+    try {
+      const file = path.join(app.getPath('userData'), 'RigDeck licenses.txt'), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+      fs.writeFileSync(file, read('NOTICE.txt') + '\n\nLICENSE OF RIGDECK\n\n' + read('LICENSE'));
+      if (await shell.openPath(file)) throw new Error('No program opens text files');
+    } catch (e) { diag.error(e); notice('The licenses could not be opened. They are also in the source code, in NOTICE.txt and LICENSE.'); }
+  },
   getRuntime: () => shell.openExternal('https://aka.ms/vc14/vc_redist.x64.exe').catch(() => {}),
   getCaptions: () => { settings.save({ capSmart: smartAble }); fetchModel(); },
   translate(on) { settings.save({ capTranslate: !!on, ...(on ? { capSmart: true } : {}) }); plan(); tellCaptions(); return settings.forUi(); },
