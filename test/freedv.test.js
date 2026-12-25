@@ -83,8 +83,10 @@ test('FreeDV Reporter: finds out who hears whom, and never guesses between two',
 test('stations are grouped by frequency: talking first, then recent, and you are not counted', () => {
   const { groups } = require('../renderer/groups'), now = 1e12, s = (call, freq, o = {}) => ({ call, freq, rade: 1, tx: false, last: 0, ...o });
   const g = groups([s('A', 7177000), s('B', 14236000, { last: now - 60000 }), s('C', 14236100, { rade: 2 }), s('ME', 14236000), s('D', 7177000), s('E', 7177000), s('F', 21313000, { tx: true, rade: 2 }), s('G', 14236900)], (x) => x.call === 'ME', now);
-  assert.deepEqual(g.map((x) => [x.freq, x.count, x.talking]), [[7177000, 3, 0], [14236000, 2, 0], [21313000, 1, 1], [14236900, 1, 0]]);
-  assert.deepEqual(g[1].list.map((x) => x.call), ['B', 'C', 'ME']); assert.equal(g[2].rade, 2); assert.equal(g[1].rade, 1); assert.deepEqual(groups([]), []);
+  assert.deepEqual(g.map((x) => [x.freq, x.count, x.talking]), [[14236000, 2, 0], [21313000, 1, 1], [7177000, 3, 0], [14236900, 1, 0]]);
+  assert.deepEqual(g[0].list.map((x) => x.call), ['B', 'C', 'ME']); assert.equal(g[1].rade, 2); assert.equal(g[0].rade, 1);
+  const order = (...ago) => groups(ago.flatMap(([freq, n, min]) => Array.from({ length: n }, (_, i) => s('X' + i, freq, { last: i || min === null ? 0 : now - min * 60000 }))), undefined, now).map((x) => x.freq);
+  assert.deepEqual(order([1e6, 9, null], [2e6, 4, 10], [3e6, 1, 4], [4e6, 2, 1]), [4e6, 3e6, 2e6, 1e6], 'active, then recent, then quiet, however many people'); assert.deepEqual(order([1e6, 2, 0], [2e6, 3, 4]), [2e6, 1e6], 'a pause does not move a conversation'); assert.deepEqual(groups([]), []);
   assert.equal(groups([s('A', 14236000), s('B', 14236000), s('C', 14236200, { tx: true })])[0].freq, 14236200, 'you land on the one who is talking');
 });
 

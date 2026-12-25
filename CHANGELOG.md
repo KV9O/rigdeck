@@ -2,6 +2,10 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## Next version (not released yet)
+
+- **Active frequencies come first in the FreeDV list.** One where somebody talked in the last five minutes is above one with more people where nobody is talking. Among active ones, the most people come first.
+
 ## [0.10.11](https://github.com/KV9O/rigdeck/releases/tag/v0.10.11) (December 24, 2026)
 
 - **Hear the first words of a RADE V2 transmission.** A receiver needs a moment to lock on, and what was said until then used to be lost. RigDeck now goes back, decodes it, and catches up within about two seconds. The gain is largest for stations off your frequency and for people who start talking right away. Tested with simulated signals, not yet on the air.

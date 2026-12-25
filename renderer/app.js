@@ -1192,7 +1192,7 @@ function paintStations() {
   paintShow();
   const live = fdv.state === 'live', n = fdv.list.length, soon = Math.max(0, Math.round((fdv.retryAt - Date.now()) / 1000)), old = !live && n ? ` This list is from ${ago(fdv.updated)}.` : '';
   const when = soon > 90 ? `in ${Math.round(soon / 60)} minutes` : soon > 2 ? `in ${soon} seconds` : 'now';
-  $('fdvSay').textContent = live ? (n ? 'Most people first. Click a frequency to go there.' : 'Nobody is listed with RADE right now.')
+  $('fdvSay').textContent = live ? (n ? 'Active frequencies first. Click one to go there.' : 'Nobody is listed with RADE right now.')
     : fdv.state === 'offline' ? 'This computer is not connected to the internet. The list comes back by itself when it is, and everything else works without it.' + old
     : fdv.state === 'unreachable' ? `The FreeDV site is not answering. Trying again ${when}.` + old : 'Getting the list\u2026';
   paintMe();
@@ -1213,7 +1213,7 @@ function paintStations() {
     r.b.classList.toggle('tx', s.tx); r.b.classList.toggle('here', withMe(s));
     r.b.disabled = !!S.ptt || s.freq < M.fmin || s.freq > M.fmax;
   }
-  // One heading for each frequency, with its stations under it. Yours is open, or else the one with the most people.
+  // One heading for each frequency, with its stations under it. Yours is open, or else the first one.
   const me = baseCall(cfg.call), all = groupStations(fdv.list.filter((s) => !me || baseCall(s.call) !== me)), box = $('fdvList'), yours = all.find((g) => g.list.some(withMe));
   // Nothing may move or vanish under the pointer just before a click.
   const held = (box.matches(':hover') || box.contains(document.activeElement)) && box.children.length;

@@ -28,7 +28,7 @@ See [what is new](CHANGELOG.md) in each version. Older versions are under [Relea
 - **See how far you reached.** After each transmission, a faint coral outline shows how far you were heard in each direction, and a gold one how far away you heard others.
 - **See who is here.** The map marks the stations on your frequency, draws a line to the ones you are in contact with, and counts who heard you and whom you heard.
 - **Be seen.** Your call sign goes out inside the signal. List your station and others see your message and your signal reports too.
-- **Find a contact.** Everyone on the air with RADE is listed by frequency, the most people first, with who is talking. One click takes you there.
+- **Find a contact.** Everyone on the air with RADE is listed by frequency, with who is talking. Frequencies in use come first, then those with the most people. One click takes you there.
 - **Signal details when you want them.** A five-minute graph, dropouts, frequency drift, and how others hear you.
 
 ### TCI server
