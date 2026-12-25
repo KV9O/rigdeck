@@ -455,10 +455,11 @@ const api = {
   captions: () => capInfo(),
   station: () => station.now,
   setCaptions(on) { if (on && !speech.ready) return; smartFails = 0; settings.save({ capOn: !!on }); plan(); return settings.forUi(); },
-  // Both files are packed inside the program, where other programs cannot open them, so a copy is shown.
+  // On a Mac both files are packed inside the program, where other programs cannot open them, so a copy is shown.
+  // On Windows they are beside the program, as .txt files.
   notices: async () => {
     try {
-      const file = path.join(app.getPath('userData'), 'RigDeck licenses.txt'), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+      const file = path.join(app.getPath('userData'), 'RigDeck licenses.txt'), read = (f) => { const beside = path.join(__dirname, '..', '..', '..', f.replace('.txt', '') + '.txt'); return fs.readFileSync(__dirname.includes('.asar') && fs.existsSync(beside) ? beside : path.join(__dirname, '..', f), 'utf8'); };
       fs.writeFileSync(file, read('NOTICE.txt') + '\n\nLICENSE OF RIGDECK\n\n' + read('LICENSE'));
       if (await shell.openPath(file)) throw new Error('No program opens text files');
     } catch (e) { diag.error(e); notice('The licenses could not be opened. They are also in the source code, in NOTICE.txt and LICENSE.'); }
