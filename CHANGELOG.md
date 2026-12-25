@@ -9,6 +9,7 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 - **Your station on the map is a red tower** with your call sign, while you are on the map for others.
 - **The FreeDV list puts the most people first.**
 - **A new opening screen.** A tower sends Morse, and the signal rolls across the earth and bounces around it. A click or any key skips it.
+- **About RigDeck,** in Settings: the version, and the people whose work RigDeck stands on.
 - **You can see who is talking.** The frequency and the station light up with a moving voice, and the call sign is named.
 
 ## [0.10.10](https://github.com/KV9O/rigdeck/releases/tag/v0.10.10) (December 24, 2026)

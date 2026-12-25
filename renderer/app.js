@@ -1462,6 +1462,7 @@ $('lExport').onclick = async () => { if (await R.call('saveContacts').catch(() =
 // Enter in a field logs the contact instead of closing the window.
 $('logbook').querySelector('form').onsubmit = (e) => { if (e.submitter?.value !== 'cancel' || document.activeElement?.tagName === 'INPUT') { e.preventDefault(); if (!$('lSave').disabled) $('lSave').click(); } };
 addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'l') { e.preventDefault(); openLog(); } });
+$('openAbout').onclick = () => $('about').showModal(); $('aNotice').onclick = () => R.call('notices');
 $('openReport').onclick = () => { $('rOut').textContent = ''; $('report').showModal(); };
 $('rSave').onclick = async () => {
   $('rSave').disabled = true;
@@ -1662,7 +1663,7 @@ askMe = !cfg.call || !cfg.grid; $('cCall').value = cfg.call; $('cGrid').value = 
 const models = h.models;
 for (const brand of ['Icom', 'Yaesu', 'Kenwood', 'FlexRadio']) { const g = el('optgroup', { label: brand }, ...models.filter((m) => m.brand === brand).map((m) => el('option', { value: m.id, textContent: `${brand === 'FlexRadio' ? '' : brand + ' '}${m.name}${{ all: '', receive: ' (receive tested)' }[m.tested] ?? ' (untested)'}` }))); $('cModel').append(g); }
 $('cModel').append(el('optgroup', { label: 'Any other' }, ...models.filter((m) => m.family === 'plain').map((m) => el('option', { value: m.id, textContent: 'Other (sound interface)' }))));
-$('ver').textContent = h.version;
+$('ver').textContent = $('aVer').textContent = h.version;
 build();
 setTimeout(listDevices, 1500);
 document.body.classList.add(h.platform === 'darwin' ? 'mac' : 'win');

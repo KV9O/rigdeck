@@ -455,6 +455,8 @@ const api = {
   captions: () => capInfo(),
   station: () => station.now,
   setCaptions(on) { if (on && !speech.ready) return; smartFails = 0; settings.save({ capOn: !!on }); plan(); return settings.forUi(); },
+  // Packed beside the program; in the source it is at the top.
+  notices: async () => { const file = [path.join(process.resourcesPath, '..', 'NOTICE.txt'), path.join(__dirname, '..', 'NOTICE.txt')].find((f) => fs.existsSync(f)); if (!file || await shell.openPath(file)) notice('The license file could not be opened. It is NOTICE.txt, beside RigDeck.'); },
   getRuntime: () => shell.openExternal('https://aka.ms/vc14/vc_redist.x64.exe').catch(() => {}),
   getCaptions: () => { settings.save({ capSmart: smartAble }); fetchModel(); },
   translate(on) { settings.save({ capTranslate: !!on, ...(on ? { capSmart: true } : {}) }); plan(); tellCaptions(); return settings.forUi(); },
