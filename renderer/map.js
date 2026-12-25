@@ -27,8 +27,8 @@ export const flat = (p, mid) => { const f = p.lat * RAD; return [wrap(p.lon - mi
 const level = (y) => { let a = -Math.PI / 2, b = -a; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (upward(m) * EARTH < y) a = m; else b = m; } return (a + b) / 2; };
 // How strongly a red line shows: there in a third of a second while they hear you, gone two and a half seconds after.
 export const glow = (v, on, ms) => (on ? Math.min(1, v + ms / 330) : Math.max(0, v - ms / 2500));
-// How much a station still counts in the outline of your reach: fully while it is on your frequency, then less and
-// less for two minutes after it was last there. Its report of hearing you fades from eight to ten minutes old.
+// How much a station still counts in an outline: fully while it is on your frequency, then less and
+// less for two minutes after it was last there. What was heard fades from eight to ten minutes old.
 export const stay = (goneFor, reportAge) => Math.max(0, Math.min(1, 1 - goneFor / 120000, (600000 - reportAge) / 120000));
 // How far your signal reached in every direction (km, one for every 2 degrees), from the stations that heard you:
 // a smooth shape with a lobe toward each, like the pattern of an antenna. `list` has their headings and distances.
@@ -76,7 +76,8 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
   world.fill('evenodd');
   const px = world.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H); for (let i = 0; i < mask.length; i++) mask[i] = px[i * 4 + 3];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let home = { lat: 35, lon: -45 }, own = false, cam = null, aim = null, hand = false, drag = null, moved = false, rings = [], glide = null, hover = null, rolling = null, base = null, key = '', dots = [], state = { stations: [], picked: null }, frame = 0, last = 0, cover = null, shown = 0, glint = 0; const air = new Map(), told = new Map();
+  let home = { lat: 35, lon: -45 }, own = false, cam = null, aim = null, hand = false, drag = null, moved = false, rings = [], glide = null, hover = null, rolling = null, base = null, key = '', dots = [], state = { stations: [], picked: null }, frame = 0, last = 0; const air = new Map();
+  const sides = [{ name: 'ears', key: 'heard', pens: [['#f0cf870a', 5], ['#f0cf8757', 1]] }, { name: 'cover', key: 'mine', fill: true, pens: [['#ff8a700e', 7], ['#ff9a8468', 1]] }].map((o) => ({ ...o, told: new Map(), cover: null, shown: 0, glint: 0 }));
 
   // The camera: which point of the map (km) is in the middle, and how many pixels a km gets.
   const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; return { w, h, least: Math.min((w - 16) / 2 / WIDE, (h - 16) / 2 / TALL), most: h / 2 / NEAR }; };
@@ -177,25 +178,29 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     // While you transmit, a red line goes to everyone hearing you at that moment, contact or not. It fades when you
     // stop, so that the lines for receiving are clear to see again.
     const ms = Math.min(5000, t - last); last = t;
-    // Between your transmissions: the outline of how far you got. It opens from where you are as the red lines fade,
-    // a glint runs around it, and then it rests. Whoever you are hearing comes first, so it steps back for them.
-    const now = Date.now(); let left = 0; const lobes = [];
-    for (const s of state.stations) if (s.mine) told.set(s.id, { call: s.call, at: s.at, when: s.mine.at, seen: s.here ? now : told.get(s.id)?.seen ?? now });
-    for (const [id, m] of told) { m.w = m.when < state.since ? 0 : stay(now - m.seen, now - m.when); if (!m.w) { told.delete(id); continue; } left = Math.max(left, m.w); const w = way(home, m.at); lobes.push({ deg: w.deg, km: w.km * m.w }); }
-    canvas.dataset.told = [...told.values()].map((m) => `${m.call} ${m.w.toFixed(3)}`).join();
-    const goal = own ? reach(lobes) : null, open = !!goal && !state.sending;
-    if (still.matches) shown = +open; else { const v = open ? Math.min(1, shown + ms / 1500) : Math.max(0, shown - ms / 350); if (v !== shown) busy = true; if (!shown && v) glint = t; shown = v; }
-    if (goal) { if (!cover || still.matches || !shown) cover = goal; else { let far = 0; cover = cover.map((r, i) => { const d = goal[i] - r; far = Math.max(far, Math.abs(d)); return r + d * (1 - Math.exp(-ms / 260)); }); if (far > 8) busy = true; else cover = goal; } }
-    if (shown && cover && left) {
-      const e = 1 - (1 - shown) ** 3, quiet = state.stations.some((s) => s.heard?.live) ? 0.45 : 1, pts = cover.map((r, i) => xy(off(home, r * e, i * 2), g)), jump = (a, b) => Math.abs(a[2] - b[2]) > WIDE * 0.8, whole = pts.every((p, i) => !jump(p, pts[(i + 1) % 180])), size = Math.max(...pts.map((p) => Math.hypot(p[0] - hx, p[1] - hy)));
-      const line = (from, n) => { c.beginPath(); for (let i = 0; i <= n; i++) { const p = pts[(from + i) % 180]; if (i && !jump(p, pts[(from + i - 1) % 180])) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); } };
-      c.save(); c.globalAlpha = Math.min(1, shown * 2) * quiet * left;
-      if (whole) { const f = c.createRadialGradient(hx, hy, 0, hx, hy, size); f.addColorStop(0, '#ff8a7000'); f.addColorStop(0.6, '#ff8a7008'); f.addColorStop(1, '#ff8a701a'); c.fillStyle = f; line(0, 180); c.fill(); }
-      for (const [color, w] of [['#ff8a700e', 7], ['#ff9a8468', 1]]) { c.strokeStyle = color; c.lineWidth = w; line(0, 180); c.stroke(); }
-      const u = (t - glint) / 3200; if (move && u < 1) { busy = true; const at = Math.floor((u % 1) * 180), fade = 0.45 * Math.min(1, u * 5, (1 - u) * 3); for (let k = 0; k < 6; k++) { c.globalAlpha = quiet * left * fade * ((k + 1) / 6) ** 2; c.strokeStyle = '#ffd9cf'; c.lineWidth = 1.2; line((at + k * 4) % 180, 4); c.stroke(); } }
-      c.restore();
+    // Between your transmissions: two outlines. Coral is how far you were heard. It opens from where you are as the red
+    // lines fade, a glint runs around it, and then it rests. Gold, a bare line, is how far away you heard others: where
+    // it goes past the coral, you hear people who don't hear you. Both step back while you are hearing someone, and
+    // both start again on another frequency.
+    const now = Date.now(), quiet = state.stations.some((s) => s.heard?.live) ? 0.45 : 1;
+    for (const o of sides) {
+      const { told, key } = o; let left = 0; const lobes = [];
+      for (const s of state.stations) if (s[key]) told.set(s.id, { call: s.call, at: s.at, when: s[key].at, seen: s.here ? now : told.get(s.id)?.seen ?? s[key].at });
+      for (const [id, m] of told) { m.w = m.when < state.since ? 0 : stay(now - m.seen, now - m.when); if (!m.w) { told.delete(id); continue; } left = Math.max(left, m.w); const w = way(home, m.at); lobes.push({ deg: w.deg, km: w.km * m.w }); }
+      const goal = own ? reach(lobes) : null, open = !!goal && !state.sending;
+      if (still.matches) o.shown = +open; else { const v = open ? Math.min(1, o.shown + ms / 1500) : Math.max(0, o.shown - ms / 350); if (v !== o.shown) busy = true; if (!o.shown && v) o.glint = t; o.shown = v; }
+      if (goal) { if (!o.cover || still.matches || !o.shown) o.cover = goal; else { let far = 0; o.cover = o.cover.map((r, i) => { const d = goal[i] - r; far = Math.max(far, Math.abs(d)); return r + d * (1 - Math.exp(-ms / 260)); }); if (far > 8) busy = true; else o.cover = goal; } }
+      if (o.shown && o.cover && left) {
+        const e = 1 - (1 - o.shown) ** 3, pts = o.cover.map((r, i) => xy(off(home, r * e, i * 2), g)), jump = (a, b) => Math.abs(a[2] - b[2]) > WIDE * 0.8;
+        const line = (from, n) => { c.beginPath(); for (let i = 0; i <= n; i++) { const p = pts[(from + i) % 180]; if (i && !jump(p, pts[(from + i - 1) % 180])) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); } };
+        c.save(); c.globalAlpha = Math.min(1, o.shown * 2) * quiet * left;
+        if (o.fill && pts.every((p, i) => !jump(p, pts[(i + 1) % 180]))) { const f = c.createRadialGradient(hx, hy, 0, hx, hy, Math.max(1, ...pts.map((p) => Math.hypot(p[0] - hx, p[1] - hy)))); f.addColorStop(0, '#ff8a7000'); f.addColorStop(0.6, '#ff8a7008'); f.addColorStop(1, '#ff8a701a'); c.fillStyle = f; line(0, 180); c.fill(); }
+        for (const [color, w] of o.pens) { c.strokeStyle = color; c.lineWidth = w; line(0, 180); c.stroke(); }
+        const u = (t - o.glint) / 3200; if (o.fill && move && u < 1) { busy = true; const at = Math.floor((u % 1) * 180), fade = 0.45 * Math.min(1, u * 5, (1 - u) * 3); for (let k = 0; k < 6; k++) { c.globalAlpha = quiet * left * fade * ((k + 1) / 6) ** 2; c.strokeStyle = '#ffd9cf'; c.lineWidth = 1.2; line((at + k * 4) % 180, 4); c.stroke(); } }
+        c.restore();
+      }
+      canvas.dataset[o.name] = own ? (o.shown * left).toFixed(1) : '0.0'; canvas.dataset[o.name + 'By'] = [...told.values()].map((m) => `${m.call} ${m.w.toFixed(3)}`).join();
     }
-    canvas.dataset.cover = own ? (shown * left).toFixed(1) : '0.0';
     for (const s of state.stations) {
       const on = !!(state.sending && s.mine?.live), was = air.get(s.id) || 0, v = still.matches ? +on : glow(was, on, ms);
       if (v > 0) air.set(s.id, v); else air.delete(s.id);
