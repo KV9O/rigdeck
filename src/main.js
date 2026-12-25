@@ -38,7 +38,7 @@ const captions = new Captions((file) => utilityProcess.fork(file, [], { serviceN
 let speech, second, fetching = null, capFreq = 0, capFails = 0;
 let cwPage = false, cwUntil = 0, cwFreq = 0, cwSpeeds = [];
 let leaving = null;           // the station list stays connected for a minute after the page is left
-let tape, rade = 0, before = null, radeAt = 0, over = null, ending = null, conv = new Map(), radeSeen = null;
+let tape, rade = 0, before = null, radeAt = 0, over = null, radeOut = false, keyed = false, ending = null, conv = new Map(), radeSeen = null;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -250,7 +250,7 @@ function planReport() {
   if (!settings) return;
   const s = rig.state, d = settings.data, on = d.fdvShow && rade && rig.online && !s.simulated && goodCall(d.call) && d.grid;
   const me = on ? { call: d.call, grid: d.grid, version: 'RigDeck ' + app.getVersion(), os: { darwin: 'macos', win32: 'windows' }[process.platform] || 'linux' } : null;
-  stations.report(me, on ? { freq: freqNow(), side: ['USB', 'LSB'].includes(modeNow()) ? modeNow() : '', mode: 'RADEV' + rade, tx: !!s.ptt, note: d.fdvNote } : null, goodCall(d.call) ? { call: d.call, tx: !!s.ptt && !!rade } : null);
+  stations.report(me, on ? { freq: freqNow(), side: ['USB', 'LSB'].includes(modeNow()) ? modeNow() : '', mode: 'RADEV' + rade, tx: !!s.ptt && radeOut, note: d.fdvNote } : null, goodCall(d.call) ? { call: d.call, tx: !!s.ptt && radeOut } : null);
 }
 
 // ---- speaking: the microphone or a recording, plain or through RADE --------
@@ -275,6 +275,7 @@ async function keyUp(source) {
   if (!ok || !source || !rig.state.ptt || mine !== press) return ok;
   conv = new Map();
   over = { rade: !!rade, source };
+  if (rade) { radeOut = true; send('state', { radeOut }); planReport(); }
   startAudio('app', over.rade ? (rade === 2 ? 140 : 260) : 60);
   return true;
 }
@@ -330,6 +331,8 @@ async function onAir(name) {
 }
 
 rig.on('change', (c) => {
+  // A transmission is FreeDV only if RigDeck sends RADE in it, not when tuning the antenna or for a TCI program.
+  if (c.ptt !== undefined) { if (!c.ptt || !keyed) radeOut = false; keyed = !!c.ptt; c = { ...c, radeOut }; }
   send('state', c);
   if (c.ptt === false && pacerFor) stopAudio(pacerFor);
   if ('link' in c && c.link !== 'online') { stations.close(); clearTimeout(reband); rade = 0; before = null; if (tape?.on) endTape(); }

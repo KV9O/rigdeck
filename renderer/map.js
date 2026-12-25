@@ -38,13 +38,13 @@ export function reach(list) {
   return Array.from({ length: 180 }, (_, i) => { let q = least ** 3; for (const s of list) { const d = Math.abs(wrap(i * 2 - s.deg)) / 44; q += (s.km * 1.04 * Math.exp(-d * d)) ** 3; } return Math.min(17000, q ** (1 / 3)); });
 }
 // Your station: a small lattice tower, standing on x, y.
-function tower(c, x, y, sending) {
+function tower(c, x, y, sending, seen) {
   const path = () => { c.beginPath(); c.moveTo(x - 6, y); c.lineTo(x - 1, y - 18); c.lineTo(x + 1, y - 18); c.lineTo(x + 6, y); c.moveTo(x, y - 18); c.lineTo(x, y - 23); c.moveTo(x - 5.2, y - 3); c.lineTo(x + 3.6, y - 9); c.moveTo(x + 5.2, y - 3); c.lineTo(x - 3.6, y - 9); c.moveTo(x - 3.6, y - 9); c.lineTo(x + 2.2, y - 14); c.moveTo(x + 3.6, y - 9); c.lineTo(x - 2.2, y - 14); };
   c.save(); c.lineCap = c.lineJoin = 'round';
   c.strokeStyle = '#101314e0'; c.lineWidth = 4.5; path(); c.stroke();
   if (sending) { c.shadowColor = TX; c.shadowBlur = 12; }
-  c.strokeStyle = sending ? '#ff8a73' : TX; c.lineWidth = 1.5; path(); c.stroke();
-  c.fillStyle = sending ? '#fff' : '#ff8a73'; c.beginPath(); c.arc(x, y - 23.5, 2.2, 0, TAU); c.fill(); c.restore();
+  c.strokeStyle = sending ? '#ff8a73' : seen ? TX : '#8b8d89'; c.lineWidth = 1.5; path(); c.stroke();
+  c.fillStyle = sending ? '#fff' : seen ? '#ff8a73' : '#8b8d89'; c.beginPath(); c.arc(x, y - 23.5, 2.2, 0, TAU); c.fill(); c.restore();
 }
 // The point `km` from p at heading `deg`.
 const off = (p, km, deg) => { const d = km / EARTH, a = p.lat * RAD, h = deg * RAD, q = Math.asin(Math.max(-1, Math.min(1, Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(h)))); return { lat: q / RAD, lon: wrap(p.lon + Math.atan2(Math.sin(h) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(q)) / RAD) }; };
@@ -228,15 +228,14 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
       dots.push({ s, x, y });
     }
     // Rings spread from you for as long as you transmit.
-    if (own && state.sending && move) { busy = true; for (let i = 0; i < 2; i++) { const u = (t / 1500 + i / 2) % 1; c.strokeStyle = TX; c.globalAlpha = (1 - u) ** 1.5 * 0.85; c.lineWidth = 1.8; c.beginPath(); c.arc(hx, state.me ? hy - 23 : hy, (state.me ? 3 : 8) + u * 28, 0, TAU); c.stroke(); } c.globalAlpha = 1; }
-    // On the map for others: a red tower with your call sign. Otherwise only a dot.
-    if (own && state.me) tower(c, hx, hy, state.sending);
-    else if (own) { c.fillStyle = '#fff'; c.beginPath(); c.arc(hx, hy, 4.5, 0, TAU); c.fill(); c.strokeStyle = state.sending ? '#ff6a50' : '#ffffff80'; c.lineWidth = 2; c.beginPath(); c.arc(hx, hy, 8, 0, TAU); c.stroke(); }
+    if (own && state.sending && move) { busy = true; for (let i = 0; i < 2; i++) { const u = (t / 1500 + i / 2) % 1; c.strokeStyle = TX; c.globalAlpha = (1 - u) ** 1.5 * 0.85; c.lineWidth = 1.8; c.beginPath(); c.arc(hx, hy - 23, 3 + u * 28, 0, TAU); c.stroke(); } c.globalAlpha = 1; }
+    // Your tower: red while others can see you, gray while they can't.
+    if (own) tower(c, hx, hy, state.sending, state.seen);
     // Names, the ones that matter first; one that would cover another waits for you to zoom or click.
-    const taken = [text, card, box('.maptools'), own && (state.me ? [hx - 9, hy - 28, hx + 9, hy + 4] : [hx - 10, hy - 10, hx + 10, hy + 10])].filter(Boolean);
+    const taken = [text, card, box('.maptools'), own && [hx - 9, hy - 28, hx + 9, hy + 4]].filter(Boolean);
     c.textAlign = 'left'; c.lineWidth = 3; c.strokeStyle = '#101314d9';
-    if (own && state.me) { c.font = '700 13px system-ui'; const tw = c.measureText(state.me).width, tx = hx + 13 + tw > g.w - 4 ? hx - 13 - tw : hx + 12; c.lineWidth = 4; c.strokeText(state.me, tx, hy - 12); c.fillStyle = '#fff'; c.fillText(state.me, tx, hy - 12); c.lineWidth = 3; taken.push([tx - 2, hy - 25, tx + tw + 2, hy - 7]); }
-    canvas.dataset.me = own && state.me ? state.me : '';
+    if (own && state.me) { c.font = '700 13px system-ui'; const tw = c.measureText(state.me).width, tx = hx + 13 + tw > g.w - 4 ? hx - 13 - tw : hx + 12; c.lineWidth = 4; c.strokeText(state.me, tx, hy - 12); c.fillStyle = state.seen ? '#fff' : '#b9b8b2'; c.fillText(state.me, tx, hy - 12); c.lineWidth = 3; taken.push([tx - 2, hy - 25, tx + tw + 2, hy - 7]); }
+    canvas.dataset.me = own ? `${state.me} ${state.seen ? 'red' : 'gray'}` : '';
     for (const { s, x, y } of [...dots].reverse()) {
       const top = rank(s) >= 2; c.font = (top ? '600 12px' : '11px') + ' system-ui'; const tw = c.measureText(s.call).width, left = x + 9 + tw > g.w - 4;
       const tx = left ? x - 9 - tw : x + 8, box = [tx - 2, y - 8, tx + tw + 2, y + 7];

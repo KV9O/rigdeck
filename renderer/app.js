@@ -1192,7 +1192,7 @@ function paintStations() {
   paintShow();
   const live = fdv.state === 'live', n = fdv.list.length, soon = Math.max(0, Math.round((fdv.retryAt - Date.now()) / 1000)), old = !live && n ? ` This list is from ${ago(fdv.updated)}.` : '';
   const when = soon > 90 ? `in ${Math.round(soon / 60)} minutes` : soon > 2 ? `in ${soon} seconds` : 'now';
-  $('fdvSay').textContent = live ? (n ? 'Active frequencies first. Click one to go there.' : 'Nobody is listed with RADE right now.')
+  $('fdvSay').textContent = live ? (n ? 'Active frequencies first. Click a tile to go there.' : 'Nobody is listed with RADE right now.')
     : fdv.state === 'offline' ? 'This computer is not connected to the internet. The list comes back by itself when it is, and everything else works without it.' + old
     : fdv.state === 'unreachable' ? `The FreeDV site is not answering. Trying again ${when}.` + old : 'Getting the list\u2026';
   paintMe();
@@ -1203,7 +1203,7 @@ function paintStations() {
   for (const s of fdv.list) {
     want.add(s.id);
     let r = fdvRows.get(s.id);
-    if (!r) { const b = el('button', { type: 'button', className: 'stn' }, el('b'), el('span'), el('em'), el('small'), el('q'), el('u'), voiceBars(5)); r = { b, s }; b.onclick = () => R.call('tuneTo', r.s.freq, r.s.rade, r.s.side); b.onmouseenter = async () => mapOn && (await map)?.point(r.s.id); b.onmouseleave = async () => mapOn && (await map)?.point(null); fdvRows.set(s.id, r); }
+    if (!r) { const b = el('button', { type: 'button', className: 'stn' }, el('b'), el('span'), el('em'), el('small'), el('q'), el('u'), voiceBars(5)); r = { b, s }; b.onclick = async () => { if (r.does !== 'Show on map') return R.call('tuneTo', r.s.freq, r.s.rade, r.s.side); if (!mapOn) await openMap(true); spot = r.s.id; paintMap(); }; b.onmouseenter = async () => mapOn && (await map)?.point(r.s.id); b.onmouseleave = async () => mapOn && (await map)?.point(null); fdvRows.set(s.id, r); }
     r.s = s;
     const [call, hz, how, last, note, ear] = r.b.children, h = hearsMe(s);
     note.textContent = s.note; note.hidden = !s.note; ear.hidden = !h; ear.textContent = h ? `${h.live ? 'Hears' : 'Heard'} you at ${h.snr} dB` : '';
@@ -1211,7 +1211,9 @@ function paintStations() {
     last.textContent = s.tx ? 'Transmitting' : s.listens ? 'Listening only' : s.last ? 'Sent ' + ago(s.last) : 'Listening';
     const from = place(cfg.grid), to = from && place(s.grid); r.away = to ? far(way(from, to).km) : ''; r.b.title = [r.away && r.away + ' away', s.grid, s.soft && 'uses ' + s.soft].filter(Boolean).join(', ');
     r.b.classList.toggle('tx', s.tx); r.b.classList.toggle('here', withMe(s));
-    r.b.disabled = !!S.ptt || s.freq < M.fmin || s.freq > M.fmax;
+    // Pointing at a tile says what a click does. Someone already on your frequency is shown on the map instead.
+    r.does = !withMe(s) ? 'Tune here' : s.rade !== D.rade ? `Switch to V${s.rade}` : from && to ? 'Show on map' : ''; last.dataset.does = r.does;
+    r.b.disabled = r.does !== 'Show on map' && (!!S.ptt || s.freq < M.fmin || s.freq > M.fmax);
   }
   // One heading for each frequency, with its stations under it. Yours is open, or else the first one.
   const me = baseCall(cfg.call), all = groupStations(fdv.list.filter((s) => !me || baseCall(s.call) !== me)), box = $('fdvList'), yours = all.find((g) => g.list.some(withMe));
@@ -1221,9 +1223,9 @@ function paintStations() {
   for (const e of use) {
     const g = e.g, talk = g.list.filter((s) => s.tx).map((s) => s.call), rest = g.list.filter((s) => !s.tx).map((s) => s.call), [hz, n, now, who] = e.go.children;
     hz.textContent = mhz(g.freq); n.textContent = g.count === 1 ? '1 station' : `${g.count} stations`;
-    now.textContent = talk.length === 1 ? `${talk[0]} talking` : g.talking ? `${g.talking} talking` : g.last ? ago(g.last) : 'quiet'; who.replaceChildren(...(talk.length ? [el('i', { textContent: talk.join(', ') }), rest.length ? ', ' : ''] : []), rest.join(', '));
+    now.textContent = talk.length === 1 ? `${talk[0]} talking` : g.talking ? `${g.talking} talking` : g === yours ? 'You are here' : g.last ? 'Active ' + ago(g.last) : 'Quiet'; now.dataset.does = g === yours ? '' : 'Tune here'; who.replaceChildren(...(talk.length ? [el('i', { textContent: talk.join(', ') }), rest.length ? ', ' : ''] : []), rest.join(', '));
     e.go.title = g === yours ? 'You are on this frequency' : 'Go to this frequency'; e.go.disabled = !!S.ptt || g.freq < M.fmin || g.freq > M.fmax;
-    e.div.classList.toggle('here', g === yours); e.div.classList.toggle('tx', !!g.talking);
+    e.div.classList.toggle('here', g === yours); e.div.classList.toggle('tx', !!g.talking); e.div.classList.toggle('quiet', !g.active && g !== yours);
     if (!held) { if (e.was !== (g === yours)) e.mine = null; e.was = g === yours; e.auto = yours ? g === yours : g === all[0]; }
     showGroup(e);
     // The heading has the frequency, so a row shows how far away the station is, unless it is a little off.
@@ -1236,14 +1238,23 @@ function paintStations() {
   for (const e of use) put(e.body, e.g.list.map((s) => fdvRows.get(s.id).b));
   put(box, use.map((e) => e.div));
 }
+// Others can see this station on their maps and lists.
+const amSeen = () => joined() && !S.simulated && !!fdv.listed;
+// Sending a FreeDV signal, and not just transmitting.
+const onFdv = () => !!S.ptt && !!S.radeOut;
+// The tower from the map, beside your call sign: red while others can see you there, gray while they can't.
+const myTower = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+for (const [k, v] of Object.entries({ class: 'tower', viewBox: '0 0 14 28', role: 'img' })) myTower.setAttribute(k, v);
+for (const [tag, o] of [['path', { d: 'M1 27 6 9h2l5 18M7 9V4M1.8 24l8.8-6M12.2 24l-8.8-6M3.4 18l5.8-5M10.6 18 4.8 13' }], ['circle', { cx: 7, cy: 3.4, r: 2.3 }]]) { const e = document.createElementNS(myTower.namespaceURI, tag); for (const k in o) e.setAttribute(k, o[k]); myTower.append(e); }
 // Your own entry, the way others see it.
 function paintMe() {
   const b = $('fdvMe'), [call, now, how, hz, note, ear] = b.children, on = joined() && !S.simulated, n = listeners().length;
-  call.replaceChildren(...(cfg.call ? [cfg.call, el('i', { textContent: 'you' })] : ['You']));
-  now.textContent = S.simulated ? 'Practice radio' : !joined() ? 'Not shown to others' : !D.rade ? 'Shown when RADE is on' : !fdv.listed ? 'Connecting\u2026' : S.ptt ? 'Transmitting' : 'Listening';
+  const seen = amSeen(), parts = [cfg.call || 'You', ...(cfg.call ? [el('i', { textContent: 'you' })] : []), myTower];
+  if (call.dataset.k !== `${cfg.call} ${seen}`) { call.dataset.k = `${cfg.call} ${seen}`; call.replaceChildren(...parts); myTower.classList.toggle('off', !seen); myTower.setAttribute('aria-label', seen ? 'You are on the map' : 'You are not on the map'); }
+  now.textContent = onFdv() ? 'Transmitting' : S.simulated ? 'Practice radio' : !joined() ? 'Not shown to others' : !D.rade ? 'Shown when RADE is on' : !fdv.listed ? 'Connecting\u2026' : S.ptt ? 'Not sending FreeDV' : 'Listening';
   how.textContent = `${D.rade ? `RADE V${D.rade}, ` : ''}RigDeck ${h.version}`; hz.textContent = freq() ? mhz(freq()) : '';
   note.textContent = cfg.fdvNote || (on ? 'Add a message' : S.simulated ? '' : 'Let others see you'); note.hidden = !note.textContent; ear.textContent = n ? `Heard by ${n} station${n === 1 ? '' : 's'}` : ''; ear.hidden = !n;
-  b.classList.toggle('shown', on && fdv.listed); b.classList.toggle('tx', !!S.ptt && on); b.classList.toggle('ask', !cfg.fdvNote); b.title = mineOpen ? 'Close' : 'Your message, who heard you, and whether others see you';
+  b.classList.toggle('shown', seen); b.classList.toggle('tx', onFdv()); b.classList.toggle('ask', !cfg.fdvNote); b.title = mineOpen ? 'Close' : 'Your message, who heard you, and whether others see you';
   b.setAttribute('aria-expanded', mineOpen); $('fdvMeMore').hidden = !mineOpen; if (mineOpen) paintEars();
 }
 let mineOpen = false;
@@ -1341,8 +1352,8 @@ function paintHeard() {
   if (!cells?.hb) return;
   const [label, value] = cells.hb.children;
   cells.hb.title = `See them on the map. Since you opened RigDeck, ${allHeardMe.size} heard you and you heard ${allIHeard.size}.`;
-  label.textContent = S.ptt && joined() ? 'Hearing you now' : 'Heard by';
-  value.textContent = S.simulated ? 'See the map' : !joined() ? 'Find out' : n ? `${n} station${n === 1 ? '' : 's'}` : S.ptt ? 'Listening…' : 'See the map';
+  label.textContent = onFdv() && joined() ? 'Hearing you now' : 'Heard by';
+  value.textContent = S.simulated ? 'See the map' : !joined() ? 'Find out' : n ? `${n} station${n === 1 ? '' : 's'}` : onFdv() ? 'Listening…' : 'See the map';
   cells.hb.classList.toggle('lit', live > 0); cells.hb.setAttribute('aria-pressed', mapOn);
 }
 async function paintMap() {
@@ -1359,7 +1370,7 @@ async function paintMap() {
   const byCall = new Map(list.map((s) => [baseCall(s.call), s.id]));
   if (spot && !list.some((s) => s.id === spot)) spot = null;
   $('mapCard').hidden = spot === null;       // the map keeps clear of it
-  (await map).show({ stations: list, home, picked: spot, miles: MILES, sending: !!S.ptt, since: movedAt, me: joined() ? cfg.call : '' });
+  (await map).show({ stations: list, home, picked: spot, miles: MILES, sending: onFdv(), since: movedAt, me: cfg.call || '', seen: amSeen() });
   const here = list.filter((s) => s.here).length, from = hearing(), near = list.filter((s) => s.mine).sort((a, b) => b.mine.live - a.mine.live || b.mine.snr - a.mine.snr), live = near.filter((s) => s.mine.live), use = live.length ? live : near, top = home && use.length ? use.reduce((a, b) => (a.km > b.km ? a : b)) : null;
   $('mapNum').textContent = live.length ? `${live.length} hearing you now` : from ? `Hearing ${from.call}` : near.length ? `Heard by ${near.length} station${near.length === 1 ? '' : 's'}` : fdv.state === 'live' ? (here ? `${here} here with you` : `${list.length} on with RADE`) : fdv.state === 'offline' ? 'No internet' : fdv.state === 'unreachable' ? 'Trying again soon' : 'Finding stations…';
   $('mapNum').classList.toggle('with', /here with you$/.test($('mapNum').textContent));

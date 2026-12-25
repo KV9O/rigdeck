@@ -2,6 +2,13 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.13](https://github.com/KV9O/rigdeck/releases/tag/v0.10.13) (December 24, 2026)
+
+- **A tower on your own tile** on the FreeDV page: red while others can see you on the map, gray while they can't. The tower on the map does the same.
+- **Your tile turns red only while you send FreeDV.** Before, any transmission turned it red.
+- **Tiles say what a click does.** Point at one in the FreeDV list and it says **Tune here**, or **Show on map** for a station already on your frequency. Your frequency says **You are here**, and quiet ones are dimmed.
+- **Fixed: other transmissions counted as FreeDV.** With RADE on, tuning the antenna or sending from a TCI program drew the red lines on the map and showed you to others as sending RADE.
+
 ## [0.10.12](https://github.com/KV9O/rigdeck/releases/tag/v0.10.12) (December 24, 2026)
 
 - **Active frequencies come first in the FreeDV list.** One where somebody talked in the last five minutes is above one with more people where nobody is talking. Among active ones, the most people come first.
