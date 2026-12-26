@@ -2,6 +2,10 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## Next version (not released yet)
+
+- **A new app icon:** the red tower from the opening screen and the map.
+
 ## [0.10.13](https://github.com/KV9O/rigdeck/releases/tag/v0.10.13) (December 24, 2026)
 
 - **A tower on your own tile** on the FreeDV page: red while others can see you on the map, gray while they can't. The tower on the map does the same.

@@ -55,7 +55,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icon.ico",
       "extraFiles": [
         {
           "from": "README.md",
@@ -86,7 +86,7 @@
     },
     "mac": {
       "category": "public.app-category.utilities",
-      "icon": "build/icon.png",
+      "icon": "build/icon.icns",
       "target": [
         {
           "target": "dmg",
