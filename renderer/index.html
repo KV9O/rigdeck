@@ -180,6 +180,11 @@
         <p id="fdvShowSay" role="status"></p>
       </div>
     </div>
+    <div id="psk">
+      <label class="check"><input type="checkbox" id="pskOn"><span>Report stations I hear to PSK Reporter</span><i id="pskLight"></i></label>
+      <p id="pskSay" role="status"></p>
+      <div id="pskCalls"></div>
+    </div>
     <div id="fdvList"></div>
     <p id="fdvMore"></p>
     <h3>Usual frequencies</h3>
@@ -293,9 +298,11 @@
     </fieldset>
     <fieldset><legend>Logging program</legend>
       <label class="check"><input type="checkbox" id="sLog"><span>Send each contact to my logging program</span></label>
-      <label>Address<input id="sLogHost" maxlength="200" spellcheck="false" autocomplete="off"></label>
+      <label>It runs on<select id="sLogWhere"><option value="here">This computer</option><option value="other">Another computer</option><option value="all">My whole network</option></select></label>
+      <label id="sLogAddr">Address<input id="sLogHost" maxlength="200" spellcheck="false" autocomplete="off"></label>
       <label>Port<input id="sLogPort" inputmode="numeric"></label>
-      <p>For programs that take contacts from WSJT-X, such as Log4OM. 127.0.0.1 is this computer.</p>
+      <p>For programs that take contacts from WSJT-X, such as Log4OM.</p>
+      <p id="sLogNote" hidden></p>
     </fieldset>
     <fieldset><legend>Transmit safety</legend>
       <label>Stop after<select id="sLimit" data-num><option value="1">1 minute</option><option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option></select></label>

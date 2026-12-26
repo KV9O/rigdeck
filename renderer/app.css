@@ -345,3 +345,8 @@ header button.call{background:none;border:0;padding:0}header button.call.ask{fon
 .link{background:none;padding:0;color:var(--sea);font:inherit;text-decoration:underline;text-underline-offset:2px}.link:hover{color:var(--ink);background:none}
 @media(prefers-reduced-motion:no-preference){.aboutTop .air circle,.aboutTop .air circle:nth-child(n){r:16px;opacity:0;animation:spread 3.6s linear infinite}.aboutTop .air circle:nth-child(2){animation-delay:1.2s}.aboutTop .air circle:nth-child(3){animation-delay:2.4s}}@keyframes spread{0%{transform:scale(.15);opacity:0}15%{opacity:.75}to{transform:scale(3.4);opacity:0}}
 #about{overflow:hidden auto}@media(max-height:760px){#about form{gap:10px;padding-bottom:14px}#about dl{gap:3px 16px;font-size:12px}.aboutTop{padding:10px 0 11px}.aboutTop svg{width:250px;height:84px}.aboutTop strong{font-size:31px}}
+
+/* PSK Reporter */
+#psk{border:1px solid var(--line);border-radius:8px;padding:10px;margin:0 0 12px;display:grid;gap:7px}#psk p{margin:0}#psk p:empty,#pskCalls:empty{display:none}#psk label span{flex:1}
+#pskLight{width:9px;height:9px;border-radius:50%;background:#4a4d4c;flex:none}#psk.live #pskLight{background:#5fd38a;box-shadow:0 0 7px #5fd38a99}#psk.wait #pskLight{background:#d9a441}#psk.live{border-color:#5fd38a66}#psk.live label span{color:#8fe3ae}
+#pskCalls{display:flex;flex-wrap:wrap;gap:5px;align-items:center}#pskCalls small{color:var(--dim)}#pskCalls span{padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--soft);font-size:12px}#pskCalls span.sent{border-color:#5fd38a66;color:#8fe3ae}

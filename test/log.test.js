@@ -1,6 +1,6 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), dgram = require('node:dgram');
-const { Log, clean, adif, packets, deliver, bandOf } = require('../src/log');
+const { Log, clean, adif, packets, deliver, bandOf, isGroup, pickCard } = require('../src/log');
 const T = Date.UTC(2026, 11, 24, 18, 30, 5);
 const base = { call: 'k0abc', grid: 'en34', freq: 14236000, mode: 'RADE', start: T, end: T + 600000, sent: '+12', rcvd: '-02', name: 'José', note: 'Nice signal', me: 'KV9O', myGrid: 'EN53' };
 const now = Date.now; test.before(() => { Date.now = () => T + 700000; }); test.after(() => { Date.now = now; });
@@ -43,4 +43,12 @@ test('delivery reaches a listener, and notices when nobody listens', async () =>
   assert.equal(await deliver(clean(base), '127.0.0.1', port, '1'), 'sent'); assert.equal(got.length, 3);
   await new Promise((r) => s.close(r)); assert.equal(await deliver(clean(base), '127.0.0.1', port, '1'), 'nobody');
   assert.equal(await deliver(clean(base), 'no such host', port, '1'), 'failed');
+});
+test('multicast uses one real network card, and reaches a listener once', async (t) => {
+  for (const h of ['224.0.0.1', '239.255.0.1']) assert.ok(isGroup(h), h); for (const h of ['127.0.0.1', '192.168.1.224', '240.0.0.1', 'shack', '224.shack']) assert.ok(!isGroup(h), h);
+  const v4 = (address, internal = false) => [{ family: 'IPv4', address, internal }], cards = { lo0: v4('127.0.0.1', true), utun3: v4('10.8.0.2'), 'vEthernet (WSL)': v4('172.20.0.1'), en5: v4('169.254.3.4'), en0: v4('192.168.1.5'), en1: v4('192.168.1.6') };
+  assert.equal(pickCard(cards, '192.168.1.6'), '192.168.1.6'); assert.equal(pickCard(cards, '10.8.0.2'), '192.168.1.5'); assert.equal(pickCard({ lo0: cards.lo0 }, ''), undefined);
+  const card = pickCard(os.networkInterfaces(), ''); if (!card) return t.skip('no network');
+  const s = dgram.createSocket({ type: 'udp4', reuseAddr: true }), got = []; t.after(() => s.close()); s.on('message', (m) => got.push(m)); await new Promise((r) => s.bind(0, r)); s.addMembership('239.255.77.88');
+  assert.equal(await deliver(clean(base), '239.255.77.88', s.address().port, '1'), 'sent'); assert.equal(got.length, 3);
 });

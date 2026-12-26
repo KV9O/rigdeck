@@ -1284,15 +1284,28 @@ function paintSpots() {
   $('fdvSpots').replaceChildren(...[14.236, v === 1 ? 7.177 : 7.174, v === 1 ? 3.803 : 3.8, 18.118, 21.313, 28.33].map((f) => el('button', { type: 'button', textContent: f.toFixed(3), onclick: () => R.call('tuneTo', Math.round(f * 1e6), v) })));
 }
 paintSpots();
+let psk = { on: false, failed: false, waiting: [], sent: [] };
 // Showing this station on the public list is the operator's choice, and off to begin with.
 function paintShow() {
-  paintMe();
+  paintMe(); paintPsk();
   $('fdvShow').checked = cfg.fdvShow; if (document.activeElement !== $('fdvGrid')) $('fdvGrid').value = cfg.grid;
   $('fdvGridRow').hidden = $('fdvNoteRow').hidden = !cfg.fdvShow; if (document.activeElement !== $('fdvNote')) $('fdvNote').value = cfg.fdvNote;
   const live = fdv.listed, ok = /^(?:[A-Z0-9]+\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?$/.test(cfg.call || '');
   $('fdvShowSay').textContent = !cfg.fdvShow ? 'Off: RigDeck only looks at the list. On: anyone can see your call sign, grid square, message, frequency, RigDeck version and system, when you transmit, and how well you hear others.'
     : !ok ? 'Type your call sign in Settings first.' : !cfg.grid ? 'Type your grid square, such as EN53.' : S.simulated ? 'A simulated radio is never shown.' : live ? `Shown as ${cfg.call} in ${cfg.grid}, with RigDeck ${h.version}.` : D.rade ? 'Connecting\u2026' : `You will be shown as ${cfg.call} while RADE is on.`;
 }
+// PSK Reporter: green while it is on and able to send, with the calls that are waiting or were sent.
+function paintPsk() {
+  const ok = /^(?:[A-Z0-9]+\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?$/.test(cfg.call || '') && !!cfg.grid, on = cfg.psk && ok && psk.on;
+  $('pskOn').checked = cfg.psk; $('psk').className = !cfg.psk ? '' : on && !psk.failed ? 'live' : 'wait';
+  $('pskSay').textContent = !cfg.psk ? 'Off. On: anyone can see your call sign, grid square and the FreeDV stations your radio hears.'
+    : !ok ? 'Type your call sign and grid square in Settings first.' : S.simulated ? 'The practice radio is never reported.' : !on ? 'Starts when your radio is connected.'
+    : psk.failed ? 'Could not reach PSK Reporter. RigDeck will try again.' : !psk.waiting.length && !psk.sent.length ? 'On. Stations are reported when RADE reads their call sign.' : '';
+  const chip = (s, sent) => el('span', { className: sent ? 'sent' : '', textContent: s.call, title: `${(s.freq / 1e6).toFixed(3)} MHz, ${db(s.snr)} dB. ${sent ? `Sent ${new Date(s.sentAt).toISOString().slice(11, 16)} UTC` : 'Waiting. PSK Reporter takes one message every five minutes.'}` });
+  $('pskCalls').replaceChildren(...(on ? [...(psk.waiting.length ? [el('small', { textContent: 'Next' }), ...psk.waiting.slice(-6).reverse().map((s) => chip(s, false))] : []), ...(psk.sent.length ? [el('small', { textContent: 'Sent' }), ...psk.sent.slice(0, 6).map((s) => chip(s, true))] : [])] : []));
+}
+R.onPsk((i) => { psk = i; paintPsk(); }); track($('psk'), ['link', 'simulated'], () => paintPsk());
+$('pskOn').onchange = async (e) => { cfg = await R.call('save', { psk: e.target.checked }); paintPsk(); };
 $('fdvShow').onchange = async (e) => { cfg = await R.call('save', { fdvShow: e.target.checked }); paintShow(); paintMap(); if (cfg.fdvShow && !cfg.grid) $('fdvGrid').focus(); };
 $('fdvGrid').onchange = async (e) => { const v = e.target.value.trim().toUpperCase(); if (v && !/^[A-R]{2}\d\d([A-X]{2})?$/.test(v)) return notice('A grid square looks like EN53 or EN53AB.'); cfg = await R.call('save', { grid: v }); paintShow(); paintMap(); };
 $('fdvNote').onchange = $('mapNote').onchange = (e) => saveNote(e.target.value);
@@ -1448,8 +1461,17 @@ function fillLog(call) {
 }
 const sayLog = (t, bad) => { $('lSay').textContent = t; $('lSay').classList.toggle('bad', !!bad); };
 function openLog(call) { if (document.querySelector('dialog[open]')) return; fillLog(typeof call === 'string' ? call : ''); paintLog(); $('logbook').showModal(); $('lCall').focus(); }
+// Where the logging program runs is read from its address: this computer, one other, or a multicast address for all of them.
+const logWhere = (h) => (/^(127\.|localhost$|::1$)/i.test(h) ? 'here' : /^2(2[4-9]|3\d)(\.\d{1,3}){3}$/.test(h) ? 'all' : 'other');
+function paintLogWhere(pick) {
+  const w = $('sLogWhere').value, h = $('sLogHost');
+  if (pick && logWhere(h.value.trim()) !== w) h.value = w === 'here' ? '127.0.0.1' : w === 'all' ? '224.0.0.1' : '';
+  $('sLogAddr').hidden = w === 'here'; h.placeholder = w === 'other' ? 'such as 192.168.1.20' : '';
+  $('sLogNote').hidden = w === 'here'; $('sLogNote').textContent = w === 'all' ? 'In the logging program, turn on multicast and give it this same address and port. Everyone on your network can receive these contacts.' : 'Type the address of the computer that runs your logging program.';
+}
+$('sLogWhere').onchange = () => paintLogWhere(true);
 const STATE = { sent: ['Sent', 'Sent to your logging program. It does not confirm what it receives.'], nobody: ['Not sent', 'No logging program was listening at that address.'], failed: ['Not sent', 'The address in Settings could not be reached.'], off: ['Kept here', 'Sending to a logging program is off in Settings.'] };
-const told = (call, state) => (state === 'sent' ? [`${call} is logged and sent to your logging program.`] : state === 'off' ? [`${call} is logged.`] : [`${call} is saved here, but ${state === 'nobody' ? 'no logging program was listening' : 'your logging program could not be reached'}. Start it, then press Send.`, true]);
+const told = (call, state) => (state === 'sent' ? [logWhere(cfg.logHost) === 'all' ? `${call} is logged and sent to your network.` : `${call} is logged and sent to your logging program.`] : state === 'off' ? [`${call} is logged.`] : [`${call} is saved here, but ${state === 'nobody' ? 'no logging program was listening' : logWhere(cfg.logHost) === 'all' ? 'it could not be sent to your network' : 'your logging program could not be reached'}. ${logWhere(cfg.logHost) === 'all' ? `Check the network${onMac ? ', and that RigDeck is on under Privacy & Security, Local Network' : ''}` : 'Start it'}, then press Send.`, true]);
 function paintLog() {
   $('lHead').textContent = contacts.length ? `Logged with RigDeck: ${contacts.length}` : 'Logged with RigDeck'; $('lExport').hidden = !contacts.length;
   $('lList').replaceChildren(...(contacts.length ? [...contacts].sort((a, b) => b.start - a.start).slice(0, 200).map((c) => {
@@ -1486,7 +1508,7 @@ $('openSettings').onclick = () => {
   document.querySelectorAll('#settings [data-7700]').forEach((n) => { n.hidden = (online() ? M : picked()).id !== 'ic7700'; });
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
-  $('sCall').value = cfg.call; $('sGrid').value = cfg.grid; $('sLog').checked = cfg.logSend; $('sLogHost').value = cfg.logHost; $('sLogPort').value = cfg.logPort;
+  $('sCall').value = cfg.call; $('sGrid').value = cfg.grid; $('sLog').checked = cfg.logSend; $('sLogHost').value = cfg.logHost; $('sLogWhere').value = logWhere(cfg.logHost); paintLogWhere(); $('sLogPort').value = cfg.logPort;
   $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; $('sWork').value = cfg.capWork; $('sStrict').value = cfg.capStrict; paintCard(); $('capDrop').hidden = !cap.ready;
   $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
   if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
@@ -1495,8 +1517,9 @@ $('openSettings').onclick = () => {
 $('settings').onclose = async () => {
   if ($('settings').returnValue !== 'save') return;
   const old = cfg;
-  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), grid: $('sGrid').value.trim().toUpperCase(), logSend: $('sLog').checked, logHost: $('sLogHost').value.trim(), logPort: num('sLogPort'), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
+  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), grid: $('sGrid').value.trim().toUpperCase(), logSend: $('sLog').checked, logHost: $('sLogWhere').value === 'here' && logWhere($('sLogHost').value.trim()) !== 'here' ? '127.0.0.1' : $('sLogHost').value.trim(), logPort: num('sLogPort'), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
   if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
+  if (cfg.logHost !== $('sLogHost').value.trim()) notice('That logging program address was not saved. It looks like 192.168.1.20.');
   if ($('sGrid').value.trim() && cfg.grid !== $('sGrid').value.trim().toUpperCase()) notice('A grid square looks like EN53 or EN53AB.');
   paintShow(); paintMap();
   if (old.speaker !== cfg.speaker) out?.setSinkId(cfg.speaker).catch(() => notice('Could not switch to that speaker.'));

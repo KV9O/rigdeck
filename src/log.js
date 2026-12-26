@@ -1,7 +1,7 @@
 'use strict';
 // Contacts: kept here in a simple list, and handed to the operator's own logging program the way WSJT-X does it.
 // This only feeds a logging program. Awards, QSL cards and online logs are that program's work.
-const fs = require('node:fs'), path = require('node:path'), dgram = require('node:dgram');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), dgram = require('node:dgram');
 const { randomUUID } = require('node:crypto');
 const { goodCall } = require('./freedv');
 
@@ -48,18 +48,37 @@ function packets(c, version) {
     packet(12, s('\n' + adif([c], version)))
   ];
 }
+// Multicast addresses reach every computer on the network that listens for them.
+const isGroup = (host) => /^2(2[4-9]|3\d)(\.\d{1,3}){3}$/.test(host);
+const VIRTUAL = /tun|tap|vethernet|virtual|vmware|vmnet|vbox|docker|bridge|awdl|llw|wsl|loopback|tailscale|zerotier|wireguard|ppp/i;
+// The address of the real network card to send from: the one that leads out if it is real, or else the first real one.
+// Only one is used, because a logging program that hears two cards would log the contact twice.
+function pickCard(cards, route) {
+  const real = Object.entries(cards).flatMap(([name, l]) => (VIRTUAL.test(name) ? [] : l.filter((a) => (a.family === 'IPv4' || a.family === 4) && !a.internal && !a.address.startsWith('169.254.')).map((a) => a.address)));
+  return real.includes(route) ? route : real[0];
+}
+// Connecting a UDP socket sends nothing. It only shows which card the system would use.
+const routeOut = () => new Promise((done) => {
+  const s = dgram.createSocket('udp4'), end = (a) => { try { s.close(); } catch { /* already closed */ } done(a); };
+  s.on('error', () => end(''));
+  s.connect(9, '192.0.2.1', (e) => { if (e) return end(''); let a = ''; try { a = s.address().address; } catch { /* no route */ } end(a); });
+});
 // These messages are never answered. All that can be learned is that nothing listens at the address.
-function deliver(c, host, port, version, wait = 400) {
+async function deliver(c, host, port, version, wait = 400) {
+  const group = isGroup(host), card = group && pickCard(os.networkInterfaces(), await routeOut());
+  if (group && !card) return 'failed';       // no network
   return new Promise((done) => {
     const six = host.includes(':'), sock = dgram.createSocket(six ? 'udp6' : 'udp4'); let timer = null, over = false;
     const end = (r) => { if (over) return; over = true; clearTimeout(timer); try { sock.close(); } catch { /* already closed */ } done(r); };
     sock.on('error', (e) => end(/REFUSED|RESET/.test(e.code) ? 'nobody' : 'failed'));
     timer = setTimeout(() => end('failed'), 5000);
-    sock.connect(port, host, (e) => {
-      if (e) return end('failed');
-      for (const p of packets(c, version)) sock.send(p, (err) => { if (err) end(/REFUSED|RESET/.test(err.code) ? 'nobody' : 'failed'); });
+    const go = (...to) => {
+      for (const p of packets(c, version)) sock.send(p, ...to, (err) => { if (err) end(/REFUSED|RESET/.test(err.code) ? 'nobody' : 'failed'); });
       clearTimeout(timer); timer = setTimeout(() => end('sent'), wait);
-    });
+    };
+    // Kept to the local network, and heard on this computer too.
+    if (group) sock.bind(0, () => { try { sock.setMulticastInterface(card); sock.setMulticastTTL(1); sock.setMulticastLoopback(true); go(port, host); } catch { end('failed'); } });
+    else sock.connect(port, host, (e) => (e ? end('failed') : go()));
   });
 }
 
@@ -77,4 +96,4 @@ class Log {
   remove(id) { this.write(this.list.filter((c) => c.id !== id)); }
   get(id) { return this.list.find((c) => c.id === id); }
 }
-module.exports = { Log, clean, adif, packets, deliver, bandOf };
+module.exports = { Log, clean, adif, packets, deliver, bandOf, isGroup, pickCard };

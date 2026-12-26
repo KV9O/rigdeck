@@ -5,6 +5,8 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 ## Next version (not released yet)
 
 - **A new app icon:** the red tower from the opening screen and the map.
+- **Log to another computer.** Contacts can go to your whole network by multicast, as WSJT-X does, so a logging program on any computer there can pick them up. Choose it in Settings, **Logging program**.
+- **PSK Reporter.** Tick **Report stations I hear to PSK Reporter** on the FreeDV page. A green light shows it is on, with the call signs that are waiting and those sent. It is off until you turn it on.
 
 ## [0.10.13](https://github.com/KV9O/rigdeck/releases/tag/v0.10.13) (December 24, 2026)
 

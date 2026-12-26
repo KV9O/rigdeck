@@ -17,6 +17,7 @@ const { simUsb } = require('./sim/usb');
 const { Settings } = require('./settings');
 const { Recorder } = require('./diag');
 const { Stations, goodCall, base } = require('./freedv');
+const { Psk } = require('./psk');
 const { Cw } = require('./cw/cw');
 const { Captions } = require('./speech/captions');
 const { ModelStore, SECOND, LANGUAGE } = require('./speech/model');
@@ -33,6 +34,7 @@ const tci = new TciServer(rig);
 const diag = new Recorder(rig);
 const dsp = new Dsp();
 const stations = new Stations({ isOnline: () => net.isOnline() });
+const psk = new Psk();
 const cw = new Cw();
 const captions = new Captions((file) => utilityProcess.fork(file, [], { serviceName: 'RigDeck captions' }));
 let speech, second, fetching = null, capFreq = 0, capFails = 0;
@@ -93,11 +95,12 @@ dsp.on('voice', (f) => { if (!dsp.active) return; owed -= f.length; send('voice'
 dsp.on('air', (f) => { if (over?.rade && pacerFor === 'app') pacer.push(f); });
 dsp.on('stats', (s) => { if (!rade) return; if (s.sync) { radeSeen = s; if (!rig.state.ptt) stations.heard('', s.snr); } send('stats', { ...s, sending: !!over?.rade, queue: pacerFor === 'app' ? pacer.left / rig.state.txRate : 0 }); });
 // `on`: a station starts, or its over has ended.
-dsp.on('over', (on) => { if (rade && hearing()) captions.signal({ on }); });
+let overAt = 0;
+dsp.on('over', (on) => { if (on) overAt = Date.now(); if (rade && hearing()) captions.signal({ on }); });
 // Another station's call sign, read from inside its signal.
 dsp.on('heard', ({ call, snr }) => {
   if (!rade || rig.state.ptt || !goodCall(call) || base(call) === base(settings.data.call)) return;
-  stations.heard(call, snr); send('heard', { call, snr }); if (hearing()) captions.signal({ call: base(call) });
+  stations.heard(call, snr); psk.add({ call, snr, freq: freqNow(), mode: 'FREEDV', at: Date.now() - overAt < 600000 ? overAt : Date.now() }); send('heard', { call, snr }); if (hearing()) captions.signal({ call: base(call) });
 });
 dsp.on('slow', () => {
   if (rade) return notice('This computer is falling behind, so RADE sound may break up. Close other programs.');
@@ -250,6 +253,7 @@ function planReport() {
   if (!settings) return;
   const s = rig.state, d = settings.data, on = d.fdvShow && rade && rig.online && !s.simulated && goodCall(d.call) && d.grid;
   const me = on ? { call: d.call, grid: d.grid, version: 'RigDeck ' + app.getVersion(), os: { darwin: 'macos', win32: 'windows' }[process.platform] || 'linux' } : null;
+  psk.use(d.psk && rig.online && !s.simulated && goodCall(d.call) && d.grid ? { call: d.call, grid: d.grid, software: 'RigDeck ' + app.getVersion() } : null);
   stations.report(me, on ? { freq: freqNow(), side: ['USB', 'LSB'].includes(modeNow()) ? modeNow() : '', mode: 'RADEV' + rade, tx: !!s.ptt && radeOut, note: d.fdvNote } : null, goodCall(d.call) ? { call: d.call, tx: !!s.ptt && radeOut } : null);
 }
 
@@ -380,6 +384,7 @@ rig.on('scope', (s) => send('scope', s));
 rig.on('notice', (t) => send('notice', t));
 let reach = '';
 stations.on('change', (s) => send('stations', s));
+psk.on('change', (s) => send('psk', s));
 tci.on('status', (s) => { reach = s.addresses.join(); send('tci', s); });
 // Changing Wi-Fi or plugging in a cable changes the address without telling us.
 setInterval(() => { const s = tci.status(); if (s.addresses.join() !== reach) { reach = s.addresses.join(); send('tci', s); } }, 5000).unref();
@@ -642,7 +647,7 @@ app.on('before-quit', (e) => {
   quitting = true;
   const live = !!rig.lan;
   endTape();
-  stations.close();
+  stations.close(); psk.use(null);
   cw.stop(); captions.stop(); captions.stopSecond(); fetching?.stop.abort(new Error('Stopped'));
   rig.disconnect();
   tci.stop();

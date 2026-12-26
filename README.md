@@ -135,7 +135,9 @@ Only if you turn on "List my station", RigDeck also sends that site your call si
 
 Captions are made on your computer. What you hear is not sent anywhere, and the text is kept only until you press Clear or quit. The description of each voice that RigDeck uses to color the captions stays in memory for that conversation only and is never saved. The one-time speech files come from huggingface.co and github.com, only when you press Download. With Translate on, the files for a language come from Mozilla the first time that language is heard, so Mozilla's site sees a request for that language, but nothing of what was said. Clicking a call sign opens QRZ.com in your browser, so that site sees which one you looked up.
 
-Contacts you log stay on your computer and go only to the logging program address in Settings, which is this computer unless you change it.
+Contacts you log stay on your computer and go only to the logging program address in Settings, which is this computer unless you change it. If you choose your whole network there, anyone on it can receive them.
+
+PSK Reporter is off until you turn it on. While it is on, RigDeck sends pskreporter.info your call sign, grid square and RigDeck version, and the call sign, frequency, signal level and time of each FreeDV station your radio hears. That site shows them to everyone.
 
 Your settings stay on your computer. Network passwords are stored encrypted by Windows or the Mac keychain, and only if you choose to remember them.
 
@@ -303,11 +305,15 @@ To transmit, turn on Microphone and press Transmit. Set the power so the ALC met
 
 RigDeck does not replace your logging program. It feeds it. Press **Log** at the top of the window, or Ctrl+L (Cmd+L on a Mac). The call sign, grid square, time, frequency, mode and signal reports are filled in as far as RigDeck knows them. Check them and press **Log contact**.
 
-The contact goes to your logging program the way WSJT-X sends it, so any program that takes contacts from WSJT-X should work. In that program, turn on its WSJT-X or UDP connection. RigDeck sends to port 2237 on this computer; to change that, open Settings, **Logging program**. RADE is logged as DIGITALVOICE with the submode FREEDV, as FreeDV does.
+The contact goes to your logging program the way WSJT-X sends it, so any program that takes contacts from WSJT-X should work. In that program, turn on its WSJT-X or UDP connection. RigDeck sends to port 2237 on this computer; to change that, open Settings, **Logging program**. If your logging program runs on another computer, choose **Another computer** and type its address, or choose **My whole network** to reach every computer at once by multicast. For multicast, turn it on in the logging program too, with the same address (224.0.0.1 unless you change it) and port. Everyone on your network can then receive the contacts. If one does not arrive, press **Send again**. RADE is logged as DIGITALVOICE with the submode FREEDV, as FreeDV does.
 
 RigDeck also keeps its own copy. If the logging program was closed, the contact waits in the list and **Send** delivers it later. These messages are never answered, so "Sent" means that something was listening, not that it saved the contact. **Save as a log file** makes an ADIF file that most logging programs can import. A check mark beside a station means you have logged it with RigDeck before.
 
-This has been tested with a stand-in for a logging program, not yet with a real one.
+This has been tested with a stand-in for a logging program, not yet with a real one or between two computers.
+
+### PSK Reporter
+
+On the FreeDV page, tick **Report stations I hear to PSK Reporter**. The light turns green, and the call signs appear as they are waiting and then sent. Only call signs that RADE reads from a signal your own radio receives are reported, never those from the internet list or the captions. PSK Reporter takes one message every five minutes, and a station is reported again only after an hour or on another band. It never answers, so "Sent" means that the message left your computer. This has not been tried with the real site yet.
 
 ## Record and play back
 
