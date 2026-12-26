@@ -2,7 +2,7 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
-## Next version (not released yet)
+## [0.10.14](https://github.com/KV9O/rigdeck/releases/tag/v0.10.14) (December 26, 2026)
 
 - **A new app icon:** the red tower from the opening screen and the map.
 - **Log to another computer.** Contacts can go to your whole network by multicast, as WSJT-X does, so a logging program on any computer there can pick them up. Choose it in Settings, **Logging program**.

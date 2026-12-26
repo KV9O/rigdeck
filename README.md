@@ -12,10 +12,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.10.13.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.13/RigDeck-Setup-0.10.13.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.13-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.13/RigDeck-0.10.13-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.10.13-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.13/RigDeck-0.10.13-x64.dmg) |
-| Source code | [RigDeck-0.10.13-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.13/RigDeck-0.10.13-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.10.14.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.14/RigDeck-Setup-0.10.14.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.14-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.14/RigDeck-0.10.14-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.10.14-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.14/RigDeck-0.10.14-x64.dmg) |
+| Source code | [RigDeck-0.10.14-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.14/RigDeck-0.10.14-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -88,9 +88,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.10.13.exe` |
-| Mac, Apple silicon | `RigDeck-0.10.13-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.10.13-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.10.14.exe` |
+| Mac, Apple silicon | `RigDeck-0.10.14-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.10.14-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -370,6 +370,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.13-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.14-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics.
