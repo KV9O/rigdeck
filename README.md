@@ -4,6 +4,8 @@
 
 **RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW reader, AI noise reduction and recording. See the [supported radios](#radios).
 
+**[Join RigDeck on Discord](https://discord.gg/pwpyKvhW4e)** for help, ideas, and finding someone to talk to on the air.
+
 KV9O
 
 ## Download the beta
@@ -107,6 +109,8 @@ Most of these radios have not been tested with RigDeck, so reports are valuable,
 4. Read the file. Then choose **Report a problem** in the same window and drag the file into the form, or send it to whoever gave you RigDeck.
 
 **Suggest a feature** opens a form for ideas. Both forms open on GitHub in your browser, with your RigDeck version, radio model and system filled in. You need a GitHub account that can see RigDeck, and nothing is sent until you submit the form.
+
+**Questions, or just want to talk it over?** Ask on [Discord](https://discord.gg/pwpyKvhW4e). Use the forms above for problems and features, so they don't get lost in chat.
 
 The report lists every command, how the radio answered, the raw meter readings and the recent conversation with the radio. It leaves out your password, call sign, network addresses, port name and typed CW. RigDeck never sends it anywhere. What you type in the box is saved as you wrote it.
 
