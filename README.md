@@ -72,6 +72,8 @@ The radio menu marks these too. RigDeck asks you to accept a short warning the f
 
 **Only the IC-7700, the IC-705 by Wi-Fi and the FLEX-6000 series have been used for real. Transmitting has been tested on the IC-7700 and the FLEX-6000 series.** Every other radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
 
+**Have one of the "Not yet" radios?** Tell us how it goes in the **radio-testing** room on [Discord](https://discord.gg/pwpyKvhW4e), even if everything works. That is how a radio gets marked as tested here.
+
 ## No warranty, no liability
 
 RigDeck is provided "as is", without warranty of any kind, and you use it at your own risk. To the extent permitted by law, the authors are not liable for any damage or loss from using it, including damage to equipment and unintended transmissions. The licensed operator is responsible for the station at all times. The full wording is in `NOTICE.txt` and `LICENSE`.
