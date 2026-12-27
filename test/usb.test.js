@@ -67,6 +67,27 @@ for (const m of LIST.filter((x) => x.link === 'usb' && x.family !== 'plain')) te
   assert.ok(heard > 24000, 'audio');
 });
 
+for (const [id, cmd] of [['ft710', 'AC003'], ['ftdx10', 'AC002']]) test(`${id}: Tune antenna starts the tuner`, async (t) => {
+  const { sim, st } = await plug(t, id);
+  st.set('tuner', 2);
+  await until(() => sim.log.includes(cmd), cmd);
+  assert.equal(st.state.tuner, 2);
+  await until(() => st.state.tuner === 1, 'tuned');
+  assert.deepEqual(sim.log.filter((c) => /^AC\d/.test(c)), [cmd]);
+});
+
+for (const [times, say] of [[1, 0], [9, 1]]) test(`Tune antenna refused ${times === 1 ? 'once is tried again' : 'every time is said'}`, async (t) => {
+  const { sim, st } = await plug(t, 'ft710'), real = sim._yaesu.bind(sim), said = [];
+  let no = times; sim._yaesu = (c) => (c === 'AC003' && no-- > 0 ? false : real(c));
+  st.on('notice', (n) => said.push(n));
+  st.set('tuner', 2);
+  await until(() => sim.log.filter((c) => c === 'AC003').length === 2, 'second try');
+  assert.deepEqual(sim.log.filter((c) => /^AC\d/.test(c)), ['AC003', 'AC001', 'AC003']);
+  await sleep(500);
+  assert.equal(said.filter((n) => /refused to start its antenna tuner/.test(n)).length, say);
+  await until(() => st.state.tuner === 1, 'button back to normal', 2000);
+});
+
 test('the wrong radio, or none, is explained and nothing is keyed', async (t) => {
   const a = await plug(t, 'ftdx10', 'ft710');
   await until(() => a.st.state.link === 'failed', 'wrong radio');
@@ -224,7 +245,7 @@ test('the installer shows the same notice as the app', () => {
 
 test('only confirmed radios lose the untested mark, and accepted warnings are remembered', () => {
   const { LIST, profile } = require('../src/radio/models');
-  assert.deepEqual(LIST.filter((m) => m.tested).map((m) => [m.id, profile(m).tested]), [['ic7700', 'all'], ['ic705net', 'receive'], ['flex6000', 'all']]);
+  assert.deepEqual(LIST.filter((m) => m.tested).map((m) => [m.id, profile(m).tested]), [['ic7700', 'all'], ['ic705net', 'receive'], ['ft710', 'all'], ['flex6000', 'all']]);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-')), safe = { isEncryptionAvailable: () => false }, now = new Date().toISOString();
   const s = new Settings(dir, safe); assert.equal(s.data.agreed, ''); assert.equal(s.accepted, false); assert.deepEqual(s.data.understood, {});
   s.save({ agreed: now, understood: { ic7300: now, nosuch: now, ftdx10: 'yes' } });

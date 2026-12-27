@@ -311,7 +311,7 @@ header .stat,header .call{flex:none}header .link{flex:0 1 auto}
 #rmShut{position:absolute;right:10px;top:8px;width:26px;height:26px;color:var(--soft)}#rmShut:hover{color:var(--ink)}
 /* The log. */
 #logbook{width:min(680px,94vw)}#logbook form{display:grid;gap:14px}.logform{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 12px}.logform label{font-size:12px}.logform input,.logform select{width:100%;min-width:0}.logform .w2{grid-column:span 2}.logform .w6{grid-column:1/-1}#lCall,#lGrid{text-transform:uppercase}
-.loggo,.loghead{display:flex;align-items:center;gap:16px}.loggo p{flex:1;margin:0;font-size:12px;color:var(--sea)}.loghead{justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}.loghead h3{margin:0;padding:0;border:0;font-size:13px}
+.loggo,.loghead{display:flex;align-items:center;gap:16px}.loggo p{flex:1;margin:0;font-size:12px;color:var(--sea)}.loghead h3{flex:1}#gSay.bad{color:#e3c27a}#gAddr[hidden]{display:none}#logSetup select,#logSetup input{width:100%;min-width:0}.loghead{justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}.loghead h3{margin:0;padding:0;border:0;font-size:13px}
 #lList{max-height:min(210px,28vh);overflow:auto;font-size:12px;color:var(--soft);margin-top:-6px}#lList>div{display:grid;grid-template-columns:92px 122px minmax(0,1fr) 62px auto 58px;gap:10px;align-items:center;border-bottom:1px solid #ffffff0d}#lList b{color:var(--ink);font-weight:600}#lList em{font-style:normal}#lList .plain{font-size:12px;padding:5px 0;text-align:right}#lList p{margin:6px 0;color:var(--dim)}
 .worked{font-style:normal;font-weight:400;color:var(--sea);margin-left:6px}.mapcard .key{margin-top:4px}
 /* Who you are, in first setup and in the top bar. */

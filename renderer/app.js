@@ -321,14 +321,18 @@ function paintStats(s) {
 }
 R.onStats((s) => { if (!D.rade) return; whoIsOn(s); if (!document.hidden) paintStats(s); });
 
+// The radio's volume does not touch what it sends here. Left out for a sound interface, which may be fed from the speaker or headphone jack.
+const ownVolume = () => ['civ', 'yaesu', 'kenwood'].includes(M.family) && has('afGain');
 function buildPages() {
 mine = [];
+$('volume').parentElement.title = 'How loud RigDeck is on this computer.' + (ownVolume() ? ' You can turn the volume down on the radio itself and still hear it here.' : '');
+$('micOn').title = 'Talk with the microphone on this computer instead of the one on the radio. Turn this on, then press Transmit.' + (M.family === 'yaesu' ? ' On this radio, press Data first.' : '');
 $('tab-rx').replaceChildren(
   ...part('AI noise reduction', nrPick = choiceOf('AI filter', [['Off', 0], ['Standard', 1], ['Premium', 2]], () => cfg.nr, (v) => setNoise(v, cfg.nrStrength)),
     nrPickAm = choiceOf('AI filter', [['Off', 0], ['Voice', 1], ['Broadcast', 2]], amKind, (v) => setNoise(cfg.nr, cfg.nrStrength, v)), strengthControl(), nrHint),
   ...(amPart = part('AM sound', choiceOf('Steady volume', [['Off', 0], ['Gentle', 1], ['Strong', 2]], () => cfg.amLevel || 0, (v) => saveAm({ amLevel: v })), warmthControl(), amChart(),
     el('p', { textContent: 'Steady volume evens out fading. Warmth adds fuller bass and a little width. Only what you hear changes.' }))),
-  ...part('Receiver', opts('sdrSound', 'SDR sound'), knob('afGain', M.family === 'flex' ? 'SDR volume' : 'AF gain'), knob('rfGain', 'RF gain'), knob('agcT', 'AGC level'), pairOf('squelch', 'Squelch', 'sql'),
+  ...part('Receiver', opts('sdrSound', 'SDR sound'), knob('afGain', M.family === 'flex' ? 'SDR volume' : 'AF gain'), ownVolume() && el('p', { id: 'afTip', textContent: 'AF gain is the volume on the radio itself. You hear the radio through this computer, so you can turn it down. RigDeck keeps playing.' }), knob('rfGain', 'RF gain'), knob('agcT', 'AGC level'), pairOf('squelch', 'Squelch', 'sql'),
     opts('preamp', 'Preamp'), opts('att', 'Attenuator'), opts('agc', 'AGC'), opts('ant', 'Antenna', null, (v) => rig('setAntenna', v, S.rxAnt))),
   ...part('Filter', has('pbtIn') && passband(), opts('filter', 'Filter', [['1', 1], ['2', 2], ['3', 3]], (v) => rig('setMode', mode(), v)),
     has('filterWidth') && widthControl(), knob('pbtIn', 'Inner PBT', signed), knob('pbtOut', 'Outer PBT', signed),
@@ -1496,7 +1500,12 @@ function fillLog(call) {
   $('lSave').disabled = !!(S.simulated && online());
 }
 const sayLog = (t, bad) => { $('lSay').textContent = t; $('lSay').classList.toggle('bad', !!bad); };
-function openLog(call) { if (document.querySelector('dialog[open]')) return; fillLog(typeof call === 'string' ? call : ''); paintLog(); $('logbook').showModal(); $('lCall').focus(); }
+function openLog(call) {
+  if (document.querySelector('dialog[open]')) return;
+  // The first time, ask where contacts should go. Someone whose contacts already arrive is not asked.
+  if (!cfg.logReady && !contacts.some((c) => c.state === 'sent')) return setUpLog(call);
+  fillLog(typeof call === 'string' ? call : ''); paintLog(); $('logbook').showModal(); $('lCall').focus();
+}
 // Where the logging program runs is read from its address: this computer, one other, or a multicast address for all of them.
 const logWhere = (h) => (/^(127\.|localhost$|::1$)/i.test(h) ? 'here' : /^2(2[4-9]|3\d)(\.\d{1,3}){3}$/.test(h) ? 'all' : 'other');
 function paintLogWhere(pick) {
@@ -1506,6 +1515,47 @@ function paintLogWhere(pick) {
   $('sLogNote').hidden = w === 'here'; $('sLogNote').textContent = w === 'all' ? 'In the logging program, turn on multicast and give it this same address and port. Everyone on your network can receive these contacts.' : 'Type the address of the computer that runs your logging program.';
 }
 $('sLogWhere').onchange = () => paintLogWhere(true);
+// The first-time setup, also reached from the log. Each program's steps come from its maker's or GridTracker's instructions.
+const LOGGERS = {
+  other: ['Another program', 'In your program, turn on its WSJT-X or UDP connection, with the port below. N1MM Logger+ expects to start WSJT-X itself, so it may not take contacts from RigDeck.'],
+  gt: ['GridTracker', 'In GridTracker, open Settings, General, and tick Receive UDP Messages. GridTracker can then pass contacts on to other logging programs.'],
+  l4: ['Log4OM', 'In Log4OM, add a UDP inbound connection for WSJT-X messages, with the port below.'],
+  ml: ['MacLoggerDX', 'In MacLoggerDX, open the Station preferences and tick WSJT-X.'],
+  n3: ['N3FJP', 'In N3FJP, open Settings, Application Program Interface, WSJT Interface. Tick Listen for WSJT, then press Configure to check the address and port.']
+};
+$('gProg').append(...['gt', 'l4', 'ml', 'n3', 'other'].map((k) => el('option', { value: k, textContent: LOGGERS[k][0] })));
+let logAfter = null;
+const sayG = (t, bad) => { $('gSay').textContent = t; $('gSay').classList.toggle('bad', !!bad); };
+function paintLogSetup(pick) {
+  const w = $('gWhere').value, h = $('gHost');
+  if (pick && logWhere(h.value.trim()) !== w) h.value = w === 'here' ? '127.0.0.1' : w === 'all' ? '224.0.0.1' : '';
+  $('gHow').textContent = LOGGERS[$('gProg').value][1]; $('gAddr').hidden = w === 'here'; h.placeholder = w === 'other' ? 'such as 192.168.1.20' : '';
+  $('gNote').hidden = w !== 'all'; $('gNote').textContent = 'Turn on multicast in the logging program too, with this same address and port. Everyone on your network can receive these contacts.'; sayG('');
+}
+function setUpLog(call) {
+  logAfter = typeof call === 'string' ? call : '';
+  $('gProg').value = 'other'; $('gHost').value = cfg.logHost; $('gWhere').value = logWhere(cfg.logHost); $('gPort').value = cfg.logPort; paintLogSetup(); $('logSetup').showModal(); $('gProg').focus();
+}
+// What was typed, or null after saying what is wrong with it.
+function logPlace() {
+  const host = $('gWhere').value === 'here' && logWhere($('gHost').value.trim()) !== 'here' ? '127.0.0.1' : $('gHost').value.trim(), port = +$('gPort').value;
+  if (!/^[A-Za-z0-9.:-]{1,200}$/.test(host)) return sayG('Type the address of that computer, such as 192.168.1.20.', true), null;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return sayG('A port is a number up to 65535. Most programs use 2237.', true), null;
+  return { host, port };
+}
+$('gProg').onchange = () => paintLogSetup(); $('gWhere').onchange = () => paintLogSetup(true); $('gHost').oninput = $('gPort').oninput = () => sayG('');
+$('gCheck').onclick = async () => {
+  const p = logPlace(); if (!p) return;
+  $('gCheck').disabled = true; sayG('Checking…'); const r = await R.call('checkLogger', p.host, p.port).catch(() => 'failed'), here = logWhere(p.host) === 'here'; $('gCheck').disabled = false;
+  if (r === 'nobody') sayG(`Nothing is listening on port ${p.port}${here ? '' : ' there'}. Start your logging program, turn on its connection, then check again.`, true);
+  else if (r === 'sent') sayG(here ? `A program is listening on port ${p.port}. Your first contact will show whether it takes them.` : 'Sent, but nothing can confirm it arrived. Log a contact and look for it there.');
+  else sayG('That address could not be reached. Check the address and your network.', true);
+};
+async function endLogSetup(p) { cfg = await R.call('save', { logReady: true, ...p }); $('logSetup').close(); openLog(logAfter); }
+$('gSave').onclick = () => { const p = logPlace(); if (p) endLogSetup({ logSend: true, logHost: p.host, logPort: p.port }); };
+$('gOnly').onclick = () => endLogSetup({ logSend: false });
+$('logSetup').querySelector('form').onsubmit = (e) => { e.preventDefault(); $('gSave').click(); };
+$('lSetup').onclick = () => { const call = $('lCall').value.trim().toUpperCase(); $('logbook').close(); setUpLog(call); };
 const STATE = { sent: ['Sent', 'Sent to your logging program. It does not confirm what it receives.'], nobody: ['Not sent', 'No logging program was listening at that address.'], failed: ['Not sent', 'The address in Settings could not be reached.'], off: ['Kept here', 'Sending to a logging program is off in Settings.'] };
 const told = (call, state) => (state === 'sent' ? [logWhere(cfg.logHost) === 'all' ? `${call} is logged and sent to your network.` : `${call} is logged and sent to your logging program.`] : state === 'off' ? [`${call} is logged.`] : [`${call} is saved here, but ${state === 'nobody' ? 'no logging program was listening' : logWhere(cfg.logHost) === 'all' ? 'it could not be sent to your network' : 'your logging program could not be reached'}. ${logWhere(cfg.logHost) === 'all' ? `Check the network${onMac ? ', and that RigDeck is on under Privacy & Security, Local Network' : ''}` : 'Start it'}, then press Send.`, true]);
 function paintLog() {
@@ -1514,7 +1564,7 @@ function paintLog() {
     const [t, tip] = STATE[c.state] || STATE.off, again = el('button', { type: 'button', className: 'plain', textContent: c.state === 'sent' ? 'Send again' : 'Send', onclick: async () => { again.disabled = true; const r = await R.call('sendContact', c.id); setContacts(r.list); sayLog(...told(c.call, r.state)); paintLog(); } });
     const drop = el('button', { type: 'button', className: 'plain', textContent: 'Remove', onclick: async () => { if (drop.textContent === 'Remove') { drop.textContent = 'Sure?'; drop.classList.add('bad'); setTimeout(() => { drop.textContent = 'Remove'; drop.classList.remove('bad'); }, 4000); return; } setContacts(await R.call('dropContact', c.id)); paintLog(); paintStations(); paintMap(); } });
     return el('div', {}, el('b', { textContent: c.call }), el('span', { textContent: `${utcText(c.start)}` }), el('span', { textContent: `${(c.freq / 1e6).toFixed(3)} ${c.mode}` }), el('em', { textContent: t, title: tip, className: c.state === 'nobody' || c.state === 'failed' ? 'bad' : '' }), again, drop);
-  }) : [el('p', { textContent: 'Nothing yet. Contacts you log are listed here and sent to your logging program.' })]));
+  }) : [el('p', { textContent: 'Nothing yet. Contacts you log are listed here' + (cfg.logSend ? ' and sent to your logging program.' : '.') })]));
 }
 $('openLog').onclick = () => openLog();
 $('lCall').onchange = () => { const v = $('lCall').value.trim().toUpperCase(); if (v) fillLog(v); };

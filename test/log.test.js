@@ -44,6 +44,11 @@ test('delivery reaches a listener, and notices when nobody listens', async () =>
   await new Promise((r) => s.close(r)); assert.equal(await deliver(clean(base), '127.0.0.1', port, '1'), 'nobody');
   assert.equal(await deliver(clean(base), 'no such host', port, '1'), 'failed');
 });
+test('checking the connection greets the program and never sends a contact', async (t) => {
+  const got = [], s = dgram.createSocket('udp4'); await new Promise((r) => s.bind(0, '127.0.0.1', r)); const { port } = s.address(); s.on('message', (b) => got.push(b.readUInt32BE(8)));
+  assert.equal(await deliver(null, '127.0.0.1', port, '1.0', 150), 'sent'); assert.deepEqual(got, [0]);
+  await new Promise((r) => s.close(r)); assert.equal(await deliver(null, '127.0.0.1', port, '1.0', 150), 'nobody');
+});
 test('multicast uses one real network card, and reaches a listener once', async (t) => {
   for (const h of ['224.0.0.1', '239.255.0.1']) assert.ok(isGroup(h), h); for (const h of ['127.0.0.1', '192.168.1.224', '240.0.0.1', 'shack', '224.shack']) assert.ok(!isGroup(h), h);
   const v4 = (address, internal = false) => [{ family: 'IPv4', address, internal }], cards = { lo0: v4('127.0.0.1', true), utun3: v4('10.8.0.2'), 'vEthernet (WSL)': v4('172.20.0.1'), en5: v4('169.254.3.4'), en0: v4('192.168.1.5'), en1: v4('192.168.1.6') };

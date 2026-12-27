@@ -16,7 +16,7 @@ const { clipped } = require('./dsp/clip');
 const { MicLevel } = require('./dsp/mic');
 const { SimRadio } = require('./sim/icom');
 const { simUsb } = require('./sim/usb');
-const { Settings, NOTICE } = require('./settings');
+const { Settings, NOTICE, CHECK } = require('./settings');
 const { Recorder } = require('./diag');
 const { Stations, goodCall, base } = require('./freedv');
 const { Psk } = require('./psk');
@@ -446,6 +446,7 @@ const api = {
     if (was === version && ['USB', 'LSB'].includes(modeNow()) && modeNow() !== sideNow(rade, theirFreq)) { await rig.setMode(sideNow(rade, theirFreq), 1); await rig.setData(1); }
   },
   // Contacts are kept here and handed to the operator's own logging program.
+  checkLogger: (host, port) => (CHECK.logHost(host) && CHECK.logPort(port) ? deliver(null, host, port, app.getVersion()) : 'failed'),
   contacts: () => contacts.list,
   async logContact(c) {
     if (rig.state.simulated) return { error: 'This is the practice radio, so there is no real contact to log.' };

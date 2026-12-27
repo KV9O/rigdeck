@@ -2,6 +2,14 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.22](https://github.com/KV9O/rigdeck/releases/tag/v0.10.22) (December 27, 2026)
+
+- **The FT-710 is tested on a real radio,** so it no longer shows a warning.
+- **Fixed: Tune antenna on the FT-710.** It now works on a real one.
+- **Says when a Yaesu or Kenwood refuses to tune.** RigDeck tries a second time, then tells you. Before, the button went back to normal without a word.
+- **Connect your logging program.** The first time you open the log, RigDeck asks which program you use, shows what to turn on in it, and can check the connection. Or keep your contacts in RigDeck only.
+- **Clearer about sound.** You hear the radio through your computer, so a tip under **AF gain** says that you can turn down the radio's own volume. Point at **Microphone** to see how to talk with the one on your computer.
+
 ## [0.10.21](https://github.com/KV9O/rigdeck/releases/tag/v0.10.21) (December 27, 2026)
 
 - **A more complete no-liability notice.** It now names injury and any other property, says that it covers faults in RigDeck too, and has a link to the full wording. You are asked to accept it once more.

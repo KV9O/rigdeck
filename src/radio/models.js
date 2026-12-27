@@ -117,6 +117,7 @@ const meter = (cmd, len) => ({ cmd, len, ro: 1, dec: Number });
 const speed = (cmd) => ({ cmd, len: 3, dec: (d) => (+d - 6) / 42 * 255, enc: (v) => Math.max(4, Math.min(60, Math.round(6 + v / 255 * 42))) });
 
 const YMODE = { 1: ['LSB', 0], 2: ['USB', 0], 3: ['CW', 0], 4: ['FM', 0], 5: ['AM', 0], 6: ['RTTY', 0], 7: ['CW-R', 0], 8: ['LSB', 1], 9: ['RTTY-R', 0], A: ['FM', 1], B: ['FM', 0], C: ['USB', 1], D: ['AM', 0], E: ['FM', 0], F: ['FM', 1] };
+// `tune` is the AC digit that starts the antenna tuner: 3 on the FT-710, 2 on the others.
 function yaesu(id, name, o) {
   const w = o.watts || 100;
   const cat = {
@@ -217,7 +218,7 @@ const LIST = [
   icom('ic9100', 'IC-9100', 0x7c, { baud: 19200, x25: false, ants: 2, bands: [...HF, ...up({ 2: 11, 70: 12, 23: 13 })], fmax: 1.32e9, params: without('vdMeter', 'idMeter', 'ritOffset', 'rit', 'xit', 'filterShape', 'twinPeak'), gauges: [G.alc(), G.swr(), G.comp(30, [0, 15, 30])], src: { off: x05(0x00, 0x56), data: x05(0x00, 0x57), level: x05(0x00, 0x54), usb: 3, opts: MIC4 } }),
   icom('ic9700', 'IC-9700', 0xa2, { dual: true, bands: up({ 2: 1, 70: 2, 23: 3 }), fmin: 144e6, fmax: 1.3e9, scope: s160, att: steps(0, 10), preamp: [['Off', 0], ['Int', 1], ['Ext', 2], ['Both', 3]], params: without('tuner', 'xit'), cal: { id: [[0, 0], [121, 10], [241, 20]] }, src: { off: x05(0x01, 0x15), data: x05(0x01, 0x16), level: x05(0x01, 0x13), usb: 3, opts: [['Mic', 0], ['ACC', 1], ['M+A', 2], ['USB', 3], ['M+U', 4], ['LAN', 5]] } }),
   yaesu('ft991', 'FT-991 / 991A', { ids: ['0570', '0670'], old: true, bands: [...HF, ...up({ 2: 15, 70: 16 })], fmax: 47e7, cal: { po: PO.ft991, swr: SWR.yaesuDefault } }),
-  yaesu('ft710', 'FT-710', { ids: ['0800'], stopBits: 1, psk: true, cal: { id: [[0, 0], [53, 5], [65, 6], [78, 7], [86, 8], [98, 9], [107, 10], [255, 26]] } }),
+  { ...yaesu('ft710', 'FT-710', { ids: ['0800'], stopBits: 1, psk: true, tune: 3, cal: { id: [[0, 0], [53, 5], [65, 6], [78, 7], [86, 8], [98, 9], [107, 10], [255, 26]] } }), tested: 'all' },
   yaesu('ftdx10', 'FTDX10', { ids: ['0761'], psk: true, cal: { s: S.yaesuDefault } }),
   yaesu('ftdx101d', 'FTDX101D', { ids: ['0681'], psk: true, temp: true, alc: 121, cal: { s: S.dx101, po: PO.dx101 } }),
   yaesu('ftdx101mp', 'FTDX101MP', { ids: ['0682'], psk: true, temp: true, alc: 121, watts: 200, cal: { s: S.dx101, po: PO.dx101mp } }),

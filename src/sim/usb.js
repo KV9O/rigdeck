@@ -89,7 +89,7 @@ class SimCat {
       if (!rest) return p.cmd + (p.ro ? String(this._read(k)).padStart(p.len, '0') : this.val[p.cmd]);
       if (p.ro || rest.length !== p.len || !/^\d+$/.test(rest)) return false;
       this.val[p.cmd] = rest;
-      if (k === 'tuner' && p.dec(rest) === 2) setTimeout(() => { this.val[p.cmd] = p.enc(1); }, 900);
+      if (k === 'tuner' && rest === p.enc(2)) setTimeout(() => { this.val[p.cmd] = p.enc(1); }, 900);
       return true;
     }
     return false;

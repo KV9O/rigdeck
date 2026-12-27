@@ -208,8 +208,20 @@
     <label class="w6">Comment<input id="lNote" maxlength="200" autocomplete="off"></label>
   </div>
   <div class="loggo"><p id="lSay" role="status"></p><button value="cancel" class="plain">Close</button><button type="button" id="lSave" class="solid">Log contact</button></div>
-  <div class="loghead"><h3 id="lHead">Logged with RigDeck</h3><button type="button" id="lExport" class="plain">Save as a log file</button></div>
+  <div class="loghead"><h3 id="lHead">Logged with RigDeck</h3><button type="button" id="lSetup" class="plain">Logging program</button><button type="button" id="lExport" class="plain">Save as a log file</button></div>
   <div id="lList"></div>
+</form></dialog>
+
+<dialog id="logSetup" class="warn" aria-labelledby="gHead"><form method="dialog">
+  <h2 id="gHead">Connect your logging program</h2>
+  <p>RigDeck can send each contact you log to the program you already use. It goes by UDP, the way WSJT-X sends its contacts.</p>
+  <label>Your logging program<select id="gProg"></select></label>
+  <p id="gHow"></p>
+  <label>It runs on<select id="gWhere"><option value="here">This computer</option><option value="other">Another computer</option><option value="all">My whole network</option></select></label>
+  <div class="pair"><label id="gAddr">Address<input id="gHost" maxlength="200" spellcheck="false" autocomplete="off"></label><label class="narrow">Port<input id="gPort" inputmode="numeric" maxlength="5"></label></div>
+  <p id="gNote" hidden></p>
+  <div class="loggo"><p id="gSay" role="status"></p><button type="button" id="gCheck" class="plain">Check connection</button></div>
+  <footer><button type="button" id="gOnly" class="plain">Keep contacts in RigDeck only</button><button type="button" id="gSave" class="solid">Save</button></footer>
 </form></dialog>
 
 <dialog id="report"><form method="dialog">

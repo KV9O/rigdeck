@@ -40,10 +40,12 @@ const u8 = (v) => Buffer.from([v]), u32 = (v) => { const b = Buffer.alloc(4); b.
 const str = (v) => { const b = Buffer.from(v, 'utf8'); return Buffer.concat([u32(b.length), b]); };
 const when = (t) => Buffer.concat([u64(Math.floor(t / 864e5) + 2440588), u32(t % 864e5), u8(1)]);      // Julian day, milliseconds, UTC
 const packet = (kind, ...parts) => Buffer.concat([u32(0xadbccbda), u32(2), u32(kind), str('RigDeck'), ...parts]);
+// Says that RigDeck is there, and nothing more. It never adds a contact.
+const hello = (version) => packet(0, u32(3), str(version || ''), str(''));
 function packets(c, version) {
   const s = (v) => str(v || '');
   return [
-    packet(0, u32(3), s(version), s('')),
+    hello(version),
     packet(5, when(c.end), s(c.call), s(c.grid), u64(c.freq), s(modeOf(c.mode)[0]), s(c.sent), s(c.rcvd), s(''), s(c.note), s(c.name), when(c.start), s(c.me), s(c.me), s(c.myGrid), s(''), s(''), s('')),
     packet(12, s('\n' + adif([c], version)))
   ];
@@ -64,6 +66,7 @@ const routeOut = () => new Promise((done) => {
   s.connect(9, '192.0.2.1', (e) => { if (e) return end(''); let a = ''; try { a = s.address().address; } catch { /* no route */ } end(a); });
 });
 // These messages are never answered. All that can be learned is that nothing listens at the address.
+// Without a contact, only the greeting goes out, to check the connection.
 async function deliver(c, host, port, version, wait = 400) {
   const group = isGroup(host), card = group && pickCard(os.networkInterfaces(), await routeOut());
   if (group && !card) return 'failed';       // no network
@@ -73,7 +76,7 @@ async function deliver(c, host, port, version, wait = 400) {
     sock.on('error', (e) => end(/REFUSED|RESET/.test(e.code) ? 'nobody' : 'failed'));
     timer = setTimeout(() => end('failed'), 5000);
     const go = (...to) => {
-      for (const p of packets(c, version)) sock.send(p, ...to, (err) => { if (err) end(/REFUSED|RESET/.test(err.code) ? 'nobody' : 'failed'); });
+      for (const p of c ? packets(c, version) : [hello(version)]) sock.send(p, ...to, (err) => { if (err) end(/REFUSED|RESET/.test(err.code) ? 'nobody' : 'failed'); });
       clearTimeout(timer); timer = setTimeout(() => end('sent'), wait);
     };
     // Kept to the local network, and heard on this computer too.

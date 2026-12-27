@@ -3,7 +3,7 @@
 // answered with the same letters; changes are not answered at all.
 const { Rig } = require('./rig');
 
-const REPLY_MS = 350, WRITE_MS = 25;
+const REPLY_MS = 350, WRITE_MS = 25, REFUSE_MS = 200;
 const ERR = new Set(['?', 'E', 'O', 'N']);
 
 class CatRig extends Rig {
@@ -25,16 +25,17 @@ class CatRig extends Rig {
     const job = this.inflight = this.queue.shift();
     this.emit('wire', '>', job.body, this);
     this.lan.sendCiv(Buffer.from(job.body, 'latin1'));
-    if (job.write) job.timer = setTimeout(() => this._finish({ ok: true }), WRITE_MS);
+    if (job.write) job.timer = setTimeout(() => this._finish({ ok: true }), job.wait || WRITE_MS);
     else job.timer = setTimeout(() => this._finish(null), REPLY_MS);
   }
   // A change. Nothing comes back, so it only has to wait its turn.
-  _write(cmd, key = null) {
+  // With `wait`, nothing else is sent for that long, so a refusal can only be about this.
+  _write(cmd, key = null, wait = 0) {
     const p = this._ask(cmd, 0, key);
     const job = this.queue.find((q) => q.promise === p) || this.inflight;
     if (job?.promise === p) {
-      job.write = true;
-      if (job === this.inflight) { clearTimeout(job.timer); job.timer = setTimeout(() => this._finish({ ok: true }), WRITE_MS); }
+      job.write = true; job.wait = wait;
+      if (job === this.inflight) { clearTimeout(job.timer); job.timer = setTimeout(() => this._finish({ ok: true }), wait || WRITE_MS); }
     }
     return p;
   }
@@ -50,7 +51,7 @@ class CatRig extends Rig {
   _message(m) {
     const job = this.inflight;
     this.emit('wire', '<', m + ';', this);
-    if (ERR.has(m)) { if (job && !job.write) this._finish({ ok: false }); return; }
+    if (ERR.has(m)) { if (job && (!job.write || job.wait)) this._finish({ ok: false }); return; }
     this._parse(m);
     if (job && !job.write && m.startsWith(job.body.slice(0, -1))) this._finish({ ok: true, body: m });
   }
@@ -191,8 +192,17 @@ class CatRig extends Rig {
     const d = String(c.enc(value)).padStart(c.len, '0');
     this._hold(key);
     this.patch({ [key]: c.dec(d) });
-    if (key === 'tuner' && value === 2) setTimeout(() => this.read('tuner', 1), 1500);
+    if (key === 'tuner' && value === 2) return this._tune(c);
     return this._write(c.cmd + d + ';', 'set:' + key);
+  }
+  // A radio can refuse to tune. Switch its tuner on and ask once more, then say so.
+  async _tune(c) {
+    const go = () => this._write(c.cmd + c.enc(2) + ';', 'set:tuner', REFUSE_MS);
+    let r = await go();
+    if (r && !r.ok && this.online) { await this._write(c.cmd + c.enc(1) + ';', 'set:tuner', REFUSE_MS); if (this.online) r = await go(); }
+    if (!this.online) return;
+    if (r && !r.ok) { this.emit('notice', `The ${this.model.name} refused to start its antenna tuner.`); this.recent.delete('tuner'); return this.read('tuner', 1); }
+    setTimeout(() => this.read('tuner', 1), 1500);
   }
   _setSplit(on) {
     const md = this.model, v = this.state.vfo;

@@ -13,6 +13,7 @@ const DEFAULTS = {
   cwRead: true, cwAuto: false,  // read Morse in CW mode; match the other station's speed
   capOn: false, capSize: 22, capFun: true, capVoices: true, capSmart: true, capTranslate: false, capCard: false, capWork: 2, capStrict: 0,   // live captions: on, letter size, radio mishaps for swear words
   logSend: true, logHost: '127.0.0.1', logPort: 2237,     // hand each logged contact to a logging program
+  logReady: false,                           // the first-time log setup has been answered
   handFreq: 14236000, handMode: 'USB',       // where a radio that is tuned by hand was left
   fdvShow: false, grid: '', fdvNote: '',     // show this station on FreeDV Reporter, with a message
   fdvMap: true,                              // the map opens with RADE and the FreeDV page
@@ -144,4 +145,4 @@ class Settings {
   get accepted() { return !!this.data.agreed && this.data.agreedTo >= NOTICE; }
   forUi() { return { ...this.data, accepted: this.accepted, profile: this.chosen, profiles: this.profiles.map(({ secret, ...p }) => ({ ...p, hasPassword: !!secret })), hasPassword: !!this.profile?.secret }; }
 }
-module.exports = { Settings, NOTICE };
+module.exports = { Settings, NOTICE, CHECK };

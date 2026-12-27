@@ -16,10 +16,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.10.21.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.21/RigDeck-Setup-0.10.21.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.21-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.21/RigDeck-0.10.21-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.10.21-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.21/RigDeck-0.10.21-x64.dmg) |
-| Source code | [RigDeck-0.10.21-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.21/RigDeck-0.10.21-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.10.22.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.22/RigDeck-Setup-0.10.22.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.22-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.22/RigDeck-0.10.22-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.10.22-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.22/RigDeck-0.10.22-x64.dmg) |
+| Source code | [RigDeck-0.10.22-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.22/RigDeck-0.10.22-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -66,7 +66,8 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 | Wi-Fi, Icom | IC-705 | Yes, receiving |
 | Network, Icom | IC-7300MK2, IC-7610, IC-7760, IC-7850 / 7851, IC-9700 | Not yet |
 | USB, Icom | IC-705, IC-7100, IC-7200, IC-7300, IC-7300MK2, IC-7600, IC-7610, IC-7760, IC-7850 / 7851, IC-9100, IC-9700 | Not yet |
-| USB, Yaesu | FT-991 / 991A, FT-710, FTDX10, FTDX101D, FTDX101MP | Not yet |
+| USB, Yaesu | FT-710 | Yes: receive, transmit and the antenna tuner |
+| USB, Yaesu | FT-991 / 991A, FTDX10, FTDX101D, FTDX101MP | Not yet |
 | USB, Kenwood | TS-590S, TS-590SG, TS-890S, TS-990S | Not yet |
 | Network, FlexRadio | FLEX-6000 series | Yes, receiving and transmitting |
 | Network, FlexRadio | FLEX-8000 series, Aurora | Not yet |
@@ -74,7 +75,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 
 The radio menu marks these too. RigDeck asks you to accept a short warning the first time you connect to an untested radio.
 
-**Only the IC-7700, the IC-705 by Wi-Fi and the FLEX-6000 series have been used for real. Transmitting has been tested on the IC-7700 and the FLEX-6000 series.** Every other radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
+**Only the IC-7700, the IC-705 by Wi-Fi, the FT-710 and the FLEX-6000 series have been used for real. Transmitting has been tested on the IC-7700, the FT-710 and the FLEX-6000 series.** Every other radio has been tested only against a simulator built from the same published command lists, so a mistake in those lists would not have shown up. Do the first-session checks before relying on it.
 
 **Have one of the "Not yet" radios?** Tell us how it goes in the **radio-testing** room on [Discord](https://discord.gg/pwpyKvhW4e), even if everything works. That is how a radio gets marked as tested here.
 
@@ -92,9 +93,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.10.21.exe` |
-| Mac, Apple silicon | `RigDeck-0.10.21-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.10.21-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.10.22.exe` |
+| Mac, Apple silicon | `RigDeck-0.10.22-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.10.22-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -309,7 +310,9 @@ To transmit, turn on Microphone and press Transmit. Two levels are under **Trans
 
 RigDeck does not replace your logging program. It feeds it. Press **Log** at the top of the window, or Ctrl+L (Cmd+L on a Mac). The call sign, grid square, time, frequency, mode and signal reports are filled in as far as RigDeck knows them. Check them and press **Log contact**.
 
-The contact goes to your logging program the way WSJT-X sends it, so any program that takes contacts from WSJT-X should work. In that program, turn on its WSJT-X or UDP connection. RigDeck sends to port 2237 on this computer; to change that, open Settings, **Logging program**. If your logging program runs on another computer, choose **Another computer** and type its address, or choose **My whole network** to reach every computer at once by multicast. For multicast, turn it on in the logging program too, with the same address (224.0.0.1 unless you change it) and port. Everyone on your network can then receive the contacts. If one does not arrive, press **Send again**. RADE is logged as DIGITALVOICE with the submode FREEDV, as FreeDV does.
+The first time you open the log, RigDeck asks which logging program you use, shows what to turn on in it, and can check the connection without sending a contact. To see that again, press **Logging program** in the log.
+
+The contact goes to your logging program the way WSJT-X sends it, by UDP, so any program that takes contacts from WSJT-X should work. In that program, turn on its WSJT-X or UDP connection. RigDeck sends to port 2237 on this computer; to change that, open Settings, **Logging program**. If your logging program runs on another computer, choose **Another computer** and type its address, or choose **My whole network** to reach every computer at once by multicast. For multicast, turn it on in the logging program too, with the same address (224.0.0.1 unless you change it) and port. Everyone on your network can then receive the contacts. If one does not arrive, press **Send again**. RADE is logged as DIGITALVOICE with the submode FREEDV, as FreeDV does.
 
 RigDeck also keeps its own copy. If the logging program was closed, the contact waits in the list and **Send** delivers it later. These messages are never answered, so "Sent" means that something was listening, not that it saved the contact. **Save as a log file** makes an ADIF file that most logging programs can import. A check mark beside a station means you have logged it with RigDeck before.
 
@@ -374,6 +377,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.21-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.22-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW decoder from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics.
