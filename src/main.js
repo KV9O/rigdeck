@@ -12,6 +12,7 @@ const { Dsp } = require('./dsp/dsp');
 const { AM } = require('./dsp/engine');
 const { Log, adif, deliver } = require('./log');
 const { Tape, levels } = require('./tape');
+const { clipped } = require('./dsp/clip');
 const { MicLevel } = require('./dsp/mic');
 const { SimRadio } = require('./sim/icom');
 const { simUsb } = require('./sim/usb');
@@ -94,6 +95,9 @@ let said = '';
 let owed = 0;                 // received sound not yet heard as decoded speech
 dsp.on('voice', (f) => { if (!dsp.active) return; owed -= f.length; send('voice', f); if (rade && hearing()) captions.audio(f, rig.state.rxRate, true); if (!rig.state.ptt) keep(f, rig.state.rxRate); });
 // The FreeDV signal into the radio. RADE always sends at one level, however loud the voice is, so this alone sets the drive.
+// The clipping light: says so at most five times a second, and what is too loud.
+let clipSaid = 0;
+const tellClip = (from) => { const now = Date.now(); if (now - clipSaid < 200) return; clipSaid = now; send('clip', from); };
 const toRadio = (f) => { const g = 10 ** ((settings.data.levels[rig.model.id] || 0) / 20); return g === 1 ? f : f.map((v) => v * g); };
 dsp.on('air', (f) => { if (over?.rade && pacerFor === 'app') pacer.push(toRadio(f)); });
 dsp.on('stats', (s) => { if (!rade) return; if (s.sync) { radeSeen = s; if (!rig.state.ptt) stations.heard('', s.snr); } send('stats', { ...s, sending: !!over?.rade, queue: pacerFor === 'app' ? pacer.left / rig.state.txRate : 0 }); });
@@ -396,7 +400,7 @@ tci.on('blocked', () => notice('A TCI program tried to transmit. Turn on "TCI ca
 tci.on('frozen', () => notice('The TCI program stopped responding while transmitting, so the radio was put back to receive.'));
 tci.on('tx-audio-start', (id) => startAudio('tci:' + id));
 tci.on('tx-audio-stop', (id) => stopAudio('tci:' + id));
-tci.on('tx-audio', (f, id) => { if (pacerFor === 'tci:' + id) pacer.push(f); });
+tci.on('tx-audio', (f, id) => { if (pacerFor !== 'tci:' + id) return; if (rig.state.ptt && clipped(f)) tellClip('tci'); pacer.push(f); });
 
 let tciJob = Promise.resolve();      // one restart at a time
 const restartTci = () => (tciJob = tciJob.then(async () => {
@@ -606,6 +610,7 @@ ipcMain.on('mic', (e, chunk) => {
   const rate = chunk.length * 50;                       // the window always sends 20 ms
   if (over?.source === 'mic') {
     micLevel.set(settings.data.micAuto, settings.data.micGain);
+    if (clipped(chunk, 0.985, 2)) tellClip('mic'); else if (!settings.data.micAuto && clipped(chunk, 1, 3, 10 ** (settings.data.micGain / 20))) tellClip('gain');
     const f = micLevel.process(chunk); speak(f, rate);
     if (++micSaid % 10 === 0) send('mic-level', { gain: micLevel.now, peak: levels(f).peak });
   }

@@ -127,10 +127,21 @@ function levelControl(name, min, max, get, live, keep, tell) {
 function txLevels() {
   const hand = levelControl('Mic level', -20, 30, () => cfg.micGain, (v) => { cfg.micGain = v; }, (v) => ({ micGain: v })), auto = el('p'), gauge = M.gauges.some((x) => x.name === 'ALC') ? 'ALC' : M.gauges.some((x) => x.name === 'Level') ? 'Level' : '';
   mine.push(() => { hand.hidden = cfg.micAuto; auto.hidden = !cfg.micAuto; auto.textContent = micNow === null ? 'Brings your voice to the right level by itself.' : `Your voice is adjusted by ${dBs(micNow)}.`; });
-  return [choiceOf('Microphone', [['Automatic', true], ['By hand', false]], () => !!cfg.micAuto, async (v) => { cfg = await R.call('save', { micAuto: v }); micNow = null; paintDsp(); }), hand, auto,
+  return [choiceOf('Microphone', [['Automatic', true], ['By hand', false]], () => !!cfg.micAuto, async (v) => { cfg = await R.call('save', { micAuto: v }); micNow = null; paintDsp(); }), hand, auto, el('p', { className: 'clipsay', hidden: true }),
     levelControl('FreeDV level', -30, 5, levelNow, (v) => { cfg.levels = { ...cfg.levels, [M.id]: v }; }, (v) => ({ level: v })),
     el('p', { textContent: 'How strongly the FreeDV signal drives the radio. ' + (gauge === 'ALC' ? 'While you transmit, lower it until ALC barely moves.' : gauge === 'Level' ? 'While you transmit, keep the Level meter below 0 dB.' : 'While you transmit, lower it until the ALC meter on the radio barely moves.') })];
 }
+// The clipping light is there while you transmit, and stays red for a moment so that it can be seen.
+const CLIP = { mic: "Your microphone is too loud. Turn it down in this computer's sound settings, or move back from it.", gain: 'Mic level is too high. Turn it down.', tci: 'The TCI program is too loud. Turn its transmit level down.' };
+let clipOff = 0, clipWhy = '';
+function showClip(from) {
+  clearTimeout(clipOff); clipWhy = CLIP[from] || ''; $('clip').classList.toggle('on', !!clipWhy);
+  $('clip').title = clipWhy || 'Transmit audio is not clipping'; $('clip').setAttribute('aria-label', clipWhy ? 'Clipping. ' + clipWhy : 'Clipping light');
+  for (const p of document.querySelectorAll('.clipsay')) { p.textContent = clipWhy; p.hidden = !clipWhy; }
+  if (clipWhy) clipOff = setTimeout(showClip, 2000);
+}
+R.onClip((from) => { if (S.ptt) showClip(from); });
+$('clip').onclick = () => document.querySelector('[data-tab=tx]').click();
 R.onMicLevel((m) => { const v = Math.round(m.gain); if (cfg.micAuto && v !== micNow) { micNow = v; paintDsp(); } });
 let nrPick, nrPickAm;      // the filter choice, and the one for AM
 // AM sound: steady volume through fading, and warmth. Both happen in the speaker, so only what you hear changes.
@@ -1215,7 +1226,7 @@ function paintStations() {
   paintShow();
   const live = fdv.state === 'live', n = fdv.list.length, soon = Math.max(0, Math.round((fdv.retryAt - Date.now()) / 1000)), old = !live && n ? ` This list is from ${ago(fdv.updated)}.` : '';
   const when = soon > 90 ? `in ${Math.round(soon / 60)} minutes` : soon > 2 ? `in ${soon} seconds` : 'now';
-  $('fdvSay').textContent = live ? (n ? 'Active frequencies first. Click one to go there, or its arrow to see who is on it.' : 'Nobody is listed with RADE right now.')
+  $('fdvSay').textContent = live ? (n ? 'Active frequencies first. Click a frequency to go there, or its stations to see who they are.' : 'Nobody is listed with RADE right now.')
     : fdv.state === 'offline' ? 'This computer is not connected to the internet. The list comes back by itself when it is, and everything else works without it.' + old
     : fdv.state === 'unreachable' ? `The FreeDV site is not answering. Trying again ${when}.` + old : 'Getting the list\u2026';
   paintMe();
@@ -1238,13 +1249,13 @@ function paintStations() {
     r.does = !withMe(s) ? 'Tune here' : s.rade !== D.rade ? `Switch to V${s.rade}` : from && to ? 'Show on map' : ''; last.dataset.does = r.does;
     r.b.disabled = r.does !== 'Show on map' && (!!S.ptt || s.freq < M.fmin || s.freq > M.fmax);
   }
-  // One heading for each frequency. Its stations stay hidden until the arrow is clicked.
+  // One heading for each frequency. Its stations stay hidden until their number is clicked.
   const me = baseCall(cfg.call), all = groupStations(fdv.list.filter((s) => !me || baseCall(s.call) !== me)), box = $('fdvList'), yours = all.find((g) => g.list.some(withMe));
   // Nothing may move or vanish under the pointer just before a click.
   const held = (box.matches(':hover') || box.contains(document.activeElement)) && box.children.length;
   const spare = new Set(fdvGroups), use = all.map((g) => { let e = [...spare].find((x) => Math.abs(x.g.freq - g.freq) <= NEAR_HZ); if (e) spare.delete(e); else if (held) return null; else fdvGroups.push(e = makeGroup()); e.g = g; return e; }).filter(Boolean);
   for (const e of use) {
-    const g = e.g, talk = g.list.filter((s) => s.tx).map((s) => s.call), rest = g.list.filter((s) => !s.tx).map((s) => s.call), [hz, n, now, who] = e.go.children;
+    const g = e.g, talk = g.list.filter((s) => s.tx).map((s) => s.call), rest = g.list.filter((s) => !s.tx).map((s) => s.call), [hz, now] = e.go.children, [n, who] = e.more.children;
     hz.textContent = mhz(g.freq); n.textContent = g.count === 1 ? '1 station' : `${g.count} stations`;
     now.textContent = talk.length === 1 ? `${talk[0]} talking` : g.talking ? `${g.talking} talking` : g === yours ? 'You are here' : g.last ? 'Active ' + ago(g.last) : 'Quiet'; now.dataset.does = g === yours ? '' : 'Tune here'; who.replaceChildren(...(talk.length ? [el('i', { textContent: talk.join(', ') }), rest.length ? ', ' : ''] : []), rest.join(', '));
     e.go.title = g === yours ? 'You are on this frequency' : 'Go to this frequency'; e.go.disabled = !!S.ptt || g.freq < M.fmin || g.freq > M.fmax;
@@ -1290,10 +1301,10 @@ let fdvGroups = [];
 // Moving bars behind the name of whoever is talking. Only drawn while they do.
 function voiceBars(n) { const w = el('div', { className: 'wave' }, ...Array.from({ length: n }, (_, i) => { const b = el('i'); b.style.cssText = `--h:${(0.35 + 0.65 * Math.abs(Math.sin(i * 2.4) * Math.cos(i * 0.9))).toFixed(2)};animation-duration:${520 + (i * 197) % 460}ms;animation-delay:-${(i * 331) % 900}ms`; return b; })); w.setAttribute('aria-hidden', 'true'); return w; }
 const mhz = (f) => (f / 1e6).toFixed(f % 1000 ? 4 : 3);
-const showGroup = (e, on) => { e.body.hidden = !on; e.go.children[3].hidden = on; e.more.setAttribute('aria-expanded', on); e.more.title = on ? 'Hide the stations' : 'Show the stations'; };
+const showGroup = (e, on) => { e.body.hidden = !on; e.more.children[1].hidden = on; e.more.setAttribute('aria-expanded', on); e.more.title = on ? 'Hide the stations' : 'Show the stations'; };
 function makeGroup() {
-  const e = { go: el('button', { type: 'button', className: 'grpgo' }, el('b'), el('span'), el('small'), el('em'), voiceBars(7)), more: el('button', { type: 'button', className: 'grpmore' }), body: el('div', { className: 'grprows' }) };
-  e.more.setAttribute('aria-label', 'Stations on this frequency'); e.div = el('div', { className: 'grp' }, el('div', { className: 'grphead' }, e.go, e.more), e.body);
+  const e = { go: el('button', { type: 'button', className: 'grpgo' }, el('b'), el('small'), voiceBars(7)), more: el('button', { type: 'button', className: 'grpmore' }, el('span'), el('em')), body: el('div', { className: 'grprows' }) };
+  e.div = el('div', { className: 'grp' }, el('div', { className: 'grphead' }, e.go, e.more), e.body);
   e.go.onclick = () => R.call('tuneTo', e.g.freq, e.g.rade);
   e.more.onclick = () => showGroup(e, e.body.hidden); showGroup(e, false);
   return e;

@@ -2,6 +2,11 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## Next version (not released yet)
+
+- **Clipping light.** While you transmit, **CLIP** next to ON AIR turns red if your microphone, Mic level or a TCI program is too loud. Point at it to see which, or click it for the levels.
+- **See who is on a frequency.** The number of stations is now a button under each frequency on the FreeDV page. Click it to open the list.
+
 ## [0.10.16](https://github.com/KV9O/rigdeck/releases/tag/v0.10.16) (December 26, 2026)
 
 - **FreeDV level.** A slider sets how strongly the FreeDV signal drives your radio, and each radio keeps its own setting. It is under **Transmit levels** on the FreeDV page, and on the Transmit page.
