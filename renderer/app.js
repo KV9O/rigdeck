@@ -1192,7 +1192,7 @@ function paintStations() {
   paintShow();
   const live = fdv.state === 'live', n = fdv.list.length, soon = Math.max(0, Math.round((fdv.retryAt - Date.now()) / 1000)), old = !live && n ? ` This list is from ${ago(fdv.updated)}.` : '';
   const when = soon > 90 ? `in ${Math.round(soon / 60)} minutes` : soon > 2 ? `in ${soon} seconds` : 'now';
-  $('fdvSay').textContent = live ? (n ? 'Active frequencies first. Click a tile to go there.' : 'Nobody is listed with RADE right now.')
+  $('fdvSay').textContent = live ? (n ? 'Active frequencies first. Click one to go there, or its arrow to see who is on it.' : 'Nobody is listed with RADE right now.')
     : fdv.state === 'offline' ? 'This computer is not connected to the internet. The list comes back by itself when it is, and everything else works without it.' + old
     : fdv.state === 'unreachable' ? `The FreeDV site is not answering. Trying again ${when}.` + old : 'Getting the list\u2026';
   paintMe();
@@ -1215,7 +1215,7 @@ function paintStations() {
     r.does = !withMe(s) ? 'Tune here' : s.rade !== D.rade ? `Switch to V${s.rade}` : from && to ? 'Show on map' : ''; last.dataset.does = r.does;
     r.b.disabled = r.does !== 'Show on map' && (!!S.ptt || s.freq < M.fmin || s.freq > M.fmax);
   }
-  // One heading for each frequency, with its stations under it. Yours is open, or else the first one.
+  // One heading for each frequency. Its stations stay hidden until the arrow is clicked.
   const me = baseCall(cfg.call), all = groupStations(fdv.list.filter((s) => !me || baseCall(s.call) !== me)), box = $('fdvList'), yours = all.find((g) => g.list.some(withMe));
   // Nothing may move or vanish under the pointer just before a click.
   const held = (box.matches(':hover') || box.contains(document.activeElement)) && box.children.length;
@@ -1226,8 +1226,6 @@ function paintStations() {
     now.textContent = talk.length === 1 ? `${talk[0]} talking` : g.talking ? `${g.talking} talking` : g === yours ? 'You are here' : g.last ? 'Active ' + ago(g.last) : 'Quiet'; now.dataset.does = g === yours ? '' : 'Tune here'; who.replaceChildren(...(talk.length ? [el('i', { textContent: talk.join(', ') }), rest.length ? ', ' : ''] : []), rest.join(', '));
     e.go.title = g === yours ? 'You are on this frequency' : 'Go to this frequency'; e.go.disabled = !!S.ptt || g.freq < M.fmin || g.freq > M.fmax;
     e.div.classList.toggle('here', g === yours); e.div.classList.toggle('tx', !!g.talking); e.div.classList.toggle('quiet', !g.active && g !== yours);
-    if (!held) { if (e.was !== (g === yours)) e.mine = null; e.was = g === yours; e.auto = yours ? g === yours : g === all[0]; }
-    showGroup(e);
     // The heading has the frequency, so a row shows how far away the station is, unless it is a little off.
     for (const s of g.list) { const r = fdvRows.get(s.id); r.b.children[1].textContent = Math.abs(s.freq - g.freq) < 50 ? r.away : mhz(s.freq); }
   }
@@ -1269,12 +1267,12 @@ let fdvGroups = [];
 // Moving bars behind the name of whoever is talking. Only drawn while they do.
 function voiceBars(n) { const w = el('div', { className: 'wave' }, ...Array.from({ length: n }, (_, i) => { const b = el('i'); b.style.cssText = `--h:${(0.35 + 0.65 * Math.abs(Math.sin(i * 2.4) * Math.cos(i * 0.9))).toFixed(2)};animation-duration:${520 + (i * 197) % 460}ms;animation-delay:-${(i * 331) % 900}ms`; return b; })); w.setAttribute('aria-hidden', 'true'); return w; }
 const mhz = (f) => (f / 1e6).toFixed(f % 1000 ? 4 : 3);
-const showGroup = (e) => { const on = e.mine ?? e.auto ?? false; e.body.hidden = !on; e.go.children[3].hidden = on; e.more.setAttribute('aria-expanded', on); e.more.title = on ? 'Hide the stations' : 'Show the stations'; };
+const showGroup = (e, on) => { e.body.hidden = !on; e.go.children[3].hidden = on; e.more.setAttribute('aria-expanded', on); e.more.title = on ? 'Hide the stations' : 'Show the stations'; };
 function makeGroup() {
   const e = { go: el('button', { type: 'button', className: 'grpgo' }, el('b'), el('span'), el('small'), el('em'), voiceBars(7)), more: el('button', { type: 'button', className: 'grpmore' }), body: el('div', { className: 'grprows' }) };
   e.more.setAttribute('aria-label', 'Stations on this frequency'); e.div = el('div', { className: 'grp' }, el('div', { className: 'grphead' }, e.go, e.more), e.body);
   e.go.onclick = () => R.call('tuneTo', e.g.freq, e.g.rade);
-  e.more.onclick = () => { e.mine = e.body.hidden; showGroup(e); };
+  e.more.onclick = () => showGroup(e, e.body.hidden); showGroup(e, false);
   return e;
 }
 $('fdvList').onmouseleave = () => { if ($('fdvList').contains(document.activeElement)) document.activeElement.blur(); paintStations(); };
