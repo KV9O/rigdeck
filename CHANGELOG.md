@@ -2,6 +2,10 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.23](https://github.com/KV9O/rigdeck/releases/tag/v0.10.23) (December 27, 2026)
+
+- **Frequencies on the spectrum are clear.** The Audio view now marks the audio you hear from 0 to 4 kHz (or 2 or 8), with a line up the graph at each mark. The radio frequency is below it. Both are in kHz, and so is the Band view.
+
 ## [0.10.22](https://github.com/KV9O/rigdeck/releases/tag/v0.10.22) (December 27, 2026)
 
 - **The FT-710 is tested on a real radio,** so it no longer shows a warning.

@@ -689,6 +689,7 @@ function drawScope(level) {
   g.clearRect(0, 0, w, h);
   g.strokeStyle = '#232627'; g.lineWidth = 1; g.beginPath();
   for (let d = 10; d < 62; d += 10) { const y = Math.round(h * d / 62) + .5; g.moveTo(0, y); g.lineTo(w, y); }
+  if (!onBand()) for (const af of marks()) { const x = Math.round(xOf(af, w)) + .5; if (x > 1 && x < w - 1) { g.moveTo(x, 0); g.lineTo(x, h); } }
   g.stroke();
   g.beginPath();
   for (let x = 0; x < w; x++) { const y = h - 3 - clamp(level(x, w), 0, 1) * (h - 8); x ? g.lineTo(x, y) : g.moveTo(x, y); }
@@ -709,24 +710,34 @@ function drawFall(level) {
   }
   g.putImageData(img, 0, 0);
 }
+// Audio frequencies to mark, 0 and the far edge included.
+const marks = () => { const n = limit() > 2000 ? 1000 : 500, out = []; for (let f = 0; f <= limit(); f += n) out.push(f); return out; };
+const kHz = (f, places) => (f / 1000).toFixed(places) + ' kHz';
 function drawAxis() {
   const [g, w, h] = fit($('axis')); if (!w) return;
   g.clearRect(0, 0, w, h); g.fillStyle = '#8b8d89'; g.font = '11px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'center';
   if (onBand()) {
     if (!pan) return;
     const wide = pan.hi - pan.lo, n = [1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5].find((x) => wide / x <= 12) || 5e5;
-    for (let f = Math.ceil(pan.lo / n) * n; f <= pan.hi; f += n) tickAt((f - pan.lo) / wide * w, (f / 1e6).toFixed(3));
+    for (let f = Math.ceil(pan.lo / n) * n; f <= pan.hi; f += n) tickAt((f - pan.lo) / wide * w, kHz(f, 0));
     return;
   }
   const m = mapping(), n = limit() > 4000 ? 2000 : limit() > 2000 ? 500 : 250;
-  if (m) { const lo = Math.min(m.base, m.base + m.dir * limit()); for (let f = Math.ceil(lo / n) * n; f <= lo + limit(); f += n) tickAt((f - lo) / limit() * w, (f / 1e6).toFixed(n < 1000 ? 5 : 3)); }
-  else for (let f = n; f < limit(); f += n) tickAt(f / limit() * w, f + ' Hz');
+  // Below: where that is on the band. Above, brighter: the audio you hear.
+  if (m) { const lo = Math.min(m.base, m.base + m.dir * limit()); for (let f = Math.ceil(lo / n) * n; f <= lo + limit(); f += n) { const x = (f - lo) / limit() * w; if (x > 40 && x < w - 40) g.fillText(kHz(f, n === 250 ? 2 : n < 1000 ? 1 : 0), x, 32); } }
+  g.fillStyle = '#ebe9e2'; g.font = '600 12px ' + getComputedStyle(document.body).fontFamily;
+  for (const af of marks()) {
+    const x = xOf(af, w), left = x < 30, right = x > w - 30;
+    g.fillRect(clamp(Math.round(x), 0, w - 1), 0, 1, 5);
+    g.textAlign = left ? 'left' : right ? 'right' : 'center';
+    g.fillText(kHz(af, af % 1000 ? 1 : 0), left ? x + 6 : right ? x - 6 : x, 16);
+  }
   function tickAt(x, t) { g.fillRect(Math.round(x), 0, 1, 4); if (x > 34 && x < w - 34) g.fillText(t, x, 16); }
 }
 track($('axis'), ['freqA', 'freqB', 'modeA', 'modeB', 'vfo', 'cwSide', 'cwPitch'], () => { drawAxis(); follow(); document.querySelector('.scope').classList.toggle('tunable', onBand() || !!mapping()); });
 for (const c of [$('spec'), $('fall')]) {
   c.addEventListener('wheel', (e) => { e.preventDefault(); nudge(wheel(e) * cfg.step); }, { passive: false });
-  c.onmousemove = (e) => { const r = c.getBoundingClientRect(); if (onBand()) { $('cursor').textContent = pan ? ((pan.lo + (pan.hi - pan.lo) * (e.clientX - r.left) / r.width) / 1e6).toFixed(5) + ' MHz' : ''; return; } const af = afOf(e.clientX - r.left, r.width), m = mapping(); $('cursor').textContent = m ? ((m.base + m.dir * af) / 1e6).toFixed(5) + ' MHz' : Math.round(af) + ' Hz'; };
+  c.onmousemove = (e) => { const r = c.getBoundingClientRect(); if (onBand()) { $('cursor').textContent = pan ? ((pan.lo + (pan.hi - pan.lo) * (e.clientX - r.left) / r.width) / 1e3).toFixed(2) + ' kHz' : ''; return; } const af = afOf(e.clientX - r.left, r.width), m = mapping(); $('cursor').textContent = `Audio ${kHz(af, 2)}${m ? `, on the band ${kHz(m.base + m.dir * af, 2)}` : ''}`; };
   c.onmouseleave = () => { $('cursor').textContent = ''; };
   c.onclick = (e) => {
     if (S.dialLock) return;
@@ -743,6 +754,8 @@ let half = 25000;
 // SmartSDR shares its band picture in these widths.
 const bandSpans = () => (M.family === 'flex' ? [5000, 24000, 48000, 96000] : [5000, 25000, 100000, 250000]);
 function buildScope() {
+  document.querySelector('.scope').classList.toggle('heard', !onBand());
+  $('axis').title = onBand() ? 'Radio frequency, in kHz' : 'Top: the audio you hear, in kHz. Below it: where that is on the band.';
   $('views').hidden = !M.scope; $('scopeTitle').hidden = !!M.scope;
   document.querySelector('.scope').classList.toggle('tunable', onBand() || !!mapping());
   if (M.scope) pick($('views'), [['Band', true], ['Audio', false]], () => wantBand, (v) => { wantBand = v; buildScope(); restart(); })();
