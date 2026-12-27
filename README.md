@@ -2,9 +2,11 @@
 
 ## FreeDV and TCI for the radio you already own
 
-**RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW reader, AI noise reduction and recording. See the [supported radios](#radios).
+**RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW decoder, AI noise reduction and recording. See the [supported radios](#radios).
 
 **[Join RigDeck on Discord](https://discord.gg/pwpyKvhW4e)** for help, ideas, and finding someone to talk to on the air.
+
+**[Follow RigDeck on Facebook](https://www.facebook.com/profile.php?id=61598082482268)**, the official page, for news and pictures.
 
 KV9O
 
@@ -12,10 +14,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.10.17.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.17/RigDeck-Setup-0.10.17.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.17-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.17/RigDeck-0.10.17-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.10.17-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.17/RigDeck-0.10.17-x64.dmg) |
-| Source code | [RigDeck-0.10.17-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.17/RigDeck-0.10.17-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.10.18.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.18/RigDeck-Setup-0.10.18.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.18-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.18/RigDeck-0.10.18-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.10.18-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.18/RigDeck-0.10.18-x64.dmg) |
+| Source code | [RigDeck-0.10.18-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.18/RigDeck-0.10.18-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -47,7 +49,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 - **Smart captioning.** Turns speech on the air into large, easy-to-read text as it is spoken, made with hard-of-hearing operators in mind. Click a call sign to look it up on QRZ.com.
 - **Live translation.** Understands 14 languages, shows which one is being spoken, and can turn it into English on the spot.
 - **Who is talking.** Captions give each voice its own color, name it after the name and call sign it gives, or the call sign inside a RADE signal, and count the people in the conversation.
-- **CW reader and chat.** Reads every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
+- **CW decoder and chat.** Decodes every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
 - **AI noise reduction** for voice, CW and AM broadcast stations.
 - **A recorder** for the radio or your own voice, with a level meter, and playback on the air.
 - **Feeds your logging program.** One click logs a contact with nearly everything filled in, sent the way WSJT-X does. It does not replace your log.
@@ -88,9 +90,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.10.17.exe` |
-| Mac, Apple silicon | `RigDeck-0.10.17-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.10.17-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.10.18.exe` |
+| Mac, Apple silicon | `RigDeck-0.10.18-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.10.18-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -145,7 +147,7 @@ Icom's network connection only scrambles the password and does not encrypt the a
 
 ## Use it with a FlexRadio, SmartSDR or AetherSDR
 
-RigDeck works alongside SmartSDR or AetherSDR and replaces neither. It adds RADE, captions, the CW reader, AI noise reduction, recording and TCI to the slice you are using.
+RigDeck works alongside SmartSDR or AetherSDR and replaces neither. It adds RADE, captions, the CW decoder, AI noise reduction, recording and TCI to the slice you are using.
 
 1. Open SmartSDR or AetherSDR and connect it to the radio as usual.
 2. In RigDeck, choose FlexRadio in the radio menu. It lists the radios it finds on the network. If yours is missing, type its address.
@@ -206,7 +208,7 @@ For a radio that is not in the list, with a sound interface such as a SignaLink 
 2. Choose the interface's sound devices, and its USB port if it has a keying port.
 3. Connect, and tune the radio yourself to what RigDeck shows. RigDeck cannot read or change anything on the radio.
 
-RADE, the map, captions, the CW reader, noise reduction, recording, the log and TCI all work. Meters, radio controls and typed CW do not. On a Mac, opening a keying port can key the radio for an instant as you connect, so connect a dummy load the first time. With voice keying, choose the interface only here, never as the computer's normal speaker, or other sounds would go on the air.
+RADE, the map, captions, the CW decoder, noise reduction, recording, the log and TCI all work. Meters, radio controls and typed CW do not. On a Mac, opening a keying port can key the radio for an instant as you connect, so connect a dummy load the first time. With voice keying, choose the interface only here, never as the computer's normal speaker, or other sounds would go on the air.
 
 ## First session
 
@@ -269,19 +271,19 @@ Macs with an Intel processor have the first reader only: English, without transl
 
 To get the disk space back, choose "Delete the speech files" in Settings. Delete them before you remove RigDeck, or delete the `speech` folder inside RigDeck's settings folder.
 
-## Read and chat in CW
+## Decode and chat in CW
 
 1. Choose CW. Each signal you can hear gets a label on the spectrum showing what it is sending.
-2. Open the CW page. It reads the station on your CW pitch, or the strongest one. To read another, click its label or its line in the list.
+2. Open the CW page. It decodes the station on your CW pitch, or the strongest one. To decode another, click its label or its line in the list.
 3. Type and press Enter to send. CQ, Answer, Report and 73 fill in the box for you to check first. Stop or Escape ends sending.
 
-**Auto** beside Speed sets your keyer to the speed of the station you are reading, from 6 to 48 words a minute. It never changes speed while you are sending.
+**Auto** beside Speed sets your keyer to the speed of the station you are decoding, from 6 to 48 words a minute. It never changes speed while you are sending.
 
 The other station's call sign is filled in when it sends DE and its call. You can also double-click a call in the text, or type it. Check it before you send.
 
-Gray text is still being worked out and may change. Yellow letters are uncertain. RigDeck cannot label signals that your filter removes: widen the filter to read more at once, or click the band scope to tune to one. Reading also works in voice modes while the CW page is open, but not while RADE is on.
+Gray text is still being worked out and may change. Yellow letters are uncertain. RigDeck cannot label signals that your filter removes: widen the filter to decode more at once, or click the band scope to tune to one. Decoding also works in voice modes while the CW page is open, but not while RADE is on.
 
-In tests with made-up signals it made almost no mistakes from 6 to 75 words a minute, even with noise, static and strong neighbors. Deep fading and very uneven hand sending cause errors. Codes such as AR and SK are not shown as such. It reads text; it does not guess or correct words.
+In tests with made-up signals it made almost no mistakes from 6 to 75 words a minute, even with noise, static and strong neighbors. Deep fading and very uneven hand sending cause errors. Codes such as AR and SK are not shown as such. It decodes what is sent; it does not guess or correct words.
 
 ## RADE digital voice
 
@@ -370,6 +372,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.17-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.18-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
-The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW reader from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics.
+The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW decoder from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics.

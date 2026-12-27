@@ -1,8 +1,8 @@
 {
   "name": "rigdeck",
   "productName": "RigDeck",
-  "version": "0.10.17",
-  "description": "Run your Icom, Yaesu, Kenwood or FlexRadio radio from your computer, with live captions that translate into English, an AI CW reader, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs",
+  "version": "0.10.18",
+  "description": "Run your Icom, Yaesu, Kenwood or FlexRadio radio from your computer, with live captions that translate into English, an AI CW decoder, RADE digital voice, AI noise reduction, recording and a TCI server for your other programs",
   "author": "KV9O",
   "license": "GPL-3.0-only",
   "private": true,

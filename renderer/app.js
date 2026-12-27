@@ -296,7 +296,7 @@ function paintStats(s) {
   if (s.sending) {
     const v = dB(s.speech);
     put('a', name, 'Sending', 'hot'); put('b', 'Time', mmss(s.sent));
-    put('d', 'Frames sent', String(s.frames)); put('e', 'Ready to send', Math.round(s.queue * 1000) + ' ms', s.queue < 0.02 ? 'bad' : '');
+    put('d', 'Frames sent', String(s.frames)); put('e', 'Buffer', Math.round(s.queue * 1000) + ' ms', s.queue < 0.02 ? 'bad' : '');
     const alc = M.gauges.find((x) => x.name === 'ALC'), a = alc && S[alc.key] !== undefined ? cal(alc.cal, S[alc.key]) : null;
     put('c', 'ALC', a === null ? '–' : Math.round(a) + '%', a > 100 ? 'bad' : ''); const sw = M.gauges.find((x) => x.name === 'SWR'), r = sw && S[sw.key] !== undefined ? cal(sw.cal, S[sw.key]) : null;
     put('f', 'Engine', load, s.load > 0.8 ? 'bad' : ''); put('g', 'SWR', r === null ? '–' : r.toFixed(1), r > 2 ? 'bad' : '');
@@ -396,7 +396,7 @@ function buildCw() {
   log.ondblclick = () => { const w = String(getSelection()).trim().toUpperCase(); if (CALL.test(w)) { cwHis = his.value = w; his.dataset.mine = '1'; } };
   cwBoxes = { log, now, list, his, reader };
   $('tab-cw').replaceChildren(
-    el('div', { className: 'cwtop' }, now, el('label', { className: 'check' }, reader, el('span', { textContent: 'Read' })), clear), log,
+    el('div', { className: 'cwtop' }, now, el('label', { className: 'check' }, reader, el('span', { textContent: 'Decode' })), clear), log,
     el('div', { className: 'cwsend' }, text, go, stop),
     el('div', { className: 'keys cwready' }, ready('CQ', 'CQ CQ CQ DE MY MY K'), ready('Answer', 'HIS DE MY MY K'), ready('Report', 'HIS DE MY TNX UR RST 599 599 BK'), ready('73', 'HIS DE MY TNX QSO 73 TU')),
     el('label', { className: 'grid' }, 'Their call sign', his),
@@ -434,9 +434,9 @@ function cwHear(t) {
 function paintCw() {
   if (!cwBoxes) return;
   const t = cwList.find((x) => x.chosen), { now, list, reader } = cwBoxes; reader.checked = cfg.cwRead;
-  now.textContent = !cfg.cwRead ? 'Reading is off' : D.rade ? 'Paused while RADE is on' : cwState === 'loading' ? 'Starting the reader…' : cwState !== 'on' ? 'Choose a CW mode to start reading' : t?.wpm ? `${Math.round(t.wpm)} wpm at ${Math.round(t.f)} Hz` : 'Listening for CW…';
+  now.textContent = !cfg.cwRead ? 'Decoding is off' : D.rade ? 'Paused while RADE is on' : cwState === 'loading' ? 'Starting the decoder…' : cwState !== 'on' ? 'Choose a CW mode to start decoding' : t?.wpm ? `${Math.round(t.wpm)} wpm at ${Math.round(t.f)} Hz` : 'Listening for CW…';
   const others = cwList.filter((x) => !x.chosen && x.tail);
-  $('cwTip').textContent = others.length ? 'Also heard. Click one to read it:' : cwState === 'on' && !onBand() ? 'Every CW signal you can hear is labelled on the spectrum. Click a label to read that one.' : '';
+  $('cwTip').textContent = others.length ? 'Also heard. Click one to decode it:' : cwState === 'on' && !onBand() ? 'Every CW signal you can hear is labelled on the spectrum. Click a label to decode that one.' : '';
   list.replaceChildren(...others.map((x) => el('button', { type: 'button', className: 'cwsig', onclick: () => cwPick(x) }, el('span', { textContent: `${Math.round(x.f)} Hz, ${Math.round(x.wpm)} wpm` }), el('b', { textContent: x.tail }))));
   cwTags();
 }

@@ -237,7 +237,7 @@ async function fetchModel() {
 // ---- reading and sending Morse ---------------------------------------------
 function planCw() { cw.pitch(Math.round(300 + (rig.state.cwPitch ?? 128) / 255 * 600)); if (settings) cw.turn(rig.online && settings.data.cwRead && !rade && (cwPage || /^CW/.test(modeNow() || ''))); }
 cw.on('state', (s) => send('cw', { state: s, list: [] }));
-cw.on('failed', (e) => { diag.error(e); settings.save({ cwRead: false }); notice('The CW reader stopped. You can turn it on again on the CW page.'); send('cw', { state: 'off', list: [] }); });
+cw.on('failed', (e) => { diag.error(e); settings.save({ cwRead: false }); notice('The CW decoder stopped. You can turn it on again on the CW page.'); send('cw', { state: 'off', list: [] }); });
 cw.on('heard', (list) => {
   send('cw', { state: 'on', list });
   // Match the other station's speed once several readings agree, and never while sending.

@@ -2,6 +2,13 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.18](https://github.com/KV9O/rigdeck/releases/tag/v0.10.18) (December 26, 2026)
+
+- **Signal to noise looks like the button it is.** Click it for a graph and more signal details.
+- **Tidier while you transmit.** Your own entry on the FreeDV page lines up again and keeps its arrow, and no label in the RADE row is cut off.
+- **The icon is on the air:** the same red tower, now glowing.
+- **CW decoder** is the new name for the CW reader. It works the same.
+
 ## [0.10.17](https://github.com/KV9O/rigdeck/releases/tag/v0.10.17) (December 26, 2026)
 
 - **Clipping light.** While you transmit, **CLIP** next to ON AIR turns red if your microphone, Mic level or a TCI program is too loud. Point at it to see which, or click it for the levels.
