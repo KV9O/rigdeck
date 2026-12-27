@@ -4,6 +4,7 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 
 ## Next version (not released yet)
 
+- **The map opens by itself** when you turn on RADE or open the FreeDV page. ✕ brings the spectrum back, and RigDeck remembers it if you prefer that. Turning RADE off also brings the spectrum back.
 - **Point at a station on the map** to see its frequency and mode, along with how far away it is.
 
 ## [0.10.15](https://github.com/KV9O/rigdeck/releases/tag/v0.10.15) (December 26, 2026)

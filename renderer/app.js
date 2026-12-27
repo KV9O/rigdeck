@@ -167,7 +167,7 @@ function paintDsp() {
   if (!D.rade) showMore(false); paintSpots();
   if (was && D.rade) { snrs = []; paintStats({ sync: false }); }
 }
-R.onDsp((d) => { D = d; if (cfg.nr !== d.nr) cfg.nr = d.nr; cfg.nrAm = d.nrAm; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); paintCw(); });
+R.onDsp((d) => { const was = D.rade; D = d; if (!!was !== !!d.rade) mapFor(!!d.rade && !$('tab-fdv').hidden); if (cfg.nr !== d.nr) cfg.nr = d.nr; cfg.nrAm = d.nrAm; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); paintCw(); });
 track($('rade'), ['modeA', 'modeB', 'vfo', 'data', 'link', 'canTx'], paintDsp);
 for (const b of $('radeKeys').children) b.onclick = () => { if (S.ptt) return notice('Stop transmitting first.'); const v = +b.dataset.rade, on = D.rade !== v; if (on) document.querySelector('[data-tab=fdv]').click(); R.call('rade', on ? v : 0); };
 let snrs = [], cells = null, wasSending = false;
@@ -236,7 +236,7 @@ function buildStats() {
   const vu = cell('v', 'Voice'); vu.append(cells.vu = el('div', { className: 'vubar' }, el('i'), el('b')));
   const more = ['d', 'e', 'f'].map((k, i) => { const c = cell(k, ['Clock error', 'Timing', 'Auto gain'][i]); c.classList.add('v2only'); return c; });
   const hb = cells.hb = el('button', { type: 'button', id: 'heardBy', title: 'See who is hearing you, on the map' }, el('span'), el('b'));
-  hb.onclick = () => openMap(!mapOn);
+  hb.onclick = () => wantMap(!mapOn);
   const sig = cell('b', 'Signal to noise', true); sig.id = 'radeSig'; sig.tabIndex = 0; sig.setAttribute('role', 'button'); sig.title = 'Click for signal details';
   sig.onclick = () => showMore($('radeMore').hidden); sig.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); sig.onclick(); } };
   $('rade').replaceChildren(cell('a', 'RADE'), sig, vu, cell('c', 'Tuning'), ...more, cell('g', 'Engine'), hb);
@@ -433,6 +433,7 @@ R.onCw((m) => {
 R.onCwSent((text) => { if (cwBoxes) cwLine('tx').textContent = text; });
 document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach((x) => { x.setAttribute('aria-selected', x === b); $('tab-' + x.dataset.tab).hidden = x !== b; });
+  if (b.dataset.tab === 'fdv') mapFor(true); else if (!D.rade) mapFor(false);
   showStations(); R.call('cwPage', !$('tab-cw').hidden);
   drawAll();
 }; });
@@ -1352,6 +1353,10 @@ function whoIsOn(s) {
   if (on.length === 1) noteHeard(on[0].call, s.snr);
 }
 const joined = () => cfg.fdvShow && !!cfg.grid && !!cfg.call;
+// The map opens by itself with RADE and the FreeDV page, and gives way to the spectrum after them. Closing it by hand
+// is remembered, and so is opening it again.
+function mapFor(on) { if (on ? cfg.fdvMap && !mapOn : mapOn) openMap(on); }
+async function wantMap(on) { openMap(on); if (online() && cfg.fdvMap !== on) cfg = await R.call('save', { fdvMap: on }); }
 async function openMap(on) {
   if (on && !online()) return;
   mapOn = on; $('map').hidden = !on; document.querySelector('.scope').classList.toggle('mapped', on); document.body.classList.toggle('mapping', on); $('fdvMap').textContent = on ? 'Close the map' : 'Open the map'; showStations(); paintHeard();
@@ -1364,7 +1369,7 @@ function paintHeard() {
   const [label, value] = cells.hb.children;
   cells.hb.title = `See them on the map. Since you opened RigDeck, ${allHeardMe.size} heard you and you heard ${allIHeard.size}.`;
   label.textContent = onFdv() && joined() ? 'Hearing you now' : 'Heard by';
-  value.textContent = S.simulated ? 'See the map' : !joined() ? 'Find out' : n ? `${n} station${n === 1 ? '' : 's'}` : onFdv() ? 'Listening…' : 'See the map';
+  value.textContent = S.simulated ? (mapOn ? 'Practice' : 'See the map') : !joined() ? 'Find out' : n ? `${n} station${n === 1 ? '' : 's'}` : onFdv() ? 'Listening…' : mapOn ? 'No one yet' : 'See the map';
   cells.hb.classList.toggle('lit', live > 0); cells.hb.setAttribute('aria-pressed', mapOn);
 }
 async function paintMap() {
@@ -1433,7 +1438,7 @@ $('mapWho').addEventListener('scroll', fadeList);
 const moreKey = (kind, n) => { const b = el('button', { type: 'button', className: 'more' + (allOpen[kind] ? ' open' : ''), textContent: allOpen[kind] ? 'Show fewer' : `${n} more` }); b.dataset.more = kind; b.setAttribute('aria-expanded', allOpen[kind]); return b; };
 const openAll = (e) => { const kind = e.target.closest('[data-more]')?.dataset.more; if (kind) { allOpen[kind] = !allOpen[kind]; paintMap(); } };
 $('mapWho').addEventListener('pointerdown', (e) => { if (!e.button) openAll(e); }); $('mapWho').addEventListener('click', (e) => { if (!e.detail) openAll(e); });
-$('mapWho').onmouseover = async (e) => (await map).point(e.target.closest('button')?.dataset.id || null); $('mapWho').onpointerdown = (e) => { const id = e.target.closest('button')?.dataset.id; if (id) { spot = id; paintMap(); } }; $('mapWho').onmouseleave = async () => (await map).point(null); $('mapShut').onclick = () => openMap(false); $('fdvMap').onclick = () => openMap(!mapOn);
+$('mapWho').onmouseover = async (e) => (await map).point(e.target.closest('button')?.dataset.id || null); $('mapWho').onpointerdown = (e) => { const id = e.target.closest('button')?.dataset.id; if (id) { spot = id; paintMap(); } }; $('mapWho').onmouseleave = async () => (await map).point(null); $('mapShut').onclick = () => wantMap(false); $('fdvMap').onclick = () => wantMap(!mapOn);
 R.onHeard((h) => { noteHeard(h.call, h.snr); paintDsp(); paintMap(); });
 track($('map'), ['link', 'ptt'], () => { if (!online() && mapOn) openMap(false); else paintMap(); });
 track($('tab-fdv'), ['link', 'ptt', 'freqA', 'freqB', 'vfo'], () => { moved(); showStations(); paintStations(); paintMap(); });

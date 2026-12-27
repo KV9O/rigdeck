@@ -15,6 +15,7 @@ const DEFAULTS = {
   logSend: true, logHost: '127.0.0.1', logPort: 2237,     // hand each logged contact to a logging program
   handFreq: 14236000, handMode: 'USB',       // where a radio that is tuned by hand was left
   fdvShow: false, grid: '', fdvNote: '',     // show this station on FreeDV Reporter, with a message
+  fdvMap: true,                              // the map opens with RADE and the FreeDV page
   psk: false,                                // report the stations heard to PSK Reporter
   nr: 0, nrStrength: 50,        // AI noise reduction: off, standard, premium
   nrAm: -1,                     // in AM mode: off, voice, broadcast; -1 follows `nr`
