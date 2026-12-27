@@ -7,10 +7,11 @@ express or implied, including the implied warranties of merchantability and
 fitness for a particular purpose. You use it entirely at your own risk.
 
 To the extent permitted by law, the authors, copyright holders and contributors
-are not liable for any claim, damage or loss arising from this software or its
-use. That includes damage to radios, amplifiers, antennas, computers or other
-equipment, lost data, unintended or unlawful transmissions, interference, and
-any resulting fines, penalties or license action.
+are not liable for any claim, injury, damage or loss arising from this software
+or its use, even if a fault in this software causes it. That includes injury to
+anyone, damage to radios, amplifiers, antennas, computers, other equipment or
+any other property, lost data, unintended or unlawful transmissions,
+interference, and any resulting fines, penalties or license action.
 
 This software can key a transmitter. The licensed operator is responsible at
 all times for the station, for staying in control of it, and for following the
@@ -40,6 +41,9 @@ Radio commands and meter scales were taken from wfview and from Hamlib,
 https://github.com/Hamlib/Hamlib, licensed under the GNU LGPL version 2.1 or
 later. Copyright the Hamlib Group and contributors.
 
+The FlexRadio connection follows the protocol FlexRadio Systems publishes at
+https://github.com/flexradio/smartsdr-api-docs/wiki, checked against Hamlib.
+
 AI noise reduction is NNR from WDSP, licensed under the GNU GPL version 2 or
 later. Copyright 2026 Warren Pratt, NR0V. RigDeck uses the copy that ships with
 AetherSDR, https://github.com/aethersdr/AetherSDR, and takes its strength scale
@@ -65,7 +69,7 @@ RADE digital voice is rade_c from the FreeDV project,
 https://github.com/freedv/rade_c, and its speech coder is FARGAN from Opus,
 https://opus-codec.org. Their licenses are at the end of this file.
 
-CW is read by DeepCW, https://github.com/e04/deepcw-engine, a neural network by
+CW is decoded by DeepCW, https://github.com/e04/deepcw-engine, a neural network by
 e04, run by ONNX Runtime from Microsoft, https://onnxruntime.ai. Both are under
 the MIT license. Their notices are at the end of this file.
 
@@ -98,8 +102,9 @@ node-gyp-build under the MIT license. Their license texts are inside the app.
 Electron also includes Chromium and other projects, listed in
 LICENSES.chromium.html.
 
-RigDeck is not affiliated with Icom, Yaesu, Kenwood, Expert Electronics, wfview
-or Hamlib. Their names are used only to say what it works with.
+RigDeck is not affiliated with Icom, Yaesu, Kenwood, FlexRadio Systems, Expert
+Electronics, or any other company or project named here. Their names are used
+only to say what RigDeck works with and what it is built on.
 
 
 LICENSE OF RADE_TEXT (CALL SIGNS INSIDE RADE)

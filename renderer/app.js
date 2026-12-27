@@ -1531,7 +1531,7 @@ $('lExport').onclick = async () => { if (await R.call('saveContacts').catch(() =
 // Enter in a field logs the contact instead of closing the window.
 $('logbook').querySelector('form').onsubmit = (e) => { if (e.submitter?.value !== 'cancel' || document.activeElement?.tagName === 'INPUT') { e.preventDefault(); if (!$('lSave').disabled) $('lSave').click(); } };
 addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'l') { e.preventDefault(); openLog(); } });
-$('openAbout').onclick = () => $('about').showModal(); $('aNotice').onclick = () => R.call('notices');
+$('openAbout').onclick = () => $('about').showModal(); $('aNotice').onclick = $('wFull').onclick = () => R.call('notices');
 $('openReport').onclick = () => { $('rOut').textContent = ''; $('report').showModal(); };
 $('rSave').onclick = async () => {
   $('rSave').disabled = true;

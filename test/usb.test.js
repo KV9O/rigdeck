@@ -215,6 +215,13 @@ test('TCI gives the address other computers need, only when they are allowed in'
   await tci.stop(); assert.deepEqual(tci.status().addresses, []);
 });
 
+test('the installer shows the same notice as the app', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), flat = (s) => s.replace(/\s+/g, ' ');
+  assert.equal(read('LICENSE-INSTALLER.txt'), require('../build/make-installer-notice').text(), 'run node build/make-installer-notice.js');
+  for (const f of ['NOTICE.txt', 'LICENSE-INSTALLER.txt']) assert.match(flat(read(f)), /injury to anyone.*any other property/);
+  assert.doesNotMatch(flat(read('LICENSE-INSTALLER.txt')), /end of this file/);
+});
+
 test('only confirmed radios lose the untested mark, and accepted warnings are remembered', () => {
   const { LIST, profile } = require('../src/radio/models');
   assert.deepEqual(LIST.filter((m) => m.tested).map((m) => [m.id, profile(m).tested]), [['ic7700', 'all'], ['ic705net', 'receive'], ['flex6000', 'all']]);

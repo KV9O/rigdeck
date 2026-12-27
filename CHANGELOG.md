@@ -2,6 +2,11 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.21](https://github.com/KV9O/rigdeck/releases/tag/v0.10.21) (December 27, 2026)
+
+- **A more complete no-liability notice.** It now names injury and any other property, says that it covers faults in RigDeck too, and has a link to the full wording. You are asked to accept it once more.
+- **The Windows installer shows the same notice** as RigDeck itself, with all the credits.
+
 ## [0.10.20](https://github.com/KV9O/rigdeck/releases/tag/v0.10.20) (December 27, 2026)
 
 - **A clearer no-liability notice** when RigDeck starts for the first time. It says plainly what the makers are not liable for, and you tick a box and press **Accept**. If you accepted the earlier one, you are asked once more.

@@ -26,7 +26,7 @@ const DEFAULTS = {
   agreed: '', agreedTo: 1, understood: {}     // when the warnings were accepted, and which wording; `understood` is per radio
 };
 // The wording of the no-liability notice. Raise it when the notice changes, and everybody is asked once more.
-const NOTICE = 2;
+const NOTICE = 3;
 const WHEN = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
 const cleanDates = (o) => Object.fromEntries(Object.entries(o).filter(([id, d]) => Object.hasOwn(MODELS, id) && WHEN.test(d)));
 // Port, speed and sound device are remembered for each radio on its own.
