@@ -2,9 +2,10 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
-## [0.10.19](https://github.com/KV9O/rigdeck/releases/tag/v0.10.19) (December 27, 2026)
+## [0.10.20](https://github.com/KV9O/rigdeck/releases/tag/v0.10.20) (December 27, 2026)
 
 - **A clearer no-liability notice** when RigDeck starts for the first time. It says plainly what the makers are not liable for, and you tick a box and press **Accept**. If you accepted the earlier one, you are asked once more.
+- **Free and open source,** now said plainly in that notice, on the About page and on RigDeck's GitHub page.
 
 ## [0.10.18](https://github.com/KV9O/rigdeck/releases/tag/v0.10.18) (December 26, 2026)
 
