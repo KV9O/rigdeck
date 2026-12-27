@@ -1085,7 +1085,7 @@ $('wGo').onclick = async () => { cfg = await R.call('agree'); $('welcome').close
 $('wQuit').onclick = () => R.call('quit');
 // Escape must not be a way around it.
 $('welcome').oncancel = (e) => e.preventDefault();
-$('welcome').onclose = () => { if (!cfg.agreed) $('welcome').showModal(); };
+$('welcome').onclose = () => { if (!cfg.accepted) $('welcome').showModal(); };
 $('cKey').onchange = () => paintForm();
 $('cModel').onchange = () => { blank = true; paintForm(); };
 // A FlexRadio announces itself on the network, so nobody has to know its address.
@@ -1741,4 +1741,4 @@ if (h.problem) notice(h.problem);
 showList(); paintCfg(); paintCap(); paintTci(h.tci); D = h.dsp; linkChanged(); drawAll(); paintDsp(); paintTape(h.tape); loadRecs();
 if (online()) finish('now');
 await splashDone;
-if (!cfg.agreed) $('welcome').showModal();
+if (!cfg.accepted) { $('wAgain').hidden = !cfg.agreed; $('welcome').showModal(); }

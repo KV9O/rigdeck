@@ -2,6 +2,10 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.19](https://github.com/KV9O/rigdeck/releases/tag/v0.10.19) (December 27, 2026)
+
+- **A clearer no-liability notice** when RigDeck starts for the first time. It says plainly what the makers are not liable for, and you tick a box and press **Accept**. If you accepted the earlier one, you are asked once more.
+
 ## [0.10.18](https://github.com/KV9O/rigdeck/releases/tag/v0.10.18) (December 26, 2026)
 
 - **Signal to noise looks like the button it is.** Click it for a graph and more signal details.

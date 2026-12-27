@@ -16,7 +16,7 @@ const { clipped } = require('./dsp/clip');
 const { MicLevel } = require('./dsp/mic');
 const { SimRadio } = require('./sim/icom');
 const { simUsb } = require('./sim/usb');
-const { Settings } = require('./settings');
+const { Settings, NOTICE } = require('./settings');
 const { Recorder } = require('./diag');
 const { Stations, goodCall, base } = require('./freedv');
 const { Psk } = require('./psk');
@@ -511,7 +511,7 @@ const api = {
   playOnAir: (name) => onAir(name),
   async trashRecording(name) { const f = tape.file(name); if (f && over?.name !== name) await shell.trashItem(f).catch(() => notice('That recording could not be moved to the trash.')); return tape.list(); },
   showRecordings() { fs.mkdirSync(tape.dir, { recursive: true }); shell.openPath(tape.dir); },
-  agree: () => { settings.save({ agreed: new Date().toISOString() }); return settings.forUi(); },
+  agree: () => { settings.save({ agreed: new Date().toISOString(), agreedTo: NOTICE }); return settings.forUi(); },
   understand(id) { settings.save({ understood: { ...settings.data.understood, [id]: new Date().toISOString() } }); return settings.forUi(); },
   quit: () => app.quit(),
   findFlex: () => (rig.online ? [] : findFlex().catch(() => [])),
@@ -525,7 +525,7 @@ const api = {
     const model = MODELS[typeof form === 'string' ? settings.profiles.find((p) => p.id === form)?.model : form.model];
     if (!model) return;
     // The window asks first; this makes sure a real radio is never opened without it.
-    if (!settings.data.agreed || (!model.tested && !settings.data.understood[model.id])) return;
+    if (!settings.accepted || (!model.tested && !settings.data.understood[model.id])) return;
     if (typeof form === 'string') settings.choose(form);
     else if (!settings.saveProfile(form)) { notice('There is no room for another radio. Remove one first.'); return; }
     const p = settings.profile, s = settings.data;

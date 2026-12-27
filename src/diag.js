@@ -65,7 +65,7 @@ class Recorder {
     add('', note.trim() || '(nothing written)');
     head('Radio');
     add(`Chosen: ${m.brand} ${m.name}${s.simulated ? ' (SIMULATED, not a real radio)' : ''}`, `State now: ${s.link}${s.linkText ? ', ' + s.linkText : ''}`);
-    add(`Tested before: ${{ receive: 'receive only', all: 'yes' }[m.tested] || 'no'}${d.understood?.[m.id] ? `, warning accepted ${d.understood[m.id]}` : ''}; no-warranty notice accepted ${d.agreed || 'no'}`);
+    add(`Tested before: ${{ receive: 'receive only', all: 'yes' }[m.tested] || 'no'}${d.understood?.[m.id] ? `, warning accepted ${d.understood[m.id]}` : ''}; no-warranty notice accepted ${d.agreed ? `${d.agreed}, wording ${d.agreedTo}` : 'no'}`);
     if (m.link === 'usb') add(`Speed: ${rig.baud || m.baud}, stop bits ${m.stopBits}`, `Sound from radio: ${rig.from ? 'chosen' : 'none'}, to radio: ${rig.to ? 'chosen' : 'none'}`);
     else if (m.family === 'flex') add(`Lost packets: ${s.lost ?? '-'}; delay: ${s.rtt ?? '-'} ms; packets received: ${station.lan?.packets ?? '-'}; sound: ${station.lan?.gotAudio ? 'yes' : 'no'}; band scope: ${station.lan?.gotBand ? 'yes' : 'no'}`);
     else add(`Audio rates: receive ${d.rxRate}, transmit ${d.txRate}; resent packets: ${s.lost ?? '-'}; delay: ${s.rtt ?? '-'} ms`);

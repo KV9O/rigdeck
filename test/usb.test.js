@@ -8,7 +8,7 @@ const { LIST, MODELS, profile } = require('../src/radio/models');
 const { Station } = require('../src/radio/station');
 const { simUsb } = require('../src/sim/usb');
 const { TciServer } = require('../src/tci/server');
-const { Settings } = require('../src/settings');
+const { Settings, NOTICE } = require('../src/settings');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, what, ms = 6000) {
@@ -219,9 +219,11 @@ test('only confirmed radios lose the untested mark, and accepted warnings are re
   const { LIST, profile } = require('../src/radio/models');
   assert.deepEqual(LIST.filter((m) => m.tested).map((m) => [m.id, profile(m).tested]), [['ic7700', 'all'], ['ic705net', 'receive'], ['flex6000', 'all']]);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd-')), safe = { isEncryptionAvailable: () => false }, now = new Date().toISOString();
-  const s = new Settings(dir, safe); assert.equal(s.data.agreed, ''); assert.deepEqual(s.data.understood, {});
+  const s = new Settings(dir, safe); assert.equal(s.data.agreed, ''); assert.equal(s.accepted, false); assert.deepEqual(s.data.understood, {});
   s.save({ agreed: now, understood: { ic7300: now, nosuch: now, ftdx10: 'yes' } });
   s.save({ agreed: 'whatever' });
   const again = new Settings(dir, safe); assert.equal(again.data.agreed, now); assert.deepEqual(again.data.understood, { ic7300: now });
+  // Accepted before the notice changed: asked once more, then remembered.
+  assert.equal(again.accepted, false); assert.equal(again.forUi().accepted, false); again.save({ agreed: now, agreedTo: NOTICE }); assert.equal(new Settings(dir, safe).forUi().accepted, true);
   fs.rmSync(dir, { recursive: true });
 });

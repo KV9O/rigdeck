@@ -23,8 +23,10 @@ const DEFAULTS = {
   nrAm: -1,                     // in AM mode: off, voice, broadcast; -1 follows `nr`
   amLevel: 0, amWarmth: 0,      // AM listening: steady volume off, gentle, strong; warmth 0 to 100
   txLimitMin: 3, spaceTalk: false, step: 100,
-  agreed: '', understood: {}     // when the warnings were accepted; `understood` is per radio
+  agreed: '', agreedTo: 1, understood: {}     // when the warnings were accepted, and which wording; `understood` is per radio
 };
+// The wording of the no-liability notice. Raise it when the notice changes, and everybody is asked once more.
+const NOTICE = 2;
 const WHEN = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
 const cleanDates = (o) => Object.fromEntries(Object.entries(o).filter(([id, d]) => Object.hasOwn(MODELS, id) && WHEN.test(d)));
 // Port, speed and sound device are remembered for each radio on its own.
@@ -42,7 +44,7 @@ function cleanProfile(p) {
   return o;
 }
 const CHECK = {
-  agreed: (v) => v === '' || WHEN.test(v), understood: (v) => v !== null && !Array.isArray(v),
+  agreed: (v) => v === '' || WHEN.test(v), agreedTo: (v) => Number.isInteger(v) && v > 0 && v < 1000, understood: (v) => v !== null && !Array.isArray(v),
   call: (v) => /^[A-Z0-9/]{0,12}$/.test(v), grid: (v) => /^([A-R]{2}\d\d([A-X]{2})?)?$/.test(v),
   model: (v) => Object.hasOwn(MODELS, v), rigs: (v) => v !== null && !Array.isArray(v),
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
@@ -139,6 +141,7 @@ class Settings {
   // A radio password is kept only if the OS can encrypt it (Keychain / DPAPI).
   seal(text) { return this.safe.isEncryptionAvailable() ? this.safe.encryptString(text).toString('base64') : undefined; }
   getPassword() { const s = this.profile?.secret; try { return s ? this.safe.decryptString(Buffer.from(s, 'base64')) : ''; } catch { return ''; } }
-  forUi() { return { ...this.data, profile: this.chosen, profiles: this.profiles.map(({ secret, ...p }) => ({ ...p, hasPassword: !!secret })), hasPassword: !!this.profile?.secret }; }
+  get accepted() { return !!this.data.agreed && this.data.agreedTo >= NOTICE; }
+  forUi() { return { ...this.data, accepted: this.accepted, profile: this.chosen, profiles: this.profiles.map(({ secret, ...p }) => ({ ...p, hasPassword: !!secret })), hasPassword: !!this.profile?.secret }; }
 }
-module.exports = { Settings };
+module.exports = { Settings, NOTICE };

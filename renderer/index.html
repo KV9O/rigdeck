@@ -225,12 +225,14 @@
 </form></dialog>
 
 <dialog id="welcome" class="warn"><form method="dialog">
-  <h2>Before you use RigDeck</h2>
-  <p>RigDeck is beta software that can key a transmitter. It comes with no warranty, and to the extent the law allows, its authors are not liable for any damage or loss from using it.</p>
-  <p>You use it at your own risk. You are responsible for your station, for staying in control of it, and for every transmission.</p>
+  <h2>Use RigDeck at your own risk</h2>
+  <p id="wAgain" hidden>This notice has changed since you accepted it, so please read it once more.</p>
+  <p>RigDeck is free beta software that can key a transmitter. It comes with no warranty of any kind.</p>
+  <p><strong>The authors, copyright holders and contributors of RigDeck accept no liability for anything that goes wrong from using it,</strong> to the fullest extent the law allows. That includes damage to your radio, amplifier, antenna or computer, lost data, interference, unintended transmissions, and any fines or license action.</p>
+  <p>You are responsible for your station, for staying in control of it, and for every transmission.</p>
   <p>The full wording is in the NOTICE and LICENSE files that come with RigDeck.</p>
-  <label class="check"><input type="checkbox" id="wOk"><span>I understand and accept this</span></label>
-  <footer><button type="button" id="wQuit" class="plain">Quit</button><button type="button" id="wGo" class="solid" disabled>Continue</button></footer>
+  <label class="check"><input type="checkbox" id="wOk"><span>I have read this and I accept it</span></label>
+  <footer><button type="button" id="wQuit" class="plain">Quit</button><button type="button" id="wGo" class="solid" disabled>Accept</button></footer>
 </form></dialog>
 
 <dialog id="whoIs" class="warn"><form method="dialog">
