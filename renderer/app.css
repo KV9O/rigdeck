@@ -355,3 +355,4 @@ header button.call{background:none;border:0;padding:0}header button.call.ask{fon
 /* the clipping light: only while transmitting, left of ON AIR so nothing else moves */
 .clip{display:none;border:0;cursor:pointer}.tx header button.clip{display:block;color:#8b8d89;background:#202223;box-shadow:inset 0 0 0 1px #34383a}.tx header button.clip.on{color:#fff!important;background:#d93a22!important;box-shadow:inset 0 0 0 1px #ff8a73,0 0 16px #e4523bb0}.clipsay{color:#ff9a87!important}
 #wFull{justify-self:start}
+header button.sound{border:0;cursor:pointer;min-width:74px;text-align:center;color:#f0cf87;background:#2c2618;box-shadow:inset 0 0 0 1px #6b5a30}header button.sound:hover{background:#3a3220}header button.sound.fdv{color:#062420;background:#4fd6bd;box-shadow:inset 0 0 0 1px #8df0dd}header button.sound.fdv:hover{background:#74e3cf}header button.sound[hidden]{display:none}

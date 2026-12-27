@@ -183,6 +183,16 @@ function drawAm(m) {
 }
 const inAm = () => mode() === 'AM' && !S.data, amKind = () => (cfg.nrAm >= 0 ? cfg.nrAm : cfg.nr ? 1 : 0);
 async function setNoise(nr, strength, am = cfg.nrAm) { cfg.nr = nr; cfg.nrStrength = strength; cfg.nrAm = am; paintDsp(); const c = await R.call('noise', nr, strength, am); cfg = c; paintDsp(); }
+// At the top: what you are listening to. FreeDV is silent between signals, which can look like a fault.
+let lastRade = 2;
+function paintSound() {
+  if (D.rade) lastRade = D.rade;
+  const b = $('sound'); b.hidden = !online(); b.classList.toggle('fdv', !!D.rade);
+  b.textContent = D.rade ? 'FREEDV' : 'ANALOG';
+  b.title = D.rade ? `FreeDV digital voice, RADE V${D.rade}. It is silent until it decodes a station, so silence is normal. Click for analog.` : 'Analog: you hear the radio as it is, static included. Click for FreeDV digital voice.';
+  b.setAttribute('aria-label', D.rade ? 'FreeDV. Switch to analog' : 'Analog. Switch to FreeDV');
+}
+$('sound').onclick = () => document.querySelector(`#radeKeys [data-rade="${D.rade || lastRade}"]`).click();
 function paintDsp() {
   mine.forEach((f) => f());
   if (nrPick) { nrPick.hidden = inAm(); nrPickAm.hidden = !inAm(); for (const e of amPart) e.hidden = !amOn() || (e === amMeter?.box && !cfg.amLevel); }
@@ -192,6 +202,7 @@ function paintDsp() {
     : D.rade ? 'Paused while RADE is on.' : !online() ? '' : D.nrOn ? (/^CW/.test(mode()) ? 'Using the CW filter.' : 'Using the voice filter.') : 'Paused: this mode carries data, which the filter would damage.';
   for (const b of $('radeKeys').children) { const on = D.rade === +b.dataset.rade; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = !online(); }
   const from = hearing(); $('radeSay').textContent = from ? `Hearing ${from.call} at ${from.snr} dB` : S.canTx === false ? 'This radio is set to receive only.' : cfg.useMic ? 'To talk, press Transmit. Keep ALC near zero, with compression off.' : 'To talk, turn on Microphone first.';
+  paintSound();
   const was = $('rade').hidden;
   $('rade').hidden = !D.rade;
   document.querySelector('.scope').classList.toggle('digital', !!D.rade);
@@ -684,12 +695,21 @@ function follow() {
 const strongest = (line, a, b) => { let m = -200; for (let i = Math.max(0, Math.floor(Math.min(a, b))); i <= Math.max(a, b) && i < line.length; i++) m = Math.max(m, line[i]); return m; };
 const audioAt = (line, low, range) => (x, w) => { const bins = line.length / (rate / 2); return (strongest(line, afOf(x, w) * bins, afOf(x + 1, w) * bins) - floor - low) / range; };
 const bandAt = (line, max) => (x, w) => strongest(line, x / w * line.length, (x + 1) / w * line.length - 1e-6) / max;
+// Where the frequency lines go on the graph, and what each one says.
+function lines(w) {
+  if (!onBand()) return marks().map((af) => [xOf(af, w), kHz(af, af % 1000 ? 1 : 0)]);
+  if (!pan) return [];
+  const wide = pan.hi - pan.lo, n = [1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5].find((x) => wide / x <= 12) || 5e5, out = [];
+  for (let f = Math.ceil(pan.lo / n) * n; f <= pan.hi; f += n) out.push([(f - pan.lo) / wide * w, kHz(f, 0)]);
+  return out;
+}
 function drawScope(level) {
   const [g, w, h] = fit($('spec')); if (!w) return;
   g.clearRect(0, 0, w, h);
   g.strokeStyle = '#232627'; g.lineWidth = 1; g.beginPath();
   for (let d = 10; d < 62; d += 10) { const y = Math.round(h * d / 62) + .5; g.moveTo(0, y); g.lineTo(w, y); }
-  if (!onBand()) for (const af of marks()) { const x = Math.round(xOf(af, w)) + .5; if (x > 1 && x < w - 1) { g.moveTo(x, 0); g.lineTo(x, h); } }
+  const grid = lines(w);
+  for (const [f] of grid) { const x = Math.round(f) + .5; if (x > 1 && x < w - 1) { g.moveTo(x, 0); g.lineTo(x, h); } }
   g.stroke();
   g.beginPath();
   for (let x = 0; x < w; x++) { const y = h - 3 - clamp(level(x, w), 0, 1) * (h - 8); x ? g.lineTo(x, y) : g.moveTo(x, y); }
@@ -697,6 +717,15 @@ function drawScope(level) {
   g.lineTo(w, h); g.lineTo(0, h); g.fillStyle = '#93c9ba26'; g.fill();
   const at = onBand() ? pan && (freq() - pan.lo) / (pan.hi - pan.lo) * w : mapping()?.pitch && xOf(mapping().pitch, w);
   if (at > 0 && at < w) { const x = Math.round(at) + .5; g.strokeStyle = '#93c9ba'; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  // The CW call signs use the same place; the numbers are below the waterfall too.
+  if ($('cwTags').childElementCount) return;
+  g.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+  let end = 0;
+  for (const [f, t] of grid.sort((a, b) => a[0] - b[0])) {
+    const wide = g.measureText(t).width, x = f + 5 + wide > w - 2 ? f - 5 - wide : f + 5; if (x < end) continue;
+    end = x + wide + 6;
+    g.fillStyle = '#101112cc'; g.fillRect(x - 3, 2, wide + 6, 15); g.fillStyle = '#d3d1ca'; g.fillText(t, x, 13);
+  }
 }
 function drawFall(level) {
   const c = $('fall'), [g] = fit(c), W = c.width, H = c.height; if (!W || !H) return;
@@ -718,8 +747,7 @@ function drawAxis() {
   g.clearRect(0, 0, w, h); g.fillStyle = '#8b8d89'; g.font = '11px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'center';
   if (onBand()) {
     if (!pan) return;
-    const wide = pan.hi - pan.lo, n = [1e3, 2e3, 5e3, 1e4, 2e4, 5e4, 1e5, 2e5].find((x) => wide / x <= 12) || 5e5;
-    for (let f = Math.ceil(pan.lo / n) * n; f <= pan.hi; f += n) tickAt((f - pan.lo) / wide * w, kHz(f, 0));
+    for (const [x, t] of lines(w)) tickAt(x, t);
     return;
   }
   const m = mapping(), n = limit() > 4000 ? 2000 : limit() > 2000 ? 500 : 250;

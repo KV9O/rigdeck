@@ -48,7 +48,7 @@ for (const m of LIST.filter((x) => x.link === 'usb' && x.family !== 'plain')) te
   const home = sim.vfo, sub = st.state.vfo === 'A' ? 'B' : 'A';
   st.setFreq(f1); await until(() => sim.vfos[home].f === f1, 'frequency');
   st.setFreq(f2, sub); await until(() => sim.vfos[1 - home].f === f2, 'other VFO');
-  assert.equal(sim.vfo, home);
+  await until(() => sim.vfo === home, 'back on the first VFO');
   await st.setMode('LSB', 1); await until(() => simMode(sim)[0] === 'LSB', 'LSB');
   await st.setMode('USB', 1); await st.setData(1);
   await until(() => (m.om || m.family !== 'kenwood' ? simMode(sim)[1] : sim.data) === 1, 'data mode');

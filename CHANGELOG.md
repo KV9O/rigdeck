@@ -2,6 +2,11 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.24](https://github.com/KV9O/rigdeck/releases/tag/v0.10.24) (December 27, 2026)
+
+- **See at a glance whether you are in analog or FreeDV.** The top bar shows ANALOG in amber or FREEDV in green, so silence between FreeDV signals does not look like a fault. Click it to switch. Going back to analog returns the radio to the mode you had.
+- **The frequency is on the graph itself.** Each line on the spectrum graph now has its number in kHz at the top, in the Audio and the Band view, as well as below the waterfall.
+
 ## [0.10.23](https://github.com/KV9O/rigdeck/releases/tag/v0.10.23) (December 27, 2026)
 
 - **Frequencies on the spectrum are clear.** The Audio view now marks the audio you hear from 0 to 4 kHz (or 2 or 8), with a line up the graph at each mark. The radio frequency is below it. Both are in kHz, and so is the Band view.
