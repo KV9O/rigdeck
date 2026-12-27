@@ -2,7 +2,7 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
-## Next version (not released yet)
+## [0.10.16](https://github.com/KV9O/rigdeck/releases/tag/v0.10.16) (December 26, 2026)
 
 - **FreeDV level.** A slider sets how strongly the FreeDV signal drives your radio, and each radio keeps its own setting. It is under **Transmit levels** on the FreeDV page, and on the Transmit page.
 - **Automatic microphone level,** for FreeDV and for normal voice. A quiet or loud voice is brought to the right level, without raising the room between words. Choose **By hand** to set it yourself. Sound from TCI programs is never changed.
