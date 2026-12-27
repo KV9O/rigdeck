@@ -4,6 +4,8 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 
 ## Next version (not released yet)
 
+- **FreeDV level.** A slider sets how strongly the FreeDV signal drives your radio, and each radio keeps its own setting. It is under **Transmit levels** on the FreeDV page, and on the Transmit page.
+- **Automatic microphone level,** for FreeDV and for normal voice. A quiet or loud voice is brought to the right level, without raising the room between words. Choose **By hand** to set it yourself. Sound from TCI programs is never changed.
 - **The map opens by itself** when you turn on RADE or open the FreeDV page. ✕ brings the spectrum back, and RigDeck remembers it if you prefer that. Turning RADE off also brings the spectrum back.
 - **Point at a station on the map** to see its frequency and mode, along with how far away it is.
 

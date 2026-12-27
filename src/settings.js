@@ -16,6 +16,8 @@ const DEFAULTS = {
   handFreq: 14236000, handMode: 'USB',       // where a radio that is tuned by hand was left
   fdvShow: false, grid: '', fdvNote: '',     // show this station on FreeDV Reporter, with a message
   fdvMap: true,                              // the map opens with RADE and the FreeDV page
+  micAuto: true, micGain: 0,                 // microphone level: automatic, or this many dB by hand
+  levels: {},                                // the FreeDV signal into each radio, in dB from RADE's own level
   psk: false,                                // report the stations heard to PSK Reporter
   nr: 0, nrStrength: 50,        // AI noise reduction: off, standard, premium
   nrAm: -1,                     // in AM mode: off, voice, broadcast; -1 follows `nr`
@@ -28,6 +30,7 @@ const cleanDates = (o) => Object.fromEntries(Object.entries(o).filter(([id, d]) 
 // Port, speed and sound device are remembered for each radio on its own.
 const cleanRigs = (o) => Object.fromEntries(Object.entries(o).filter(([id, r]) => Object.hasOwn(MODELS, id) && r && typeof r === 'object')
   .map(([id, r]) => [id, { path: String(r.path || ''), baud: [4800, 9600, 19200, 38400, 57600, 115200].includes(r.baud) ? r.baud : MODELS[id].baud, from: String(r.from || ''), to: String(r.to || ''), ...(MODELS[id].family === 'plain' ? { keying: ['vox', 'rts', 'dtr'].includes(r.keying) ? r.keying : 'none' } : {}) }]));
+const cleanLevels = (o) => Object.fromEntries(Object.entries(o).filter(([id, v]) => Object.hasOwn(MODELS, id) && Number.isFinite(v) && v >= -30 && v <= 5));
 // A saved radio: which one, what the operator calls it, and how to reach it.
 const str = (v, n) => String(v ?? '').slice(0, n), MAX = 40;
 function cleanProfile(p) {
@@ -47,6 +50,7 @@ const CHECK = {
   rxRate: (v) => [8000, 16000, 24000, 48000].includes(v), txRate: (v) => [8000, 16000, 24000, 48000].includes(v),
   capWork: (v) => [0, 1, 2].includes(v), capStrict: (v) => [-2, -1, 0, 1, 2].includes(v), capSize: (v) => v >= 14 && v <= 56,
   fdvNote: (v) => v.length <= 120 && !/[\p{C}\p{Zl}\p{Zp}]/u.test(v),
+  micGain: (v) => v >= -20 && v <= 30, levels: (v) => v !== null && !Array.isArray(v),
   nr: (v) => [0, 1, 2].includes(v), nrAm: (v) => [-1, 0, 1, 2].includes(v), nrStrength: (v) => v >= 0 && v <= 100,
   amLevel: (v) => [0, 1, 2].includes(v), amWarmth: (v) => Number.isInteger(v) && v >= 0 && v <= 100,
   volume: (v) => v >= 0 && v <= 1, txLimitMin: (v) => v >= 1 && v <= 30
@@ -117,7 +121,7 @@ class Settings {
   }
   merge(p) {
     for (const k of Object.keys(DEFAULTS)) {
-      if (p && k in p && typeof p[k] === typeof DEFAULTS[k] && (!CHECK[k] || CHECK[k](p[k]))) this.data[k] = k === 'rigs' ? cleanRigs(p[k]) : k === 'understood' ? cleanDates(p[k]) : p[k];
+      if (p && k in p && typeof p[k] === typeof DEFAULTS[k] && (!CHECK[k] || CHECK[k](p[k]))) this.data[k] = k === 'rigs' ? cleanRigs(p[k]) : k === 'levels' ? cleanLevels(p[k]) : k === 'understood' ? cleanDates(p[k]) : p[k];
     }
     if (p && typeof p.secret === 'string') this.secret = p.secret;
   }

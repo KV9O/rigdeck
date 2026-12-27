@@ -112,6 +112,26 @@ function strengthControl() {
   mine.push(() => { if (!r.matches(':active')) r.value = cfg.nrStrength; paint(); });
   return el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: 'Strength' }), el('div', { className: 'slide' }, r, out));
 }
+// The two levels on the way out: your voice from this computer's microphone, and the FreeDV signal into the radio.
+const dBs = (v) => (v > 0 ? '+' : '') + Math.round(v) + ' dB', levelNow = () => cfg.levels?.[M.id] || 0; let micNow = null;
+function levelControl(name, min, max, get, live, keep, tell) {
+  const r = el('input', { type: 'range', min, max, step: 1 }), out = el('output');
+  r.setAttribute('aria-label', name);
+  const paint = () => { r.style.setProperty('--p', (r.value - min) / (max - min) * 100 + '%'); out.textContent = tell?.() ?? dBs(+r.value); };
+  r.oninput = () => { live(+r.value); R.call('tryLevel', keep(+r.value)); paint(); };
+  r.onchange = async () => { live(+r.value); cfg = await R.call('save', name === 'Mic level' ? { micGain: +r.value } : { levels: { ...cfg.levels, [M.id]: +r.value } }); paintDsp(); };
+  r.ondblclick = () => { r.value = 0; r.oninput(); r.onchange(); }; r.title = 'Double-click for 0 dB';
+  mine.push(() => { if (!r.matches(':active')) r.value = get(); paint(); });
+  return el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: name }), el('div', { className: 'slide' }, r, out));
+}
+function txLevels() {
+  const hand = levelControl('Mic level', -20, 30, () => cfg.micGain, (v) => { cfg.micGain = v; }, (v) => ({ micGain: v })), auto = el('p'), gauge = M.gauges.some((x) => x.name === 'ALC') ? 'ALC' : M.gauges.some((x) => x.name === 'Level') ? 'Level' : '';
+  mine.push(() => { hand.hidden = cfg.micAuto; auto.hidden = !cfg.micAuto; auto.textContent = micNow === null ? 'Brings your voice to the right level by itself.' : `Your voice is adjusted by ${dBs(micNow)}.`; });
+  return [choiceOf('Microphone', [['Automatic', true], ['By hand', false]], () => !!cfg.micAuto, async (v) => { cfg = await R.call('save', { micAuto: v }); micNow = null; paintDsp(); }), hand, auto,
+    levelControl('FreeDV level', -30, 5, levelNow, (v) => { cfg.levels = { ...cfg.levels, [M.id]: v }; }, (v) => ({ level: v })),
+    el('p', { textContent: 'How strongly the FreeDV signal drives the radio. ' + (gauge === 'ALC' ? 'While you transmit, lower it until ALC barely moves.' : gauge === 'Level' ? 'While you transmit, keep the Level meter below 0 dB.' : 'While you transmit, lower it until the ALC meter on the radio barely moves.') })];
+}
+R.onMicLevel((m) => { const v = Math.round(m.gain); if (cfg.micAuto && v !== micNow) { micNow = v; paintDsp(); } });
 let nrPick, nrPickAm;      // the filter choice, and the one for AM
 // AM sound: steady volume through fading, and warmth. Both happen in the speaker, so only what you hear changes.
 let amPart = [], amTrace = [], amMeter = null, amDrawn = 0;
@@ -310,6 +330,7 @@ const usb = M.link === 'usb', hint = (t) => el('p', { textContent: t });
 $('tab-tx').replaceChildren(
   ...part('', knob('rfPower', 'RF power', ['civ', 'flex'].includes(M.family) ? undefined : watts), knob('micGain', 'Mic gain'), knob('drive', 'Drive'),
     has('tuner') && choice('tuner', 'Tuner', [['Off', 0], ['On', 1]]), opts('txWidth', 'Bandwidth', [['Wide', 0], ['Mid', 1], ['Narrow', 2]])),
+  ...part('Sound from this computer', ...txLevels()),
   ...part('Processing', pairOf('compLevel', 'Compressor', 'comp'), pairOf('moniGain', 'Monitor', 'monitor'), pairOf('voxGain', 'VOX', 'vox'), knob('antiVox', 'Anti-VOX')),
   ...part(M.family === 'plain' ? 'Transmitting' : 'Audio from', opts('modOff', 'Voice'), opts('modData1', 'Data mode'), knob('lanModLevel', 'Net level'), knob('usbModLevel', 'USB level'),
     M.family === 'plain' ? hint('Set power, microphone gain and compression on the radio. Keep its ALC near zero, with compression off. With Microphone on, RigDeck sends this computer\'s sound.')
@@ -318,6 +339,7 @@ $('tab-tx').replaceChildren(
         : hint(usb ? 'These change the radio\'s own menu and stay set. USB is this computer or a TCI program. Choose Mic to go back to the microphone on the radio.'
           : 'These change the radio\'s own menu and stay set. Net is this computer or a TCI program. S/P is the digital audio input, and Both is Mic plus ACC. Choose Mic to go back to the microphone on the radio.'))
 );
+$('fdvLevels').replaceChildren(...txLevels());
 buildCw(); paintDsp();
 }
 function ritControl() {

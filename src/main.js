@@ -12,6 +12,7 @@ const { Dsp } = require('./dsp/dsp');
 const { AM } = require('./dsp/engine');
 const { Log, adif, deliver } = require('./log');
 const { Tape, levels } = require('./tape');
+const { MicLevel } = require('./dsp/mic');
 const { SimRadio } = require('./sim/icom');
 const { simUsb } = require('./sim/usb');
 const { Settings } = require('./settings');
@@ -92,7 +93,9 @@ function plan() {
 let said = '';
 let owed = 0;                 // received sound not yet heard as decoded speech
 dsp.on('voice', (f) => { if (!dsp.active) return; owed -= f.length; send('voice', f); if (rade && hearing()) captions.audio(f, rig.state.rxRate, true); if (!rig.state.ptt) keep(f, rig.state.rxRate); });
-dsp.on('air', (f) => { if (over?.rade && pacerFor === 'app') pacer.push(f); });
+// The FreeDV signal into the radio. RADE always sends at one level, however loud the voice is, so this alone sets the drive.
+const toRadio = (f) => { const g = 10 ** ((settings.data.levels[rig.model.id] || 0) / 20); return g === 1 ? f : f.map((v) => v * g); };
+dsp.on('air', (f) => { if (over?.rade && pacerFor === 'app') pacer.push(toRadio(f)); });
 dsp.on('stats', (s) => { if (!rade) return; if (s.sync) { radeSeen = s; if (!rig.state.ptt) stations.heard('', s.snr); } send('stats', { ...s, sending: !!over?.rade, queue: pacerFor === 'app' ? pacer.left / rig.state.txRate : 0 }); });
 // `on`: a station starts, or its over has ended.
 let overAt = 0;
@@ -269,6 +272,7 @@ function speak(f, rate) {
   if (over.rade) dsp.tx(Float32Array.from(at(f, rate, 16000, 'rade'))); else pacer.push(at(f, rate, rig.state.txRate, 'plain'));
   keep(f, rate);
 }
+const micLevel = new MicLevel(); let micSaid = 0;
 let press = 0;                // each press and each release counts, so a press that had to wait knows it is over
 async function keyUp(source) {
   const mine = ++press;
@@ -293,7 +297,7 @@ function keyDown() {
   return ending = (async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), limit = Date.now() + 1500;
     try {
-      if (o.rade) { const f = await dsp.finish(); o.rade = false; if (f && pacerFor === 'app') pacer.push(f); }
+      if (o.rade) { const f = await dsp.finish(); o.rade = false; if (f && pacerFor === 'app') pacer.push(toRadio(f)); }
       while (pacerFor === 'app' && pacer.left > 0 && Date.now() < limit) await wait(10);
       await wait(60);
     } finally { ending = null; await rig.setPtt(false, 'app'); }
@@ -569,8 +573,11 @@ const api = {
   },
   disconnect: () => rig.disconnect(),
   probeMeters: () => rig.probeMeters(),
+  // While a level is being dragged: heard at once, and written down when it is let go.
+  tryLevel(p) { settings.merge({ ...('micGain' in p && { micGain: p.micGain }), ...('level' in p && { levels: { ...settings.data.levels, [rig.model.id]: p.level } }) }); },
   async save(p) {
     const before = { ...settings.data };
+    if (p.mic !== undefined && p.mic !== before.mic) micLevel.reset();
     settings.save(p);
     plan();
     const s = settings.data;
@@ -597,7 +604,11 @@ ipcMain.on('heard', (e, chunk) => {
 ipcMain.on('mic', (e, chunk) => {
   if (!(chunk instanceof Float32Array) || !chunk.length || chunk.length > 4800) return;
   const rate = chunk.length * 50;                       // the window always sends 20 ms
-  if (over?.source === 'mic') speak(chunk, rate);
+  if (over?.source === 'mic') {
+    micLevel.set(settings.data.micAuto, settings.data.micGain);
+    const f = micLevel.process(chunk); speak(f, rate);
+    if (++micSaid % 10 === 0) send('mic-level', { gain: micLevel.now, peak: levels(f).peak });
+  }
   else if (tape?.on && tape.source === 'mic' && !rig.state.ptt) store(chunk, rate);
 });
 
