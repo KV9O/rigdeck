@@ -1376,7 +1376,7 @@ async function paintMap() {
     let n = 0; for (const c of s.call) n = (n * 31 + c.charCodeAt(0)) % 997;          // stations in one square stand slightly apart
     if (s.grid.length < 6) { at.lat += (n % 21 - 10) / 40; at.lon += (n % 23 - 11) / 25; }
     const w = home && way(home, at);
-    list.push({ ...s, at, mine: hearsMe(s), heard: iHear(s.call), here: withMe(s), path: pathOf(s), ...(w ? { ...w, far: far(w.km) } : {}) });
+    list.push({ ...s, at, mine: hearsMe(s), heard: iHear(s.call), here: withMe(s), path: pathOf(s), tuned: [s.freq > 0 && `${(s.freq / 1e6).toFixed(s.freq % 1000 ? 4 : 3)} MHz`, s.side, s.rade && `RADE V${s.rade}`].filter(Boolean).join(' · '), ...(w ? { ...w, far: far(w.km) } : {}) });
   }
   const byCall = new Map(list.map((s) => [baseCall(s.call), s.id]));
   if (spot && !list.some((s) => s.id === spot)) spot = null;

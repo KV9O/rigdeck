@@ -2,6 +2,10 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## Next version (not released yet)
+
+- **Point at a station on the map** to see its frequency and mode, along with how far away it is.
+
 ## [0.10.15](https://github.com/KV9O/rigdeck/releases/tag/v0.10.15) (December 26, 2026)
 
 - **Fixed: garbled speech from a RADE V2 station that is off frequency.** From about 94 Hz off, RigDeck showed it as locked, but on the wrong part of the signal, so the speech was nonsense. Near 31 Hz off, the lock came and went. RigDeck now notices, moves to the right place, and reads the start again. It works up to about 220 Hz off. Tested with simulated signals, not yet on the air.

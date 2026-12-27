@@ -245,12 +245,13 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     c.font = '10px system-ui'; c.textAlign = 'center'; c.fillStyle = '#b9b8b28c';
     for (const [text, x, y] of rings) if (!taken.some((b) => x - 24 < b[2] && x + 24 > b[0] && y - 9 < b[3] && y + 2 > b[1])) c.fillText(text, x, y);
     c.textAlign = 'left';
-    // Point at a station, or its name, for how far away it is.
-    const o = dots.find((d) => d.s.id === hover); canvas.dataset.tip = o ? [o.s.call, o.s.far].filter(Boolean).join(' ') : '';
+    // Point at a station, or its name, for how far away it is, its frequency and its mode.
+    const o = dots.find((d) => d.s.id === hover); canvas.dataset.tip = o ? [o.s.call, o.s.far, o.s.tuned].filter(Boolean).join(' ') : '';
     if (o) {
-      c.font = '600 12px system-ui'; const a = c.measureText(o.s.call).width, b = o.s.far ? c.measureText(o.s.far).width + 9 : 0, wide = a + b + 16;
-      const y = Math.max(2, Math.min(g.h - 26, o.y - 12)), over = o.x + 9 + wide > g.w - 4 || (card && o.x < card[0] && o.x + 9 + wide > card[0] && y + 24 > card[1]), X = over ? o.x - 9 - wide : o.x + 9;
-      c.fillStyle = '#26292bf5'; c.strokeStyle = '#ffffff40'; c.lineWidth = 1; c.beginPath(); c.roundRect(X, y, wide, 24, 4); c.fill(); c.stroke();
+      c.font = '600 12px system-ui'; const a = c.measureText(o.s.call).width, b = o.s.far ? c.measureText(o.s.far).width + 9 : 0; c.font = '12px system-ui';
+      const tall = o.s.tuned ? 41 : 24, wide = Math.max(a + b, o.s.tuned ? c.measureText(o.s.tuned).width : 0) + 16, y = Math.max(2, Math.min(g.h - tall - 2, o.y - tall / 2)), over = o.x + 9 + wide > g.w - 4 || (card && o.x < card[0] && o.x + 9 + wide > card[0] && y + tall > card[1]), X = over ? o.x - 9 - wide : o.x + 9;
+      c.fillStyle = '#26292bf5'; c.strokeStyle = '#ffffff40'; c.lineWidth = 1; c.beginPath(); c.roundRect(X, y, wide, tall, 4); c.fill(); c.stroke();
+      if (o.s.tuned) { c.fillStyle = '#c9c8c2'; c.fillText(o.s.tuned, X + 8, y + 33); } c.font = '600 12px system-ui';
       c.fillStyle = '#fff'; c.fillText(o.s.call, X + 8, y + 16); if (b) { c.fillStyle = '#93c9ba'; c.fillText(o.s.far, X + 17 + a, y + 16); }
     }
     canvas.dataset.reach = Math.round(h / 2 / cam.k); canvas.dataset.mid = `${Math.round(cam.x)},${Math.round(cam.y)}`; if (glide) again(); else if (busy) frame = setTimeout(() => requestAnimationFrame(draw), 33);
