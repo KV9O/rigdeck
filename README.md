@@ -4,6 +4,8 @@
 
 **RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW decoder, AI noise reduction and recording. See the [supported radios](#radios).
 
+![RigDeck transmitting in FreeDV, with lines on a world map to the stations hearing it. The call signs are made up.](docs/map.png)
+
 **RigDeck is free and open source.** Anyone can use it, see how it works, change it and share it, under the GNU GPL version 3.
 
 **[Join RigDeck on Discord](https://discord.gg/pwpyKvhW4e)** for help, ideas, and finding someone to talk to on the air.
@@ -21,7 +23,7 @@ KV9O
 | **Mac with Intel** | [RigDeck-0.10.26-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.26/RigDeck-0.10.26-x64.dmg) |
 | Source code | [RigDeck-0.10.26-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.26/RigDeck-0.10.26-source.zip) |
 
-See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
+See [what is new](CHANGELOG.md) in each version. Notes and source code for older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
 ## What it does
 
@@ -115,9 +117,9 @@ Most of these radios have not been tested with RigDeck, so reports are valuable,
 1. Connect to the radio and try tuning, changing mode, listening, transmitting into a dummy load, and the meters. Note what the radio itself shows.
 2. Choose **Send feedback** at the top of the window, without disconnecting. If the radio will not connect, do it right after the failed attempt.
 3. Fill in the checklist, say what happened if something went wrong, then save the file.
-4. Read the file. Then choose **Report a problem** in the same window and drag the file into the form, or send it to whoever gave you RigDeck.
+4. Read the file. Then choose **Report a problem** in the same window and drag the file into the form.
 
-**Suggest a feature** opens a form for ideas. Both forms open on GitHub in your browser, with your RigDeck version, radio model and system filled in. You need a GitHub account that can see RigDeck, and nothing is sent until you submit the form.
+**Suggest a feature** opens a form for ideas. Both forms open on GitHub in your browser, with your RigDeck version, radio model and system filled in. You need a free GitHub account, and nothing is sent until you submit the form.
 
 **Questions, or just want to talk it over?** Ask on [Discord](https://discord.gg/pwpyKvhW4e). Use the forms above for problems and features, so they don't get lost in chat.
 
