@@ -88,6 +88,37 @@ for (const [times, say] of [[1, 0], [9, 1]]) test(`Tune antenna refused ${times 
   await until(() => st.state.tuner === 1, 'button back to normal', 2000);
 });
 
+test('ft710: tuning is followed until the radio says it is done, with the SWR it reached', async (t) => {
+  const { sim, st } = await plug(t, 'ft710');
+  st.set('tuner', 2); await sleep(700);
+  assert.equal(st.state.tuner, 2, 'still tuning'); assert.equal(st.state.tuned, undefined);
+  st.set('tuner', 2);                                       // a second press while it works changes nothing
+  await until(() => st.state.tuned, 'the end'); await until(() => st.state.tuner === 1, 'tuner on');
+  const swr = C.calibrate('swr', st.state.tuned.swr, st.rig.model.cal);
+  assert.ok(swr > 1.2 && swr < 2, 'SWR ' + swr);
+  assert.deepEqual(sim.log.filter((c) => /^AC\d/.test(c)), ['AC003']);
+  const at = st.state.tuned.at; st.set('tuner', 2); await sleep(400); st.set('tuner', 0); await sleep(1900);
+  assert.equal(st.state.tuned.at, at, 'stopped by hand is not finished');
+});
+
+test('ft710: a radio that will not say how tuning goes still gives the button back', async (t) => {
+  const { sim, st } = await plug(t, 'ft710'), real = sim._yaesu.bind(sim);
+  sim._yaesu = (c) => (c === 'RI0' ? false : real(c));
+  st.set('tuner', 2); await sleep(300);
+  await until(() => st.state.tuner === 1, 'button back', 4000); assert.equal(st.state.tuned, undefined);
+});
+
+test('ft710: filter width follows the mode, and TCI programs can set it', async (t) => {
+  const { sim, st } = await plug(t, 'ft710'), T = require('../src/tci/server').TciServer.prototype._band, band = () => T.call({ rig: st }), wide = () => { const [a, b] = band(); return b - a; };
+  await st.setMode('USB', 1); await until(() => st.state.filterWidth === 0, 'normal width'); assert.equal(wide(), 2700);
+  st.set('filterWidth', 13); await until(() => sim.val.SH0 === '013', '2.4 kHz'); assert.equal(wide(), 2400);
+  await st.setMode('CW', 1); sim.val.SH0 = '010'; await until(() => st.state.filterWidth === 10, 'CW width'); assert.equal(wide(), 500);
+  st.set('filterWidth', 99); await until(() => sim.val.SH0 === '021', 'widest in CW'); assert.equal(wide(), 4000);
+  await st.setMode('AM', 1); await sleep(300); const n = sim.log.length; st.set('filterWidth', 5); await sleep(900);
+  assert.ok(!sim.log.slice(n).some((c) => c.startsWith('SH0')), 'fixed in AM');
+  assert.equal(C.nearest(st.rig.model.widths.voice, 2410), 13);
+});
+
 test('the wrong radio, or none, is explained and nothing is keyed', async (t) => {
   const a = await plug(t, 'ftdx10', 'ft710');
   await until(() => a.st.state.link === 'failed', 'wrong radio');

@@ -2,6 +2,7 @@
 // Yaesu and Kenwood radios: short text commands ending in ";". Reads are
 // answered with the same letters; changes are not answered at all.
 const { Rig } = require('./rig');
+const { widthsFor } = require('./civ');
 
 const REPLY_MS = 350, WRITE_MS = 25, REFUSE_MS = 200;
 const ERR = new Set(['?', 'E', 'O', 'N']);
@@ -77,6 +78,7 @@ class CatRig extends Rig {
       const r = /^RM(\d)(\d{4})$/.exec(m);
       if (r) { const k = md.rm[r[1]]; if (k) this.patch({ [k]: +r[2] }); return; }
     } else {
+      if (/^RI0\d{7}$/.test(m)) return;                                    // read in _follow
       if (/^TX[012]$/.test(m)) return this._txSeen(m[2] !== '0');
       if (/^VS[01]$/.test(m)) { if (!this._held('vfo')) this.patch({ vfo: m[2] === '1' ? 'B' : 'A' }); return; }
       if (md.st ? /^ST[012]$/.test(m) : /^FT[01]$/.test(m)) { if (!this._held('split')) this.patch({ split: m[2] !== '0' }); return; }
@@ -86,6 +88,7 @@ class CatRig extends Rig {
       const d = m.slice(c.cmd.length, c.cmd.length + c.len);
       if (d.length !== c.len || !/^\d+$/.test(d)) continue;
       const key = k === 'sMeter' && !this.yaesu && s.ptt ? 'poMeter' : k;   // one meter, two jobs
+      if (key === 'tuner' && this.tuneRun) return;                         // _follow knows better
       if (!this._held(key)) this.patch({ [key]: c.dec(d) });
       return;
     }
@@ -107,7 +110,7 @@ class CatRig extends Rig {
   _pttQuery() { return this._ask(this.yaesu ? 'TX;' : 'IF;', 1, 'ptt'); }
   read(key, prio = 2) {
     const c = this.cat[key];
-    if (!c) return Promise.resolve(null);
+    if (!c || (key === 'filterWidth' && !this._widths())) return Promise.resolve(null);
     const cmd = !this.yaesu && key === 'poMeter' ? this.cat.sMeter.cmd : c.cmd;
     return this._ask(cmd + ';', prio, 'get:' + key).then((r) => {
       // One refusal may belong to the change sent just before, so wait for two.
@@ -117,6 +120,15 @@ class CatRig extends Rig {
       else if (r?.ok && this.unsupported.delete(key)) this.patch({ unsupported: [...this.unsupported.keys()] });
       return r;
     });
+  }
+  _widths() { const s = this.state; return widthsFor(this.model.widths, s['mode' + s.vfo], s.data); }
+  // Every mode has a width of its own, so ask again as soon as the mode changes.
+  _widthNow() {
+    const s = this.state, now = [s.vfo, s['mode' + s.vfo], s.data].join();
+    if (!this.cat.filterWidth || now === this.widthOf) return;
+    this.widthOf = now; this.refused.delete('filterWidth'); this.recent.delete('filterWidth');
+    if (this.unsupported.delete('filterWidth')) this.patch({ unsupported: [...this.unsupported.keys()] });
+    this.read('filterWidth', 1);
   }
   _readModes(prio) {
     const md = this.model;
@@ -139,6 +151,7 @@ class CatRig extends Rig {
     this.poll = setInterval(() => {
       if (this.queue.length > 10) return;
       n++;
+      this._widthNow();
       const tx = this.state.ptt;
       if (!tx) { this.read('sMeter', 1); if (this.cat.tempMeter && n % 20 === 0) this.read('tempMeter', 2); }
       else if (this.yaesu) this.read(this.txGauges[n % this.txGauges.length], 1);
@@ -189,6 +202,8 @@ class CatRig extends Rig {
     if (key === 'split') return this._setSplit(!!value);
     const c = this.cat[key];
     if (!c || c.ro) return;
+    if (key === 'filterWidth') { const list = this._widths(); if (!list || !(value >= 0)) return; value = Math.min(list.length, Math.round(value)); }
+    if (key === 'tuner') { if (value !== 2) this.tuneRun = null; else if (this.tuneRun) return; }
     const d = String(c.enc(value)).padStart(c.len, '0');
     this._hold(key);
     this.patch({ [key]: c.dec(d) });
@@ -202,7 +217,33 @@ class CatRig extends Rig {
     if (r && !r.ok && this.online) { await this._write(c.cmd + c.enc(1) + ';', 'set:tuner', REFUSE_MS); if (this.online) r = await go(); }
     if (!this.online) return;
     if (r && !r.ok) { this.emit('notice', `The ${this.model.name} refused to start its antenna tuner.`); this.recent.delete('tuner'); return this.read('tuner', 1); }
+    if (this.model.status && this.state.tuner === 2) return this._follow();
     setTimeout(() => this.read('tuner', 1), 1500);
+  }
+  // The radio says when its tuner is at work. Watch until it is done, and keep the last SWR it had while tuning.
+  async _follow() {
+    const run = this.tuneRun = {}, t0 = Date.now(), mine = () => this.online && this.tuneRun === run;
+    let seen = false, done = false, swr = 0, no = 0;
+    while (mine() && Date.now() - t0 < 60000) {
+      const r = await this._ask('RI0;', 1, 'ri');
+      if (!mine()) return;
+      if (!r?.ok || !/^RI0\d{7}$/.test(r.body)) { if (++no >= 4) break; }
+      else {
+        no = 0;
+        if (r.body[7] === '1') seen = true; else if (seen) { done = true; break; } else if (Date.now() - t0 > 1500) break;
+        if (seen) { const m = await this._ask('RM6;', 1, 'get:swrMeter'), v = m?.ok ? +m.body.slice(3, 6) : 0; if (v > 0) swr = v; }
+      }
+      await new Promise((q) => setTimeout(q, 100));
+    }
+    if (!mine()) return;
+    this.tuneRun = null; this.recent.delete('tuner');
+    if (done) this.patch({ tuned: { at: Date.now(), swr } });
+    // Without a status to go by, keep asking about the tuner itself until it is done.
+    const ask = async () => {
+      await this.read('tuner', 1);
+      if (this.online && !this.tuneRun && this.state.tuner === 2 && Date.now() - t0 < 60000) setTimeout(ask, 500);
+    };
+    return ask();
   }
   _setSplit(on) {
     const md = this.model, v = this.state.vfo;

@@ -71,7 +71,7 @@ class SimCat {
   _read(key) {
     const t = performance.now() / 1000, talk = this.keyed ? 0.6 + 0.4 * Math.abs(Math.sin(t * 3)) : 0;
     const w = +this.val.PC * talk;
-    return { sMeter: () => this._cal('s', -14 + 18 * Math.sin(t * 0.7) * Math.sin(t * 0.23)), poMeter: () => (this.keyed ? this._cal('po', w) : 0), swrMeter: () => (this.keyed ? this._cal('swr', 1.3) : 0), alcMeter: () => (this.keyed ? this._cal('alc', 60 * talk) : 0),
+    return { sMeter: () => this._cal('s', -14 + 18 * Math.sin(t * 0.7) * Math.sin(t * 0.23)), poMeter: () => (this.keyed ? this._cal('po', w) : 0), swrMeter: () => (this.tuneEnd > performance.now() ? this._cal('swr', 1.3 + (this.tuneEnd - performance.now()) / 800) : this.keyed ? this._cal('swr', 1.3) : 0), alcMeter: () => (this.keyed ? this._cal('alc', 60 * talk) : 0),
       compMeter: () => (this.keyed ? this._cal('comp', 5 * talk) : 0), idMeter: () => this._cal('id', this.keyed ? 2 + 16 * talk : 1.2), vdMeter: () => this._cal('vd', 13.7), tempMeter: () => this._cal('temp', this.keyed ? 118 : 101) }[key]();
   }
   _common(c) {
@@ -89,7 +89,7 @@ class SimCat {
       if (!rest) return p.cmd + (p.ro ? String(this._read(k)).padStart(p.len, '0') : this.val[p.cmd]);
       if (p.ro || rest.length !== p.len || !/^\d+$/.test(rest)) return false;
       this.val[p.cmd] = rest;
-      if (k === 'tuner' && rest === p.enc(2)) setTimeout(() => { this.val[p.cmd] = p.enc(1); }, 900);
+      if (k === 'tuner' && rest === p.enc(2)) { const ms = this.model.status ? 1600 : 900; this.tuneEnd = performance.now() + ms; setTimeout(() => { this.val[p.cmd] = p.enc(1); }, ms); }
       return true;
     }
     return false;
@@ -106,6 +106,7 @@ class SimCat {
     }
     if (c === 'TX') return 'TX' + this.tx;
     if (/^TX[01]$/.test(c)) { this.tx = +c[2]; return true; }
+    if (m.status && c === 'RI0') return `RI000${this.tx ? 1 : 0}0${this.tuneEnd > performance.now() ? 1 : 0}00`;
     if (m.vs && c === 'VS') return 'VS' + this.vfo;
     if (m.vs && /^VS[01]$/.test(c)) { this.vfo = +c[2]; return true; }
     if (m.st && c === 'ST') return 'ST' + this.split;

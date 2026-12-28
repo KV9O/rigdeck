@@ -2,6 +2,15 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.25](https://github.com/KV9O/rigdeck/releases/tag/v0.10.25) (December 27, 2026)
+
+- **RigDeck asks for your call sign.** It asks right after the first start, and again when you turn on FreeDV without one, because FreeDV sends it inside your signal. If you only listen, you can go on without it.
+- **Filter width on the FT-710.** Receive, Filter has a Width slider: 300 Hz to 4 kHz on sideband, and 50 Hz to 4 kHz in CW, PSK and data. It says Normal while the radio uses its own usual width. AM and FM are fixed on this radio. Tried only on the simulated FT-710 so far.
+- **See the antenna tuner work on the FT-710.** Tune antenna counts the seconds until the radio says it is done, then shows the SWR it reached. Also tried only on the simulated FT-710 so far.
+- **Fixed: the ANALOG / FREEDV button stuck on FREEDV.** It stopped changing once 15 minutes had passed since the last FreeDV station you heard, although clicking it still switched the radio. The FreeDV signal panel stayed open for the same reason.
+- **The stations you heard clear by themselves.** Each one drops off ten minutes after you last heard it, and the list starts again when you change frequency, just like the stations that heard you.
+- **Spot other RigDeck users.** A little tower with a flashing light stands beside them on the FreeDV map and in the station list. Point at it and it says "Using RigDeck!" They show up when they have put themselves on the map, and so do you.
+
 ## [0.10.24](https://github.com/KV9O/rigdeck/releases/tag/v0.10.24) (December 27, 2026)
 
 - **See at a glance whether you are in analog or FreeDV.** The top bar shows ANALOG in amber or FREEDV in green, so silence between FreeDV signals does not look like a fault. Click it to switch. Going back to analog returns the radio to the mode you had.

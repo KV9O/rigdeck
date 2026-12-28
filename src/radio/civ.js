@@ -131,6 +131,9 @@ function parseParam(body, params = PARAMS) {
   return null;
 }
 
+// Radios with a list of widths: the one for this mode, or null where the width is fixed or unknown.
+const widthsFor = (widths, mode, data) => (['LSB', 'USB'].includes(mode) ? (data ? widths.narrow : widths.voice) : ['CW', 'CW-R', 'PSK'].includes(mode) ? widths.narrow : null);
+const nearest = (list, hz) => list.reduce((best, w, i) => (Math.abs(w - hz) < Math.abs(list[best] - hz) ? i : best), 0) + 1;
 function widthHz(mode, index) {
   if (mode === 'FM') return null;
   if (mode === 'AM') return 200 * (index + 1);
@@ -176,4 +179,4 @@ const BANDS = [
   { id: 12, name: 'GEN', lo: 0, hi: 60000000, home: 15000000, mode: 'AM' }
 ];
 
-module.exports = { CODEC: { byte, level, flag, offset }, CAL_7700: CAL, MODES, MODE_NAMES, PARAMS, BANDS, toBcd, fromBcd, encodeFreq, decodeFreq, frame, FrameReader, parseParam, widthHz, widthIndex, calibrate };
+module.exports = { CODEC: { byte, level, flag, offset }, CAL_7700: CAL, MODES, MODE_NAMES, PARAMS, BANDS, toBcd, fromBcd, encodeFreq, decodeFreq, frame, FrameReader, parseParam, widthsFor, nearest, widthHz, widthIndex, calibrate };

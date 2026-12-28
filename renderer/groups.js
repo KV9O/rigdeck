@@ -15,6 +15,8 @@
     }
     return out.sort((a, b) => b.active - a.active || b.count - a.count || b.talking - a.talking || b.fresh - a.fresh || a.freq - b.freq);
   }
+  // Someone using RigDeck: every program on the FreeDV list says its own name.
+  globalThis.onRigDeck = (s) => /^RigDeck\b/i.test(s.soft || '');
   globalThis.groupStations = groups; globalThis.NEAR_HZ = NEAR;
 })();
-if (typeof module !== 'undefined') module.exports = { groups: globalThis.groupStations };
+if (typeof module !== 'undefined') module.exports = { groups: globalThis.groupStations, onRigDeck: globalThis.onRigDeck };

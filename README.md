@@ -16,10 +16,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.10.24.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.24/RigDeck-Setup-0.10.24.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.24-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.24/RigDeck-0.10.24-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.10.24-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.24/RigDeck-0.10.24-x64.dmg) |
-| Source code | [RigDeck-0.10.24-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.24/RigDeck-0.10.24-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.10.25.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.25/RigDeck-Setup-0.10.25.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.25-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.25/RigDeck-0.10.25-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.10.25-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.25/RigDeck-0.10.25-x64.dmg) |
+| Source code | [RigDeck-0.10.25-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.25/RigDeck-0.10.25-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -33,6 +33,7 @@ See [what is new](CHANGELOG.md) in each version. Older versions are under [Relea
 - **Hear the first words.** A RADE V2 receiver needs a moment to lock, and what was said until then is normally lost. RigDeck goes back and decodes it.
 - **See how far you reached.** After each transmission, a faint coral outline shows how far you were heard in each direction, and a gold one how far away you heard others.
 - **See who is here.** The map marks the stations on your frequency, draws a line to the ones you are in contact with, and counts who heard you and whom you heard.
+- **Spot other RigDeck users.** A little tower with a flashing light marks them on the map and in the station list. Point at it and it says "Using RigDeck!"
 - **Be seen.** Your call sign goes out inside the signal. List your station and others see your message and your signal reports too.
 - **Find a contact.** Everyone on the air with RADE is listed by frequency, with who is talking. Frequencies in use come first, then those with the most people. One click takes you there. The arrow beside a frequency opens the stations on it, and a click on someone already with you shows them on the map.
 - **Signal details when you want them.** A five-minute graph, dropouts, frequency drift, and how others hear you.
@@ -94,9 +95,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.10.24.exe` |
-| Mac, Apple silicon | `RigDeck-0.10.24-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.10.24-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.10.25.exe` |
+| Mac, Apple silicon | `RigDeck-0.10.25-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.10.25-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -105,7 +106,7 @@ The installers are not signed with a paid developer certificate, so both systems
 
 RigDeck was called TCI Console, and IC-7700 Remote before that. It installs beside them and copies the newest settings it finds, except the radio password, which you type once more. Do not run two at once, because they use the same TCI port; you can delete the older ones.
 
-Type your call sign in Settings to show it at the top of the window. RigDeck also uses it for CW messages. It is never sent to the internet unless you turn on "List my station" on the FreeDV page.
+RigDeck asks for your call sign the first time it starts, and again when you turn on FreeDV without one. You can change it in Settings. RigDeck shows it at the top of the window. RigDeck also uses it for CW messages. It is never sent to the internet unless you turn on "List my station" on the FreeDV page.
 
 ## Send feedback
 
@@ -301,7 +302,7 @@ The list comes from [qso.freedv.org](https://qso.freedv.org) and needs the inter
 
 To be shown there yourself, click your own card on the FreeDV page, turn on "List my station while RADE is on" and type your grid square. It is off to begin with. While you are listed, RigDeck also reports the RADE signals you receive, so those stations can see how well you hear them.
 
-**Who hears you.** While RADE is on, **Heard by** at the right of the status row counts the stations hearing you, and the map opens by itself. Close it with ✕ to see the spectrum, and RigDeck remembers that; click **Heard by** to have it back. If you are not listed yet, type your call sign and grid square there and press **Put me on the map**, and add a message if you like. **Take me off the map** is in the same place. Blue marks the stations on your frequency, and a line goes to those among them that you have heard in the last few minutes. The map frames by itself those in contact with you, with the whole path between you, or else those on your frequency. Drag it to look around, use the mouse wheel to go closer where you point, and press **Auto** to hand it back. Lines follow the great circle, the shortest way around the earth, and an arrow at the edge points to a contact out of view. Point at a station for its distance, frequency and mode. Green is who hears you, gold is whom you hear, and a half-and-half dot is both. While you transmit, a red line runs to every station reporting that it hears you, with your signal moving along it, and fades when you stop. Then a faint coral outline shows your reach: how far away you were heard, in each direction. It is drawn from the stations that reported you, so an area outside it may only mean that nobody was listening there. A station stops counting over two minutes once it leaves your frequency or goes off the air, and the outline draws back. A thin gold outline shows the same for the stations you heard. Where gold goes past coral, you hear people who don't hear you. Both start again when you change frequency. A red tower with your call sign marks you while you are on the map for others. Other lines fade after a minute without hearing the station and are gone after three. Stations that heard you drop off after ten minutes, and start again when you change frequency. The total of stations you heard counts from when you opened RigDeck. Most stations report a signal without saying whose it is, so RigDeck matches each report to the one station transmitting on that frequency. If two are transmitting there, it does not guess. Only stations that report to FreeDV Reporter can appear, so others may hear you too. The map is built into RigDeck and uses no map service.
+**Who hears you.** While RADE is on, **Heard by** at the right of the status row counts the stations hearing you, and the map opens by itself. Close it with ✕ to see the spectrum, and RigDeck remembers that; click **Heard by** to have it back. If you are not listed yet, type your call sign and grid square there and press **Put me on the map**, and add a message if you like. **Take me off the map** is in the same place. Blue marks the stations on your frequency, and a line goes to those among them that you have heard in the last few minutes. The map frames by itself those in contact with you, with the whole path between you, or else those on your frequency. Drag it to look around, use the mouse wheel to go closer where you point, and press **Auto** to hand it back. Lines follow the great circle, the shortest way around the earth, and an arrow at the edge points to a contact out of view. Point at a station for its distance, frequency and mode. Green is who hears you, gold is whom you hear, and a half-and-half dot is both. While you transmit, a red line runs to every station reporting that it hears you, with your signal moving along it, and fades when you stop. Then a faint coral outline shows your reach: how far away you were heard, in each direction. It is drawn from the stations that reported you, so an area outside it may only mean that nobody was listening there. A station stops counting over two minutes once it leaves your frequency or goes off the air, and the outline draws back. A thin gold outline shows the same for the stations you heard. Where gold goes past coral, you hear people who don't hear you. Both start again when you change frequency. A red tower with your call sign marks you while you are on the map for others. Other lines fade after a minute without hearing the station and are gone after three. Stations that heard you, and stations you heard, drop off after ten minutes, and both lists start again when you change frequency. Most stations report a signal without saying whose it is, so RigDeck matches each report to the one station transmitting on that frequency. If two are transmitting there, it does not guess. Only stations that report to FreeDV Reporter can appear, so others may hear you too. The map is built into RigDeck and uses no map service.
 
 To transmit, turn on Microphone and press Transmit. Two levels are under **Transmit levels** on the FreeDV page. **Microphone** is your voice, adjusted by itself unless you choose By hand. **FreeDV level** is how strongly the signal drives the radio: lower it until the ALC meter barely moves, or on a FlexRadio, until the Level meter stays below 0 dB. If **CLIP** next to ON AIR turns red, the sound is too loud: point at it to see what to turn down. Your call sign from Settings goes out inside the RADE signal: all through each transmission in V2, and at the end of it in V1, where it can have 8 characters and no slash. Say it too, as your rules require. Call signs read from stations you receive appear under the status row.
 
@@ -378,6 +379,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.24-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.25-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW decoder from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics.

@@ -266,6 +266,13 @@
   <footer><button type="button" id="capNo" class="plain">Not now</button><button type="button" id="capGo" class="solid">Download</button></footer>
 </form></dialog>
 
+<dialog id="callAsk" class="warn" aria-labelledby="kHead"><form method="dialog">
+  <h2 id="kHead">What is your call sign?</h2>
+  <p id="kWhy"></p>
+  <div class="pair"><label>Your call sign<input id="kCall" maxlength="12" spellcheck="false" autocomplete="off" placeholder="W1AW" autofocus></label><label class="narrow">Grid square<input id="kGrid" maxlength="6" spellcheck="false" autocomplete="off" placeholder="EN53"></label></div>
+  <p id="kSay" role="status">The grid square is optional. It places you on the map. Others see you only if you choose to be listed.</p>
+  <footer><button type="button" id="kNo" class="plain">Not now</button><button type="submit" id="kOk" class="solid">Save</button></footer>
+</form></dialog>
 <dialog id="forget" class="warn"><form method="dialog">
   <h2 id="fTitle"></h2>
   <p>Its settings and saved password are deleted from this computer. You can add the radio again later.</p>

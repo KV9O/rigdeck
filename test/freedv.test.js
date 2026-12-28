@@ -100,3 +100,9 @@ test('nobody is counted as hearing you unless you are sending', async (t) => {
   f.map.get('a').hears.clear(); f.sentAt -= 11000; assert.equal(await rx('KV9O/P'), false); await rx('K1ABC'); assert.ok(f.map.get('a').hears.has('K1ABC'), 'others are still shown');
   f.report(null, null, { call: 'KV9O', tx: false }); f.open(); await until(() => f.state === 'live'); assert.equal(await rx('KV9O'), false, 'also when not listed');
 });
+
+test('FreeDV Reporter: other RigDeck users are told apart by the program they name', () => {
+  const { onRigDeck } = require('../renderer/groups.js');
+  for (const soft of ['RigDeck 0.10.24', 'RigDeck', 'rigdeck 1.0']) assert.ok(onRigDeck({ soft }), soft);
+  for (const soft of ['FreeDV 2.0.1', 'NotRigDeck 1', 'RigDecker', '', undefined]) assert.ok(!onRigDeck({ soft }), String(soft));
+});

@@ -323,7 +323,7 @@ header button.call{background:none;border:0;padding:0}header button.call.ask{fon
 @media(max-height:760px){.connect{gap:8px}.connect .tagline{display:none}.connect .stack{gap:9px}.connect input,.connect select{padding-block:6px}.connect .hint{margin-top:2px;padding-top:8px}#cMe{padding-top:8px}}
 #mapLeave{order:9;flex:none;white-space:nowrap}#mapLeave[hidden],.vfobtns [hidden],#modes [hidden]{display:none!important}
 /* The lists of who heard whom: an arrow shows the rest, and a long list scrolls. */
-#mapWho{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#4a5053 transparent;padding-right:4px;margin-right:-4px}#mapWho .old{opacity:.5}
+#mapWho{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#4a5053 transparent;padding-right:4px;margin-right:-4px}
 #mapWho button.more{display:flex;gap:7px;color:var(--soft);font-size:12px;padding:4px 0}#mapWho button.more::after{content:'';width:6px;height:6px;margin-top:-4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}#mapWho button.more.open::after{transform:rotate(-135deg);margin-top:3px}
 #mapWho.below{-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent)}
 .maphead.open::before{content:'';position:absolute;z-index:-1;inset:-10px -14px -8px -14px;border-radius:10px;background:#111415e0}.maphead.open{z-index:1}
@@ -356,3 +356,10 @@ header button.call{background:none;border:0;padding:0}header button.call.ask{fon
 .clip{display:none;border:0;cursor:pointer}.tx header button.clip{display:block;color:#8b8d89;background:#202223;box-shadow:inset 0 0 0 1px #34383a}.tx header button.clip.on{color:#fff!important;background:#d93a22!important;box-shadow:inset 0 0 0 1px #ff8a73,0 0 16px #e4523bb0}.clipsay{color:#ff9a87!important}
 #wFull{justify-self:start}
 header button.sound{border:0;cursor:pointer;min-width:74px;text-align:center;color:#f0cf87;background:#2c2618;box-shadow:inset 0 0 0 1px #6b5a30}header button.sound:hover{background:#3a3220}header button.sound.fdv{color:#062420;background:#4fd6bd;box-shadow:inset 0 0 0 1px #8df0dd}header button.sound.fdv:hover{background:#74e3cf}header button.sound[hidden]{display:none}
+/* Someone else using RigDeck: a tower with a flashing light. */
+mark.rig{position:relative;display:inline-block;background:none;color:inherit;font-weight:400}.rig .tower{width:8px;height:16px;margin:-4px 0 -3px 6px;stroke:#d3d1ca}.rig .tower circle{fill:#ff5a40}
+.rig:hover::after{content:'Using RigDeck!';position:absolute;z-index:3;left:calc(100% + 6px);top:50%;transform:translateY(-50%);padding:2px 7px;border-radius:3px;background:#ff5a40;color:#1b0805;font:600 11px/1.5 system-ui;white-space:nowrap;pointer-events:none}
+:is(.stn,#mapWho button) b:has(.rig:hover){overflow:visible;z-index:3}#mapWho button{grid-template-columns:74px 1fr 40px}.mapcard .pal{color:#ff9a87;font-weight:600}
+@media(prefers-reduced-motion:no-preference){.rig .tower circle{animation:beacon 1.9s linear infinite}}@keyframes beacon{0%,26%,46%,100%{fill:#ff5a40;filter:none}15%,36%{fill:#fff;filter:drop-shadow(0 0 3px #ff5a40) drop-shadow(0 0 5px #ff8a73)}}
+#tune{min-width:120px}
+#kCall,#kGrid{text-transform:uppercase}#kCall::placeholder,#kGrid::placeholder{text-transform:none}#kSay.bad{color:#ff9a87}

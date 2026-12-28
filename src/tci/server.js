@@ -6,7 +6,7 @@ const { WebSocketServer } = require('ws');
 const { EventEmitter } = require('node:events');
 const os = require('node:os');
 const { Resampler } = require('../audio/resample');
-const { widthHz, widthIndex, calibrate } = require('../radio/civ');
+const { widthsFor, nearest, widthHz, widthIndex, calibrate } = require('../radio/civ');
 
 const FORMATS = ['int16', 'int24', 'int32', 'float32'];
 const BYTES = [2, 3, 4, 4];
@@ -185,7 +185,8 @@ class TciServer extends EventEmitter {
   _band() {
     const s = this.rig.state, mode = s['mode' + s.vfo];
     // Not every radio says how wide its filter is; then give the usual width.
-    const w = (s.filterWidth === undefined ? { CW: 500, 'CW-R': 500, AM: 6000, RTTY: 500, 'RTTY-R': 500 }[mode] || (mode === 'FM' ? 0 : 2700) : widthHz(mode, s.filterWidth)) || 12000;
+    const list = this.rig.model.widths, own = list ? widthsFor(list, mode, s.data)?.[s.filterWidth - 1] : s.filterWidth === undefined ? undefined : widthHz(mode, s.filterWidth) || 12000;
+    const w = (own === undefined ? { CW: 500, 'CW-R': 500, AM: 6000, RTTY: 500, 'RTTY-R': 500 }[mode] || (mode === 'FM' ? 0 : 2700) : own) || 12000;
     if (!mode) return [0, 2700];
     if (mode === 'AM' || mode === 'FM') return [-w / 2, w / 2];
     if (mode.startsWith('CW')) return [-w / 2, w / 2];
@@ -253,7 +254,10 @@ class TciServer extends EventEmitter {
         return reply('ritOffset');
       case 'rx_channel_enable': return this._send(c, `rx_channel_enable:0,${a[1] || 0},${(a[1] || '0') === '0'}`);
       case 'rx_filter_band':
-        if (num(a[1]) !== null && num(a[2]) !== null && s['mode' + s.vfo] !== 'FM') rig.set('filterWidth', widthIndex(s['mode' + s.vfo], Math.abs(num(a[2]) - num(a[1]))));
+        if (num(a[1]) !== null && num(a[2]) !== null && s['mode' + s.vfo] !== 'FM') {
+          const hz = Math.abs(num(a[2]) - num(a[1])), mode = s['mode' + s.vfo], list = rig.model.widths && widthsFor(rig.model.widths, mode, s.data);
+          if (!rig.model.widths) rig.set('filterWidth', widthIndex(mode, hz)); else if (list) rig.set('filterWidth', nearest(list, hz));
+        }
         return reply('filterWidth');
       case 'rx_apf_enable':
         if (a.length > 1) rig.set('apf', bool(a[1]) ? 2 : 0);

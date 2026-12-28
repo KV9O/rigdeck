@@ -37,6 +37,15 @@ export function reach(list) {
   const least = Math.min(1400, Math.max(...list.map((s) => s.km)) * 0.4);
   return Array.from({ length: 180 }, (_, i) => { let q = least ** 3; for (const s of list) { const d = Math.abs(wrap(i * 2 - s.deg)) / 44; q += (s.km * 1.04 * Math.exp(-d * d)) ** 3; } return Math.min(17000, q ** (1 / 3)); });
 }
+// Someone else using RigDeck: a smaller tower on their dot, with a light that flashes twice, then rests.
+function pal(c, x, y, color, lit) {
+  const top = y - 18, path = () => { c.beginPath(); c.moveTo(x - 4.5, y - 2); c.lineTo(x, top); c.lineTo(x + 4.5, y - 2); c.moveTo(x - 3.4, y - 6); c.lineTo(x + 2.2, y - 10.5); c.moveTo(x + 3.4, y - 6); c.lineTo(x - 2.2, y - 10.5); };
+  c.save(); c.lineCap = c.lineJoin = 'round';
+  c.strokeStyle = '#101314e0'; c.lineWidth = 4; path(); c.stroke(); c.strokeStyle = color; c.lineWidth = 1.3; path(); c.stroke();
+  c.fillStyle = '#ff5a40'; c.globalAlpha = lit * 0.45; c.beginPath(); c.arc(x, top, 3 + lit * 5, 0, TAU); c.fill();
+  c.globalAlpha = 1; c.fillStyle = lit > 0.5 ? '#fff' : '#ff8a73'; c.beginPath(); c.arc(x, top, 1.9 + lit * 0.9, 0, TAU); c.fill(); c.restore();
+}
+const flash = (t) => { const p = (t / 1900) % 1, one = (at) => Math.exp(-(((p - at) / 0.055) ** 2)); return Math.max(one(0.15), one(0.36)); };
 // Your station: a small lattice tower, standing on x, y.
 function tower(c, x, y, sending, seen) {
   const path = () => { c.beginPath(); c.moveTo(x - 6, y); c.lineTo(x - 1, y - 18); c.lineTo(x + 1, y - 18); c.lineTo(x + 6, y); c.moveTo(x, y - 18); c.lineTo(x, y - 23); c.moveTo(x - 5.2, y - 3); c.lineTo(x + 3.6, y - 9); c.moveTo(x + 5.2, y - 3); c.lineTo(x - 3.6, y - 9); c.moveTo(x - 3.6, y - 9); c.lineTo(x + 2.2, y - 14); c.moveTo(x + 3.6, y - 9); c.lineTo(x - 2.2, y - 14); };
@@ -76,6 +85,7 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
   world.fill('evenodd');
   const px = world.getImageData(0, 0, W, H).data, mask = new Uint8Array(W * H); for (let i = 0; i < mask.length; i++) mask[i] = px[i * 4 + 3];
   const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let blink = 0;
   let home = { lat: 35, lon: -45 }, own = false, cam = null, aim = null, hand = false, drag = null, moved = false, rings = [], glide = null, hover = null, rolling = null, base = null, key = '', dots = [], state = { stations: [], picked: null }, frame = 0, last = 0; const air = new Map();
   const sides = [{ name: 'ears', key: 'heard', pens: [['#f0cf870a', 5], ['#f0cf8757', 1]] }, { name: 'cover', key: 'mine', fill: true, pens: [['#ff8a700e', 7], ['#ff9a8468', 1]] }].map((o) => ({ ...o, told: new Map(), cover: null, shown: 0, glint: 0 }));
 
@@ -137,7 +147,7 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     return full;
   }
   function draw(t = performance.now()) {
-    frame = 0;
+    frame = 0; clearTimeout(blink);
     if (!canvas.offsetParent || document.hidden) return;
     const [c, w, h] = fit(canvas), g = size(); if (w < 60 || h < 60) return;
     if (!cam) { cam = hold(aim || { x: 0, y: 0, k: 0 }, g); if (!hand) follow(); if (glide) { cam = hold(glide.to, g); glide = null; } }
@@ -210,7 +220,7 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     for (const id of air.keys()) if (!state.stations.some((s) => s.id === id)) air.delete(id);
     canvas.dataset.air = own ? state.stations.filter((s) => air.has(s.id)).map((s) => `${s.call} ${air.get(s.id).toFixed(1)}`).join() : '';
     canvas.dataset.lines = own ? state.stations.filter((s) => s.path).map((s) => `${s.call} ${s.path.toFixed(1)}`).join() : '';
-    dots = [];
+    dots = []; let blinks = false;
     const text = box('.maphead'), card = box('.mapcard');
     const order = [...state.stations].sort((a, b) => rank(a) - rank(b));
     for (const s of order) {
@@ -225,6 +235,7 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
       if (s.id === state.picked) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 4, 0, TAU); c.stroke(); }
       if (s.mine && s.heard && !s.tx) { c.fillStyle = '#f0cf87'; c.beginPath(); c.arc(x, y, r, -TAU / 4, TAU / 4); c.fill(); }       // heard both ways: half green, half gold
       if (s.here) { c.strokeStyle = HERE; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 3, 0, TAU); c.stroke(); }
+      if (s.rig) { pal(c, x, y, rank(s) < 2 ? '#c9c8c2' : color, move ? flash(t) : 0.6); blinks = true; }
       dots.push({ s, x, y });
     }
     // Rings spread from you for as long as you transmit.
@@ -232,7 +243,7 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     // Your tower: red while others can see you, gray while they can't.
     if (own) tower(c, hx, hy, state.sending, state.seen);
     // Names, the ones that matter first; one that would cover another waits for you to zoom or click.
-    const taken = [text, card, box('.maptools'), own && [hx - 9, hy - 28, hx + 9, hy + 4]].filter(Boolean);
+    const taken = [text, card, box('.maptools'), own && [hx - 9, hy - 28, hx + 9, hy + 4], ...dots.filter((d) => d.s.rig && at.get(d.s.id)[2] === null).map((d) => d.mast = [d.x - 6, d.y - 22, d.x + 6, d.y - 3])].filter(Boolean);
     c.textAlign = 'left'; c.lineWidth = 3; c.strokeStyle = '#101314d9';
     if (own && state.me) { c.font = '700 13px system-ui'; const tw = c.measureText(state.me).width, tx = hx + 13 + tw > g.w - 4 ? hx - 13 - tw : hx + 12; c.lineWidth = 4; c.strokeText(state.me, tx, hy - 12); c.fillStyle = state.seen ? '#fff' : '#b9b8b2'; c.fillText(state.me, tx, hy - 12); c.lineWidth = 3; taken.push([tx - 2, hy - 25, tx + tw + 2, hy - 7]); }
     canvas.dataset.me = own ? `${state.me} ${state.seen ? 'red' : 'gray'}` : '';
@@ -246,15 +257,15 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     for (const [text, x, y] of rings) if (!taken.some((b) => x - 24 < b[2] && x + 24 > b[0] && y - 9 < b[3] && y + 2 > b[1])) c.fillText(text, x, y);
     c.textAlign = 'left';
     // Point at a station, or its name, for how far away it is, its frequency and its mode.
-    const o = dots.find((d) => d.s.id === hover); canvas.dataset.tip = o ? [o.s.call, o.s.far, o.s.tuned].filter(Boolean).join(' ') : '';
+    const o = dots.find((d) => d.s.id === hover); canvas.dataset.tip = o ? [o.s.call, o.s.far, o.s.tuned, o.s.rig && 'Using RigDeck!'].filter(Boolean).join(' ') : '';
     if (o) {
       c.font = '600 12px system-ui'; const a = c.measureText(o.s.call).width, b = o.s.far ? c.measureText(o.s.far).width + 9 : 0; c.font = '12px system-ui';
-      const tall = o.s.tuned ? 41 : 24, wide = Math.max(a + b, o.s.tuned ? c.measureText(o.s.tuned).width : 0) + 16, y = Math.max(2, Math.min(g.h - tall - 2, o.y - tall / 2)), over = o.x + 9 + wide > g.w - 4 || (card && o.x < card[0] && o.x + 9 + wide > card[0] && y + tall > card[1]), X = over ? o.x - 9 - wide : o.x + 9;
+      const more = [o.s.tuned && [o.s.tuned, '#c9c8c2'], o.s.rig && ['Using RigDeck!', '#ff9a87']].filter(Boolean), tall = 24 + 17 * more.length, wide = Math.max(a + b, ...more.map((m) => c.measureText(m[0]).width)) + 16, y = Math.max(2, Math.min(g.h - tall - 2, o.y - tall / 2)), over = o.x + 9 + wide > g.w - 4 || (card && o.x < card[0] && o.x + 9 + wide > card[0] && y + tall > card[1]), X = over ? o.x - 9 - wide : o.x + 9;
       c.fillStyle = '#26292bf5'; c.strokeStyle = '#ffffff40'; c.lineWidth = 1; c.beginPath(); c.roundRect(X, y, wide, tall, 4); c.fill(); c.stroke();
-      if (o.s.tuned) { c.fillStyle = '#c9c8c2'; c.fillText(o.s.tuned, X + 8, y + 33); } c.font = '600 12px system-ui';
+      more.forEach(([say, ink], i) => { c.fillStyle = ink; c.fillText(say, X + 8, y + 33 + 17 * i); }); c.font = '600 12px system-ui';
       c.fillStyle = '#fff'; c.fillText(o.s.call, X + 8, y + 16); if (b) { c.fillStyle = '#93c9ba'; c.fillText(o.s.far, X + 17 + a, y + 16); }
     }
-    canvas.dataset.reach = Math.round(h / 2 / cam.k); canvas.dataset.mid = `${Math.round(cam.x)},${Math.round(cam.y)}`; if (glide) again(); else if (busy) frame = setTimeout(() => requestAnimationFrame(draw), 33);
+    canvas.dataset.reach = Math.round(h / 2 / cam.k); canvas.dataset.mid = `${Math.round(cam.x)},${Math.round(cam.y)}`; if (glide) again(); else if (busy) frame = setTimeout(() => requestAnimationFrame(draw), 33); else if (blinks && move) blink = setTimeout(again, 95);
   }
   const rank = (s) => (s.id === state.picked ? 5 : s.mine?.live ? 4 : s.heard?.live ? 4 : s.tx ? 3 : s.mine || s.heard || s.here ? 2 : 0);
   const again = () => { if (!frame) { frame = 1; requestAnimationFrame(draw); } };
@@ -282,7 +293,7 @@ export async function makeMap(canvas, { fit, onPick, onHand }) {
     if (!seen || want.k > aim.k * 1.25) { if (!aim || Math.abs(want.k / aim.k - 1) > 0.01 || Math.hypot(want.x - aim.x, want.y - aim.y) * want.k > 4) go(want); }
   };
   const auto = () => { byHand(false); aim = null; follow(); };
-  const find = (e) => { const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, far = 16; for (const d of dots) { const q = Math.hypot(d.x - x, d.y - y); if (q <= far) { far = q; best = d.s; } } return best || dots.find((d) => d.box && x >= d.box[0] && x <= d.box[2] && y >= d.box[1] && y <= d.box[3])?.s || null; };
+  const find = (e) => { const b = canvas.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, far = 16; for (const d of dots) { const q = Math.hypot(d.x - x, d.y - y); if (q <= far) { far = q; best = d.s; } } return best || dots.find((d) => d.mast && x >= d.mast[0] && x <= d.mast[2] && y >= d.mast[1] && y <= d.mast[3])?.s || dots.find((d) => d.box && x >= d.box[0] && x <= d.box[2] && y >= d.box[1] && y <= d.box[3])?.s || null; };
   const point = (id) => { if (hover !== id) { hover = id; again(); } };
   canvas.onwheel = (e) => { e.preventDefault(); const b = canvas.getBoundingClientRect(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) / 300), e.clientX - b.left, e.clientY - b.top); };
   canvas.onpointerdown = (e) => { if (e.button || !cam) return; glide = null; moved = false; drag = { x: e.clientX, y: e.clientY, cam }; canvas.setPointerCapture?.(e.pointerId); };

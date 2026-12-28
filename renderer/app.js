@@ -47,7 +47,9 @@ function toggles(name, list) {
 const h3 = (t) => el('h3', { textContent: t });
 
 // ---------- right-hand pages ----------
-const widthHz = () => (S.filterWidth === undefined || mode() === 'FM' ? null : mode() === 'AM' ? 200 * (S.filterWidth + 1) : S.filterWidth < 10 ? 50 * (S.filterWidth + 1) : 600 + (S.filterWidth - 10) * 100);
+// Radios with a list of widths, by mode. 0 is the radio's own normal width.
+const widths = () => { const m = mode(); return ['LSB', 'USB'].includes(m) ? (S.data ? M.widths.narrow : M.widths.voice) : ['CW', 'CW-R', 'PSK'].includes(m) ? M.widths.narrow : null; };
+const widthHz = () => (M.widths ? widths()?.[S.filterWidth - 1] ?? null : S.filterWidth === undefined || mode() === 'FM' ? null : mode() === 'AM' ? 200 * (S.filterWidth + 1) : S.filterWidth < 10 ? 50 * (S.filterWidth + 1) : 600 + (S.filterWidth - 10) * 100);
 const hzText = (h) => (h === null ? '' : h >= 1000 ? (h / 1000).toFixed(1) + ' kHz' : h + ' Hz');
 const signed = (v) => { const p = Math.round((v - 128) / 1.28); return p > 0 ? '+' + p : String(p); };
 
@@ -55,7 +57,15 @@ function widthControl() {
   const r = el('input', { type: 'range', min: 0 }), out = el('output');
   r.setAttribute('aria-label', 'Filter width');
   r.oninput = () => rig('set', 'filterWidth', +r.value);
-  return track(el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: 'Width' }), el('div', { className: 'slide' }, r, out)), ['filterWidth', 'modeA', 'modeB', 'vfo'], () => {
+  return track(el('div', { className: 'ctl' }, el('span', { className: 'name', textContent: 'Width' }), el('div', { className: 'slide' }, r, out)), ['filterWidth', 'modeA', 'modeB', 'vfo', 'data'], () => {
+    if (M.widths) {
+      const list = widths(), at = S.filterWidth, usual = /SB$/.test(mode()) ? 3000 : 500, hz = widthHz();
+      r.min = 1; r.max = list?.length || 1; r.disabled = !list;
+      if (!r.matches(':active')) r.value = !list ? 1 : at || list.indexOf(usual) + 1;
+      r.style.setProperty('--p', (list ? (r.value - 1) / (r.max - 1) * 100 : 0) + '%');
+      out.textContent = !list ? (/^RTTY/.test(mode()) ? '' : 'Fixed') : at === undefined ? '' : hz === null ? 'Normal' : hz < 1000 ? hz + ' Hz' : hz / 1000 + ' kHz';
+      return;
+    }
     r.max = mode() === 'AM' ? 49 : mode()?.startsWith('RTTY') ? 31 : 40;
     if (!r.matches(':active')) r.value = S.filterWidth ?? 0;
     r.style.setProperty('--p', (r.value / r.max) * 100 + '%');
@@ -194,6 +204,7 @@ function paintSound() {
 }
 $('sound').onclick = () => document.querySelector(`#radeKeys [data-rade="${D.rade || lastRade}"]`).click();
 function paintDsp() {
+  paintSound();
   mine.forEach((f) => f());
   if (nrPick) { nrPick.hidden = inAm(); nrPickAm.hidden = !inAm(); for (const e of amPart) e.hidden = !amOn() || (e === amMeter?.box && !cfg.amLevel); }
   amPush();
@@ -202,14 +213,13 @@ function paintDsp() {
     : D.rade ? 'Paused while RADE is on.' : !online() ? '' : D.nrOn ? (/^CW/.test(mode()) ? 'Using the CW filter.' : 'Using the voice filter.') : 'Paused: this mode carries data, which the filter would damage.';
   for (const b of $('radeKeys').children) { const on = D.rade === +b.dataset.rade; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = !online(); }
   const from = hearing(); $('radeSay').textContent = from ? `Hearing ${from.call} at ${from.snr} dB` : S.canTx === false ? 'This radio is set to receive only.' : cfg.useMic ? 'To talk, press Transmit. Keep ALC near zero, with compression off.' : 'To talk, turn on Microphone first.';
-  paintSound();
   const was = $('rade').hidden;
   $('rade').hidden = !D.rade;
   document.querySelector('.scope').classList.toggle('digital', !!D.rade);
   if (!D.rade) showMore(false); paintSpots();
   if (was && D.rade) { snrs = []; paintStats({ sync: false }); }
 }
-R.onDsp((d) => { const was = D.rade; D = d; if (!!was !== !!d.rade) mapFor(!!d.rade && !$('tab-fdv').hidden); if (cfg.nr !== d.nr) cfg.nr = d.nr; cfg.nrAm = d.nrAm; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); paintCw(); });
+R.onDsp((d) => { const was = D.rade; D = d; if (!was && d.rade) askCall('FreeDV sends it inside your signal, so the people who hear you can see who you are.'); if (!!was !== !!d.rade) mapFor(!!d.rade && !$('tab-fdv').hidden); if (cfg.nr !== d.nr) cfg.nr = d.nr; cfg.nrAm = d.nrAm; player?.port.postMessage({ lead: D.rade === 1 ? 0.2 : D.rade ? 0.12 : 0.08 }); paintDsp(); paintCw(); });
 track($('rade'), ['modeA', 'modeB', 'vfo', 'data', 'link', 'canTx'], paintDsp);
 for (const b of $('radeKeys').children) b.onclick = () => { if (S.ptt) return notice('Stop transmitting first.'); const v = +b.dataset.rade, on = D.rade !== v; if (on) document.querySelector('[data-tab=fdv]').click(); R.call('rade', on ? v : 0); };
 let snrs = [], cells = null, wasSending = false;
@@ -927,10 +937,20 @@ async function key(on) {
 }
 $('ptt').onclick = () => key(!S.ptt);
 $('tune').onclick = () => rig('set', 'tuner', 2);
-track($('ptt'), ['ptt', 'pttOwner', 'tuner', 'modeA', 'modeB', 'vfo'], () => {
+// How long it has been tuning, then for a few seconds how it went, on radios that say so.
+let tuneFrom = 0, tuneTick = null;
+function paintTune() {
+  const on = S.tuner === 2, b = $('tune'), left = S.tuned ? S.tuned.at + 6000 - Date.now() : 0;
+  if (!on) tuneFrom = 0; else tuneFrom ||= Date.now();
+  const s = on ? Math.floor((Date.now() - tuneFrom) / 1000) : 0, swr = !on && left > 0 && S.tuned.swr ? cal('swr', S.tuned.swr) : 0;
+  b.textContent = on ? (s ? `Tuning ${s} s` : 'Tuning') : swr ? `${swr < 3 ? 'Tuned, ' : ''}SWR ${swr.toFixed(1)}` : left > 0 ? 'Tuning finished' : 'Tune antenna';
+  b.classList.toggle('on', on);
+  clearTimeout(tuneTick); tuneTick = on ? setTimeout(paintTune, 250) : left > 0 ? setTimeout(paintTune, left + 20) : null;
+}
+track($('ptt'), ['ptt', 'pttOwner', 'tuner', 'tuned', 'modeA', 'modeB', 'vfo'], () => {
   document.body.classList.toggle('tx', !!S.ptt);
   $('ptt').textContent = S.ptt ? 'Stop transmitting' : 'Transmit';
-  $('tune').textContent = S.tuner === 2 ? 'Tuning' : 'Tune antenna'; $('tune').classList.toggle('on', S.tuner === 2);
+  paintTune();
   $('micOn').disabled = !voice();
   if (!S.ptt && mic && !want && !recMic && !(T.on && T.source === 'mic')) closeMic();
   $('onAir').setAttribute('aria-label', S.ptt ? 'On the air' : 'Receiving');
@@ -1126,7 +1146,24 @@ $('cSim').onclick = async () => { await saveMe(); R.call('simulate', picked().id
 $('uOk').onchange = () => { $('uGo').disabled = !$('uOk').checked; };
 $('uGo').onclick = async () => { cfg = await R.call('understand', picked().id); $('caution').close(); waiting?.(); };
 $('wOk').onchange = () => { $('wGo').disabled = !$('wOk').checked; };
-$('wGo').onclick = async () => { cfg = await R.call('agree'); $('welcome').close(); };
+$('wGo').onclick = async () => { cfg = await R.call('agree'); $('welcome').close(); askCall('RigDeck uses it for FreeDV digital voice, CW messages and your log.', 'I only listen'); };
+// The call sign matters most in FreeDV, where it goes out inside the signal, so ask there again.
+function askCall(why, no = 'Not now') {
+  if (cfg.call || !cfg.accepted || document.querySelector('dialog[open]')) return;
+  $('kWhy').textContent = why; $('kNo').textContent = no; $('kCall').value = $('cCall').value; $('kGrid').value = cfg.grid || $('cGrid').value;
+  $('kSay').classList.remove('bad'); $('kSay').textContent = 'The grid square is optional. It places you on the map. Others see you only if you choose to be listed.'; $('callAsk').showModal(); $('kCall').focus();
+}
+$('kNo').onclick = () => $('callAsk').close();
+$('callAsk').querySelector('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const call = $('kCall').value.trim().toUpperCase(), grid = $('kGrid').value.trim().toUpperCase(), okCall = SIGN.test(call), okGrid = !grid || GRID.test(grid);
+  if (!okCall || !okGrid) {
+    $('kSay').classList.add('bad'); $('kSay').textContent = !okCall ? 'Type a call sign, such as W1AW.' : 'A grid square looks like EN53 or EN53AB. You can leave it empty.';
+    return $(okCall ? 'kGrid' : 'kCall').focus();
+  }
+  cfg = await R.call('save', { call, ...(grid ? { grid } : {}) }); $('cCall').value = cfg.call; $('cGrid').value = cfg.grid; $('callAsk').close();
+  paintCfg(); paintShow(); paintMap();
+};
 $('wQuit').onclick = () => R.call('quit');
 // Escape must not be a way around it.
 $('welcome').oncancel = (e) => e.preventDefault();
@@ -1286,7 +1323,10 @@ function paintStations() {
     r.s = s;
     const [call, hz, how, last, note, ear] = r.b.children, h = hearsMe(s);
     note.textContent = s.note; note.hidden = !s.note; ear.hidden = !h; ear.textContent = h ? `${h.live ? 'Hears' : 'Heard'} you at ${h.snr} dB` : '';
-    call.textContent = s.call; if (worked.has(baseCall(s.call))) call.append(el('i', { className: 'worked', textContent: '✓', title: workedOn(s.call) })); how.textContent = `RADE V${s.rade}${s.soft ? ', ' + s.soft : ''}`;
+    // Rebuilt only when it changes, so the light keeps flashing evenly.
+    const pal = onRigDeck(s), done = worked.has(baseCall(s.call)), k = [s.call, pal, done && workedOn(s.call)].join();
+    if (r.k !== k) { r.k = k; call.replaceChildren(s.call, ...(pal ? [rigMark()] : [])); if (done) call.append(el('i', { className: 'worked', textContent: '✓', title: workedOn(s.call) })); }
+    how.textContent = `RADE V${s.rade}${s.soft ? ', ' + s.soft : ''}`;
     last.textContent = s.tx ? 'Transmitting' : s.listens ? 'Listening only' : s.last ? 'Sent ' + ago(s.last) : 'Listening';
     const from = place(cfg.grid), to = from && place(s.grid); r.away = to ? far(way(from, to).km) : ''; r.b.title = [r.away && r.away + ' away', s.grid, s.soft && 'uses ' + s.soft].filter(Boolean).join(', ');
     r.b.classList.toggle('tx', s.tx); r.b.classList.toggle('here', withMe(s));
@@ -1300,9 +1340,11 @@ function paintStations() {
   const held = (box.matches(':hover') || box.contains(document.activeElement)) && box.children.length;
   const spare = new Set(fdvGroups), use = all.map((g) => { let e = [...spare].find((x) => Math.abs(x.g.freq - g.freq) <= NEAR_HZ); if (e) spare.delete(e); else if (held) return null; else fdvGroups.push(e = makeGroup()); e.g = g; return e; }).filter(Boolean);
   for (const e of use) {
-    const g = e.g, talk = g.list.filter((s) => s.tx).map((s) => s.call), rest = g.list.filter((s) => !s.tx).map((s) => s.call), [hz, now] = e.go.children, [n, who] = e.more.children;
+    const g = e.g, talk = g.list.filter((s) => s.tx).map((s) => s.call), rest = g.list.filter((s) => !s.tx), whoKey = g.list.map((s) => [s.call, s.tx, onRigDeck(s)]).join(), [hz, now] = e.go.children, [n, who] = e.more.children;
     hz.textContent = mhz(g.freq); n.textContent = g.count === 1 ? '1 station' : `${g.count} stations`;
-    now.textContent = talk.length === 1 ? `${talk[0]} talking` : g.talking ? `${g.talking} talking` : g === yours ? 'You are here' : g.last ? 'Active ' + ago(g.last) : 'Quiet'; now.dataset.does = g === yours ? '' : 'Tune here'; who.replaceChildren(...(talk.length ? [el('i', { textContent: talk.join(', ') }), rest.length ? ', ' : ''] : []), rest.join(', '));
+    now.textContent = talk.length === 1 ? `${talk[0]} talking` : g.talking ? `${g.talking} talking` : g === yours ? 'You are here' : g.last ? 'Active ' + ago(g.last) : 'Quiet'; now.dataset.does = g === yours ? '' : 'Tune here';
+    const names = (list) => list.flatMap((s, i) => [i ? ', ' : '', s.call, ...(onRigDeck(s) ? [rigMark()] : [])]);
+    if (e.who !== whoKey) { e.who = whoKey; who.replaceChildren(...(talk.length ? [el('i', {}, ...names(g.list.filter((s) => s.tx))), rest.length ? ', ' : ''] : []), ...names(rest)); }
     e.go.title = g === yours ? 'You are on this frequency' : 'Go to this frequency'; e.go.disabled = !!S.ptt || g.freq < M.fmin || g.freq > M.fmax;
     e.div.classList.toggle('here', g === yours); e.div.classList.toggle('tx', !!g.talking); e.div.classList.toggle('quiet', !g.active && g !== yours);
     // The heading has the frequency, so a row shows how far away the station is, unless it is a little off.
@@ -1320,9 +1362,15 @@ const amSeen = () => joined() && !S.simulated && !!fdv.listed;
 // Sending a FreeDV signal, and not just transmitting.
 const onFdv = () => !!S.ptt && !!S.radeOut;
 // The tower from the map, beside your call sign: red while others can see you there, gray while they can't.
-const myTower = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-for (const [k, v] of Object.entries({ class: 'tower', viewBox: '0 0 14 28', role: 'img' })) myTower.setAttribute(k, v);
-for (const [tag, o] of [['path', { d: 'M1 27 6 9h2l5 18M7 9V4M1.8 24l8.8-6M12.2 24l-8.8-6M3.4 18l5.8-5M10.6 18 4.8 13' }], ['circle', { cx: 7, cy: 3.4, r: 2.3 }]]) { const e = document.createElementNS(myTower.namespaceURI, tag); for (const k in o) e.setAttribute(k, o[k]); myTower.append(e); }
+function drawTower() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({ class: 'tower', viewBox: '0 0 14 28', role: 'img' })) svg.setAttribute(k, v);
+  for (const [tag, o] of [['path', { d: 'M1 27 6 9h2l5 18M7 9V4M1.8 24l8.8-6M12.2 24l-8.8-6M3.4 18l5.8-5M10.6 18 4.8 13' }], ['circle', { cx: 7, cy: 3.4, r: 2.3 }]]) { const e = document.createElementNS(svg.namespaceURI, tag); for (const k in o) e.setAttribute(k, o[k]); svg.append(e); }
+  return svg;
+}
+const myTower = drawTower();
+// The same tower with a flashing light, beside anyone else who uses RigDeck.
+function rigMark() { const m = el('mark', { className: 'rig' }, drawTower()); m.firstChild.setAttribute('aria-label', 'Using RigDeck'); return m; }
 // Your own entry, the way others see it.
 function paintMe() {
   const b = $('fdvMe'), [call, now, how, hz, note, ear] = b.children, on = joined() && !S.simulated, n = listeners().length;
@@ -1394,11 +1442,11 @@ setInterval(() => { if (D.rade && S.ptt) { keepTheirs(); if (!$('radeMore').hidd
 // Who hears you: a station's report counts as live for a few seconds, and is remembered for a while.
 const MILES = /^en-(US|GB)$/.test(navigator.language), LIVE = 6000;
 const baseCall = (c) => String(c || '').split('/').sort((a, b) => b.length - a.length)[0], far = (km) => `${Math.round(MILES ? km / 1.609344 : km).toLocaleString()} ${MILES ? 'mi' : 'km'}`;
-const HEARD = 10 * 60000;      // who heard you is forgotten this long after they last did
+const HEARD = 10 * 60000;      // who heard you, and whom you heard, is forgotten this long after they last did
 // Hearing you now means during this transmission; a report left from the one before does not count.
 let overAt = 0, wasOnAir = false;
 const hearsMe = (s) => { if (!!S.ptt !== wasOnAir) { wasOnAir = !!S.ptt; if (wasOnAir) overAt = Date.now(); } const me = baseCall(cfg.call), h = me && s.hears.find((x) => baseCall(x.call) === me && x.at >= movedAt && Date.now() - x.at < HEARD); return h ? { ...h, live: !!S.ptt && h.at >= overAt && Date.now() - h.at < LIVE } : null; };
-// On another frequency the count of those who hear you starts again. A short look at the other VFO, or the
+// On another frequency the counts of those who hear you and those you hear start again. A short look at the other VFO, or the
 // transmit frequency showing while working split, does not count as moving.
 let movedAt = 0, homeHz = 0, moving = null;
 function moved() {
@@ -1413,7 +1461,7 @@ const ears = new Map(), metAt = new Map();      // metAt: when this conversation
 // Everyone since RigDeck was opened, kept apart: those who heard you, and those you heard.
 const allHeardMe = new Set(), allIHeard = new Set();
 const noteHeard = (call, snr) => { const was = ears.get(baseCall(call)), met = metAt.get(baseCall(call)); if (!met || met < movedAt || !was || Date.now() - was.at > 15 * 60000) metAt.set(baseCall(call), Date.now()); allIHeard.add(baseCall(call)); ears.set(baseCall(call), { call, snr: Math.round(snr), at: Date.now() }); };
-const iHear = (call) => { const h = ears.get(baseCall(call)); return h && Date.now() - h.at < 15 * 60000 ? { ...h, live: !S.ptt && Date.now() - h.at < LIVE } : null; };
+const iHear = (call) => { const h = ears.get(baseCall(call)); return h && h.at >= movedAt && Date.now() - h.at < HEARD ? { ...h, live: !S.ptt && Date.now() - h.at < LIVE } : null; };
 // A line on the map is a contact: a station here with you that you have heard. It stays bright for a minute after
 // they last spoke, is gone two minutes later, and waits while you talk.
 const PATH = 180000, paths = new Map(); let pathAt = Date.now();
@@ -1424,7 +1472,7 @@ function agePaths() {
 const pathOf = (s) => (withMe(s) && iHear(s.call) ? clamp((PATH - (Date.now() - (paths.get(baseCall(s.call)) ?? 0))) / 120000, 0, 1) : 0);
 // On the frequency you are on, give or take what two radios differ by.
 const withMe = (s) => Math.abs(s.freq - S['freq' + S.vfo]) <= 300;
-const hearing = () => { const h = [...ears.values()].sort((a, b) => b.at - a.at)[0]; return h && iHear(h.call).live ? h : null; };
+const hearing = () => { const h = [...ears.values()].sort((a, b) => b.at - a.at)[0]; return h && iHear(h.call)?.live ? h : null; };     // iHear forgets with time and on a new frequency
 function whoIsOn(s) {
   if (!s.sync || s.sending || !(s.locked > 1.5) || fdv.state !== 'live') return;
   const here = S['freq' + S.vfo], me = baseCall(cfg.call), on = fdv.list.filter((x) => x.tx && x.rade === D.rade && Math.abs(x.freq - here) <= 300 && baseCall(x.call) !== me);
@@ -1459,7 +1507,7 @@ async function paintMap() {
     let n = 0; for (const c of s.call) n = (n * 31 + c.charCodeAt(0)) % 997;          // stations in one square stand slightly apart
     if (s.grid.length < 6) { at.lat += (n % 21 - 10) / 40; at.lon += (n % 23 - 11) / 25; }
     const w = home && way(home, at);
-    list.push({ ...s, at, mine: hearsMe(s), heard: iHear(s.call), here: withMe(s), path: pathOf(s), tuned: [s.freq > 0 && `${(s.freq / 1e6).toFixed(s.freq % 1000 ? 4 : 3)} MHz`, s.side, s.rade && `RADE V${s.rade}`].filter(Boolean).join(' · '), ...(w ? { ...w, far: far(w.km) } : {}) });
+    list.push({ ...s, at, rig: onRigDeck(s), mine: hearsMe(s), heard: iHear(s.call), here: withMe(s), path: pathOf(s), tuned: [s.freq > 0 && `${(s.freq / 1e6).toFixed(s.freq % 1000 ? 4 : 3)} MHz`, s.side, s.rade && `RADE V${s.rade}`].filter(Boolean).join(' · '), ...(w ? { ...w, far: far(w.km) } : {}) });
   }
   const byCall = new Map(list.map((s) => [baseCall(s.call), s.id]));
   if (spot && !list.some((s) => s.id === spot)) spot = null;
@@ -1472,14 +1520,14 @@ async function paintMap() {
   // Green for those who hear you, gold for those you hear, the same as on the map.
   const fits = clamp(Math.floor(($('mapView').clientHeight - 200) / 50), 1, innerHeight <= 790 ? 2 : 5);       // as many of each as there is room for; the arrow opens the rest
   $('mapWho').style.maxHeight = Math.max(60, $('mapView').clientHeight - $('mapWho').offsetTop - 28) + 'px';
-  const bars = (title, kind, total, rows, tip) => (total || rows.length ? [el('h4', { className: kind, title: tip }, el('b', { textContent: total }), title), ...rows.slice(0, allOpen[kind] ? rows.length : fits).map(({ id, call, snr, live: on, old }) => {
-    const b = el('button', { type: 'button', className: kind + (on ? ' live' : '') + (old ? ' old' : ''), title: old ? `Last heard ${old}` : '', disabled: !id }, el('b', { textContent: call }), el('i'), el('span', { textContent: snr + ' dB' }));
+  const bars = (title, kind, total, rows, tip) => (total || rows.length ? [el('h4', { className: kind, title: tip }, el('b', { textContent: total }), title), ...rows.slice(0, allOpen[kind] ? rows.length : fits).map(({ id, call, snr, live: on, rig: pal }) => {
+    const b = el('button', { type: 'button', className: kind + (on ? ' live' : ''), disabled: !id }, el('b', {}, call, ...(pal ? [rigMark()] : [])), el('i'), el('span', { textContent: snr + ' dB' }));
     b.children[1].style.setProperty('--n', clamp((snr + 5) / 30, 0.04, 1)); b.dataset.id = id || ''; b.onclick = () => { spot = id; paintMap(); }; return b;
   }), ...(rows.length > fits ? [moreKey(kind, rows.length - fits)] : [])] : []);
-  const gold = [...ears].map(([k, h]) => iHear(k) || { ...h, live: false, old: ago(h.at) }).map((h) => ({ ...h, id: byCall.get(baseCall(h.call)) })).sort((x, y) => y.at - x.at);
+  const gold = [...ears.keys()].map(iHear).filter(Boolean).map((h) => { const id = byCall.get(baseCall(h.call)); return { ...h, id, rig: !!list.find((s) => s.id === id)?.rig }; }).sort((x, y) => y.at - x.at);
   // Rebuilt only when something changed, so a row stays put under the pointer and keeps the keyboard's place.
-  const rows = near.map((s) => ({ id: s.id, call: s.call, snr: s.mine.snr, live: s.mine.live })), who = JSON.stringify([here, !!from, fits, allIHeard.size, rows, gold.map((h) => [h.id, h.call, h.snr, h.live, h.old]), allOpen]), had = document.activeElement?.dataset?.more;
-  if ($('mapWho').dataset.k !== who) $('mapWho').replaceChildren(...(here && (from || near.length) ? [el('h4', { className: 'with', title: 'Stations listed on the frequency you are on' }, el('b', { textContent: here }), 'here with you')] : []), ...bars(near.length === 1 ? 'station heard you' : 'stations heard you', 'ear', near.length, rows, 'On this frequency, in the last 10 minutes'), ...bars(allIHeard.size === 1 ? 'station you heard' : 'stations you heard', 'gold', allIHeard.size, gold, 'Different stations since you opened RigDeck, the latest first. Those not heard for 15 minutes are gray.'));
+  const rows = near.map((s) => ({ id: s.id, call: s.call, snr: s.mine.snr, live: s.mine.live, rig: s.rig })), who = JSON.stringify([here, !!from, fits, rows, gold.map((h) => [h.id, h.call, h.snr, h.live, h.rig]), allOpen]), had = document.activeElement?.dataset?.more;
+  if ($('mapWho').dataset.k !== who) $('mapWho').replaceChildren(...(here && (from || near.length) ? [el('h4', { className: 'with', title: 'Stations listed on the frequency you are on' }, el('b', { textContent: here }), 'here with you')] : []), ...bars(near.length === 1 ? 'station heard you' : 'stations heard you', 'ear', near.length, rows, 'On this frequency, in the last 10 minutes'), ...bars(gold.length === 1 ? 'station you heard' : 'stations you heard', 'gold', gold.length, gold, 'On this frequency, in the last 10 minutes, the latest first'));
   $('mapWho').dataset.k = who; if (had && !document.activeElement?.dataset?.more) $('mapWho').querySelector(`[data-more=${had}]`)?.focus();
   $('mapWho').parentElement.classList.toggle('open', (allOpen.ear && rows.length > fits) || (allOpen.gold && gold.length > fits)); fadeList();
   const p = list.find((s) => s.id === spot), card = $('mapCard'); card.hidden = !p;
@@ -1488,7 +1536,7 @@ async function paintMap() {
     if (card.dataset.k !== k) {
       card.dataset.k = k;
       const go = el('button', { type: 'button', className: 'solid', textContent: p.here ? `Switch to RADE V${p.rade}` : 'Tune here', hidden: p.here && p.rade === D.rade, disabled: !!S.ptt || p.freq < M.fmin || p.freq > M.fmax, onclick: () => R.call('tuneTo', p.freq, p.rade, p.side) }), log = el('button', { type: 'button', className: 'key', textContent: 'Log contact', onclick: () => openLog(p.call) });
-      card.replaceChildren(el('b', { textContent: p.call }), ...[p.mine && ['ear', `${p.mine.live ? 'Hearing' : 'Heard'} you at ${p.mine.snr} dB`], p.heard && ['gold', `You ${p.heard.live ? 'hear' : 'heard'} them at ${p.heard.snr} dB`], p.tx && ['air', 'Transmitting'], p.here && ['with', 'On your frequency'], home && ['', `${far(p.km)}, heading ${Math.round(p.deg)}°`], ['', `${(p.freq / 1e6).toFixed(p.freq % 1000 ? 4 : 3)} MHz, RADE V${p.rade}`], p.soft && ['', p.soft], workedOn(p.call) && ['', workedOn(p.call)], p.note && ['note', p.note]].filter(Boolean).map(([className, textContent]) => el('span', { className, textContent })), go, log);
+      card.replaceChildren(el('b', { textContent: p.call }), ...[p.mine && ['ear', `${p.mine.live ? 'Hearing' : 'Heard'} you at ${p.mine.snr} dB`], p.heard && ['gold', `You ${p.heard.live ? 'hear' : 'heard'} them at ${p.heard.snr} dB`], p.tx && ['air', 'Transmitting'], p.here && ['with', 'On your frequency'], home && ['', `${far(p.km)}, heading ${Math.round(p.deg)}°`], ['', `${(p.freq / 1e6).toFixed(p.freq % 1000 ? 4 : 3)} MHz, RADE V${p.rade}`], p.soft && [p.rig ? 'pal' : '', p.rig ? `Using ${p.soft}!` : p.soft], workedOn(p.call) && ['', workedOn(p.call)], p.note && ['note', p.note]].filter(Boolean).map(([className, textContent]) => el('span', { className, textContent })), go, log);
     }
   }
   const j = joined(), bad = !/^(?:[A-Z0-9]+\/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](?:\/[A-Z0-9]+)?$/.test(cfg.call || ''), fill = (id, v) => { if (document.activeElement !== $(id) && $(id).dataset.was !== v) $(id).value = $(id).dataset.was = v; };
