@@ -1,22 +1,20 @@
 # RigDeck
 
-## FreeDV and TCI for the radio and software you already have
+**A tool to enhance your shack and help the systems you already have do more.**
 
-**RigDeck is here to help the software you already use, not replace it.** Keep your rig control, your logger and your digital mode programs. RigDeck adds FreeDV, live captions and a CW decoder beside them. Other programs can share your radio through TCI, or connect over the network as if it were a Kenwood TS-2000, which RigDeck emulates whatever radio you own. It can also send the contacts you log to your existing logbook.
+RigDeck works with your [Icom, Yaesu, Kenwood or FlexRadio](#radios), and with the software you already run. It adds:
 
-**RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW decoder, AI noise reduction and recording. See the [supported radios](#radios).
+**FreeDV digital voice.** Talk to other hams in clear digital voice, and watch a live map light up with the stations hearing you.
 
-**RigDeck began with one radio, the Icom IC-7700.** KV9O wanted a modern alternative for controlling it remotely from a computer. It grew from there into FreeDV, TCI and live captions, for radios from four makers. The IC-7700 is still one of the few tested on the air, receiving and transmitting.
+**A TCI server.** Your logger and digital mode programs can share the radio, with control and sound in one connection. No virtual COM ports or audio cables.
+
+**Live captions, a CW decoder and AI noise reduction,** to help you hear and follow more of what's on the air.
 
 ![RigDeck transmitting in FreeDV, with lines on a world map to the stations hearing it. The call signs are made up.](docs/map.png)
 
-**RigDeck is free and open source.** Anyone can use it, see how it works, change it and share it, under the GNU GPL version 3.
+**Free and open source, for Windows and Mac.**
 
-**[Join RigDeck on Discord](https://discord.gg/pwpyKvhW4e)** for help, ideas, and finding someone to talk to on the air.
-
-**[Follow RigDeck on Facebook](https://www.facebook.com/profile.php?id=61598082482268)**, the official page, for news and pictures.
-
-KV9O
+[Download](#download-the-beta) · [Discord](https://discord.gg/pwpyKvhW4e) · [Facebook](https://www.facebook.com/profile.php?id=61598082482268)
 
 ## Download the beta
 
@@ -28,6 +26,12 @@ KV9O
 | Source code | [RigDeck-0.10.28-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.28/RigDeck-0.10.28-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Notes and source code for older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
+
+## Works with your software
+
+- **Programs with TCI** share the radio's control and sound through RigDeck's [TCI server](#tci).
+- **Your program doesn't support TCI?** RigDeck can emulate a Kenwood TS-2000 over the network, so other rig control and logging programs can connect too.
+- **Your logbook.** Log a contact in RigDeck and it goes to your existing logbook.
 
 ## What it does
 
@@ -63,7 +67,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 - **CW decoder and chat.** Decodes every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
 - **AI noise reduction** for voice, CW and AM broadcast stations.
 - **A recorder** for the radio or your own voice, with a level meter, and playback on the air.
-- **Feeds your logbook.** One click logs a contact with nearly everything filled in and sends it to your existing logbook, by QSO forwarding or the way WSJT-X does. It does not replace your log.
+- **Feeds your logbook.** One click logs a contact with nearly everything filled in and sends it to your existing logbook, by QSO forwarding or the way WSJT-X does.
 - **Saved radios.** Keep several, each with its own name, connection and password, and pick one when RigDeck opens. One is connected at a time.
 - **An ON AIR light** at the top of the window.
 
@@ -159,7 +163,7 @@ Icom's network connection only scrambles the password and does not encrypt the a
 
 ## Use it with a FlexRadio, SmartSDR or AetherSDR
 
-RigDeck works alongside SmartSDR or AetherSDR and replaces neither. It adds RADE, captions, the CW decoder, AI noise reduction, recording and TCI to the slice you are using.
+RigDeck works alongside SmartSDR or AetherSDR. It adds RADE, captions, the CW decoder, AI noise reduction, recording and TCI to the slice you are using.
 
 1. Open SmartSDR or AetherSDR and connect it to the radio as usual.
 2. In RigDeck, choose FlexRadio in the radio menu. It lists the radios it finds on the network. If yours is missing, type its address.
@@ -315,11 +319,11 @@ To be shown there yourself, click your own card on the FreeDV page, turn on "Lis
 
 To transmit, turn on Microphone and press Transmit. Two levels are under **Transmit levels** on the FreeDV page. **Microphone** is your voice, adjusted by itself unless you choose By hand. **FreeDV level** is how strongly the signal drives the radio: lower it until the ALC meter barely moves, or on a FlexRadio, until the Level meter stays below 0 dB. If **CLIP** next to ON AIR turns red, the sound is too loud: point at it to see what to turn down. Your call sign from Settings goes out inside the RADE signal: all through each transmission in V2, and at the end of it in V1, where it can have 8 characters and no slash. Say it too, as your rules require. Call signs read from stations you receive appear under the status row.
 
-**RADE transmit has made a contact on the air, but the call signs, signal reports and map in this version have been tested only on recordings and with the simulator.** Start with a dummy load and low power.
+**The IC-7700, FT-710 and FLEX-6000 series have been tested on real radios, receiving and transmitting, and the IC-705 on receive.** Other radios, and some newer features, have only been tested with simulated ones. Start with a dummy load and low power.
 
 ## Log a contact
 
-RigDeck does not replace your logging program. It feeds it. Press **Log** at the top of the window, or Ctrl+L (Cmd+L on a Mac). The call sign, grid square, time, frequency, mode and signal reports are filled in as far as RigDeck knows them. Check them and press **Log contact**.
+RigDeck sends the contacts you log to your existing logbook. Press **Log** at the top of the window, or Ctrl+L (Cmd+L on a Mac). The call sign, grid square, time, frequency, mode and signal reports are filled in as far as RigDeck knows them. Check them and press **Log contact**.
 
 The first time you open the log, RigDeck asks which logging program you use, shows what to turn on in it, and can check the connection without sending a contact. To see that again, press **Logging program** in the log.
 
@@ -402,6 +406,10 @@ npm run dist:mac
 ```
 
 `src/dsp/engine.wasm` holds the RADE and noise reduction code. `engine/build.sh` rebuilds it from source. FreeDV's call sign code is in `engine/text`. `engine/map.py` makes the map outline. The Broadcast filter is `src/dsp/am.wasm`, rebuilt by `engine/build-am.sh`, and what it learned is in `src/dsp/am.bin`. The scripts that trained it are in `engine/am-training`.
+
+## Where it came from
+
+RigDeck began as a modern way for KV9O to control an Icom IC-7700 remotely, and grew from there into FreeDV, TCI and live captions, for radios from four makers. It is under the GNU GPL version 3: anyone can use it, see how it works, change it and share it.
 
 ## Licence and credits
 
