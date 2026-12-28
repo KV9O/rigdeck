@@ -47,7 +47,7 @@ See [what is new](CHANGELOG.md) in each version. Notes and source code for older
 ### TCI server
 
 - **Gives your radio TCI,** the connection used by many logging and digital-mode programs, even if its maker never did.
-- **Use the software you already have.** Log4OM, WSJT-X 3.0 or newer, MacLoggerDX and other programs that support TCI can connect to your radio through RigDeck.
+- **Use the software you already have.** RigDeck works with any logger that supports TCI, and with digital mode programs that do, such as WSJT-X 3.0 or newer.
 - **Control and sound through one connection.** Programs set the frequency and mode, transmit, and send and receive audio, with no virtual audio cable.
 - **Several programs at once,** while you keep using the radio in RigDeck. A light in the top bar shows when the server is on.
 - **You stay in charge.** Programs cannot transmit until you tick **TCI can transmit**. Setup is [below](#tci).
@@ -361,17 +361,9 @@ TCI here covers frequency, mode, filter, split, transmit, drive, CW text, meters
 
 Settings, Radio: Rig `TCI Client RX1`, TCI Server `127.0.0.1:50001`, TCI Audio on, PTT Method CAT, Mode Data/Pkt, Split Operation None. In RigDeck, on an Icom, set "Audio from", Data mode to USB, or to Net on the IC-7700. Then restart WSJT-X.
 
-### Log4OM
+### Your logger, or any other program with TCI
 
-In its CAT settings, choose TCI as the CAT interface, with address `127.0.0.1` and port `50001`. Connect RigDeck to the radio first. If Log4OM was already open, start CAT again from its Connect menu.
-
-### MacLoggerDX
-
-Radio prefs: Port Type `SunSDR ANAN Thetis TCI`, Port `ws://localhost:50001`.
-
-### Any other program with TCI
-
-Look for TCI in its radio or CAT settings. It may be listed under SunSDR or Expert Electronics, who created TCI. Use the same address and port. Tell us on [Discord](https://discord.gg/pwpyKvhW4e) which programs work for you.
+Look for TCI in its radio or CAT settings. It may be listed under SunSDR or Expert Electronics, who created TCI. Use address `127.0.0.1` and port `50001`, or `ws://localhost:50001` if it asks for one address. Connect RigDeck to the radio first. Tell us on [Discord](https://discord.gg/pwpyKvhW4e) which programs work for you.
 
 ## What differs between radios
 
