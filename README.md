@@ -1,12 +1,12 @@
 # RigDeck
 
-## FreeDV and TCI for the radio you already own
+## FreeDV and TCI for the radio and software you already have
+
+**RigDeck is here to help the software you already use, not replace it.** Keep your logger and your digital mode programs. RigDeck adds FreeDV, live captions and a CW decoder beside them, shares your radio with programs that support TCI, and can send your contacts to many loggers.
 
 **RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW decoder, AI noise reduction and recording. See the [supported radios](#radios).
 
 **RigDeck began with one radio, the Icom IC-7700.** KV9O wanted a modern alternative for controlling it remotely from a computer. It grew from there into FreeDV, TCI and live captions, for radios from four makers. The IC-7700 is still one of the few tested on the air, receiving and transmitting.
-
-**RigDeck is meant to add to the software you already use, not replace it.** Keep your logging and digital mode programs. RigDeck can share your radio with those that support TCI, and send your contacts to many logging programs.
 
 ![RigDeck transmitting in FreeDV, with lines on a world map to the stations hearing it. The call signs are made up.](docs/map.png)
 
@@ -47,7 +47,7 @@ See [what is new](CHANGELOG.md) in each version. Notes and source code for older
 ### TCI server
 
 - **Gives your radio TCI,** the connection used by many logging and digital-mode programs, even if its maker never did.
-- **Use the software you already have.** RigDeck works with any logger that supports TCI, and with digital mode programs that do, such as WSJT-X 3.0 or newer.
+- **Use the software you already have.** RigDeck's TCI server is made for loggers that support TCI, and for digital mode programs that do, such as WSJT-X 3.0 or newer. Not every program has been tested yet, so tell us how yours does.
 - **Control and sound through one connection.** Programs set the frequency and mode, transmit, and send and receive audio, with no virtual audio cable.
 - **Several programs at once,** while you keep using the radio in RigDeck. A light in the top bar shows when the server is on.
 - **You stay in charge.** Programs cannot transmit until you tick **TCI can transmit**. Setup is [below](#tci).
