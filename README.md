@@ -368,7 +368,7 @@ Settings, Radio: Rig `TCI Client RX1`, TCI Server `127.0.0.1:50001`, TCI Audio o
 
 ### Your logger, or any other program with TCI
 
-Look for TCI in its radio or CAT settings. It may be listed under SunSDR or Expert Electronics, who created TCI. Use address `127.0.0.1` and port `50001`, or `ws://localhost:50001` if it asks for one address. Connect RigDeck to the radio first. Tell us on [Discord](https://discord.gg/pwpyKvhW4e) which programs work for you.
+Look for TCI in its radio or CAT settings. It may be listed under SunSDR or Expert Electronics, who created TCI. Use address `127.0.0.1` and port `50001`, or `ws://localhost:50001` if it asks for one address. If the program is set to port `40001`, which older TCI software uses, change it to `50001`, or change RigDeck's port in Settings. Connect RigDeck to the radio first. Tell us on [Discord](https://discord.gg/pwpyKvhW4e) which programs work for you.
 
 ## What differs between radios
 

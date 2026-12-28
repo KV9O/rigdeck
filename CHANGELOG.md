@@ -5,6 +5,7 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 ## [0.10.27](https://github.com/KV9O/rigdeck/releases/tag/v0.10.27) (December 27, 2026)
 
 - **QSO forwarding.** RigDeck can now send each contact you log as plain ADIF text, which many logbooks can receive. Choose it when you set up the log, or in Settings, **Logging program**. The usual port is 2333.
+- **TCI connects with more programs.** RigDeck now accepts programs that give their own name when they connect, and ones that use this computer's IPv6 address. If it turns something away, it says so.
 - The feedback window no longer mentions needing access to a private project.
 
 ## [0.10.26](https://github.com/KV9O/rigdeck/releases/tag/v0.10.26) (December 27, 2026)

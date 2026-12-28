@@ -285,6 +285,23 @@ test('programs that name their own address get in, web pages do not', async (t) 
   assert.equal(await attempt('http://192.168.1.66:8080', '192.168.1.171:50001'), false);
   for (const o of ['https://example.com', 'https://example.com/', 'http://localhost.example.com/', 'http://localhost@example.com/', 'null', 'file://']) assert.equal(await attempt(o), false, o);
   assert.equal(await attempt('http://evil.example:50001', 'evil.example:50001'), false);
+  for (const o of ['MyLogger', 'Station Log 6.1']) assert.equal(await attempt(o), true, o);
+  for (const o of ['NULL', 'app://logger', 'chrome-extension://abc', '//evil', 'http:evil']) assert.equal(await attempt(o), false, o);
+});
+
+test('programs can use the IPv6 name for this computer, and what they asked for is noted', async (t) => {
+  const { rig } = await setup(t);
+  await ready(rig);
+  if (!Object.values(require('node:os').networkInterfaces()).flat().some((a) => a.address === '::1')) return t.skip('no IPv6 here');
+  const tci = new TciServer(rig), left = []; let refused = 0; tci.on('left', (x) => left.push(x)); tci.on('refused', () => refused++);
+  const { port } = await tci.start({ port: 0 });
+  const w = new WebSocket(`ws://[::1]:${port}`); let got = ''; w.on('message', (d) => { got += d; });
+  await until(() => got.includes('ready;'), 'greeting', 1000);
+  w.send('vfo:0,0;cw_macros:0,SECRET TEXT;what_is_this:1;'); await new Promise((r) => setTimeout(r, 100)); w.close();
+  await until(() => left.length === 1, 'left', 1000);
+  assert.deepEqual(left[0].used, ['vfo', 'cw_macros', 'what_is_this']); assert.equal(refused, 0);
+  await new Promise((r) => { const b = new WebSocket(`ws://[::1]:${port}`, { origin: 'https://example.com' }); b.on('error', r); }); assert.equal(refused, 1);
+  await tci.stop(); assert.equal((await tci.start({ port })).ok, true); await tci.stop();
 });
 
 test('the check for unlisted meter readings only reads, and reports what answers', async (t) => {

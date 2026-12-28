@@ -41,10 +41,12 @@ function fromTciMode(name) {
 
 // A random page in a browser on this computer must not be able to key the
 // transmitter. Browsers always name the page's site as the Origin. Programs send
-// none, or (MacLoggerDX, for one) the address they are calling. An address made of
+// none, a plain name of their own, or (MacLoggerDX, for one) the address they are calling. An address made of
 // letters doesn't count as that, since a hostile site can point its name here.
 function fromProgram(origin, host) {
   if (!origin) return true;
+  // A browser's Origin is always a full address or the word null, so a bare name is a program's.
+  if (/^[\w][\w .()+-]{0,60}$/.test(origin)) return origin.toLowerCase() !== 'null';
   const m = /^(?:https?|wss?):\/\/([^/]+)\/?$/i.exec(origin);
   if (!m) return false;
   const at = m[1].toLowerCase();
@@ -82,11 +84,19 @@ class TciServer extends EventEmitter {
   start({ port = 50001, lan = false, allowTx = false }) {
     this.allowTx = allowTx;
     return new Promise((res) => {
-      const w = new WebSocketServer({
-        port, host: lan ? '0.0.0.0' : '127.0.0.1', maxPayload: 1 << 20, perMessageDeflate: false,
-        verifyClient: ({ origin, req }) => fromProgram(origin, req.headers.host)
+      const open = (host, at) => new WebSocketServer({
+        port: at, host, maxPayload: 1 << 20, perMessageDeflate: false,
+        verifyClient: ({ origin, req }) => { const ok = fromProgram(origin, req.headers.host); if (!ok) this.emit('refused'); return ok; }
       });
-      w.once('listening', () => { this.wss = w; this.lan = lan; this._status(); res({ ok: true, port: w.address().port }); });
+      const w = open(lan ? '0.0.0.0' : '127.0.0.1', port);
+      w.once('listening', () => {
+        this.wss = w; this.lan = lan;
+        // Some programs take "localhost" to mean this computer's IPv6 address only. Not every computer has one.
+        const six = open('::1', w.address().port), ready = () => { this._status(); res({ ok: true, port: w.address().port }); };
+        six.once('listening', () => { this.six = six; ready(); });
+        six.on('error', () => { if (this.six !== six) ready(); });
+        six.on('connection', (ws, req) => this._join(ws, req));
+      });
       w.on('error', (e) => {
         this.error = e.code === 'EADDRINUSE' ? `Port ${port} is already used by another program` : e.message;
         this._status();
@@ -100,7 +110,8 @@ class TciServer extends EventEmitter {
     this.error = null;
     for (const c of this.clients) c.ws.terminate();
     if (this.wss) await new Promise((r) => this.wss.close(r));
-    this.wss = null;
+    if (this.six) await new Promise((r) => this.six.close(r));
+    this.wss = this.six = null;
     this._status();
   }
 
@@ -120,7 +131,7 @@ class TciServer extends EventEmitter {
 
   _join(ws, req) {
     if (this.clients.size >= MAX_CLIENTS) { ws.on('error', () => {}); return ws.close(1013, 'Too many programs'); }
-    const c = { ws, heard: Date.now(), id: this.nextId++, from: req.socket.remoteAddress?.replace('::ffff:', ''), rx: false, tx: false, rate: 48000, format: 3, channels: 2, samples: null, rxSens: 0, txSens: 0, count: 0 };
+    const c = { ws, since: Date.now(), used: new Set(), heard: Date.now(), id: this.nextId++, from: req.socket.remoteAddress?.replace('::ffff:', ''), rx: false, tx: false, rate: 48000, format: 3, channels: 2, samples: null, rxSens: 0, txSens: 0, count: 0 };
     this.clients.add(c);
     ws.on('pong', () => { c.heard = Date.now(); c.ponged = true; });
     ws.ping();
@@ -130,7 +141,7 @@ class TciServer extends EventEmitter {
       else for (const cmd of data.toString().split(';')) if (cmd.trim()) this._command(c, cmd.trim());
     });
     ws.on('error', () => {});
-    ws.on('close', () => { this._stopTx(c); clearInterval(c.sensTimer); this.clients.delete(c); this._status(); });
+    ws.on('close', () => { this.emit('left', { seconds: Math.round((Date.now() - c.since) / 1000), used: [...c.used] }); this._stopTx(c); clearInterval(c.sensTimer); this.clients.delete(c); this._status(); });
     this._greet(c);
     this._status();
   }
@@ -206,6 +217,8 @@ class TciServer extends EventEmitter {
     const i = line.indexOf(':');
     const name = (i < 0 ? line : line.slice(0, i)).toLowerCase();
     const a = i < 0 ? [] : line.slice(i + 1).split(',').map((x) => x.trim()).filter((x) => x !== '');
+    // Only the names of commands are kept, for the feedback report. Never what was in them.
+    if (c.used.size < 30 && /^[a-z_]{1,40}$/.test(name)) c.used.add(name);
     const rig = this.rig, s = rig.state;
     const reply = (...keys) => { for (const t of this._describe(keys)) if (t.split(':')[0] === name) this._send(c, t); };
     // Commands whose first argument is the receiver number: we only have 0.

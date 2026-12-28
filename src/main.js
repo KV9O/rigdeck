@@ -397,6 +397,10 @@ tci.on('status', (s) => { reach = s.addresses.join(); send('tci', s); });
 // Changing Wi-Fi or plugging in a cable changes the address without telling us.
 setInterval(() => { const s = tci.status(); if (s.addresses.join() !== reach) { reach = s.addresses.join(); send('tci', s); } }, 5000).unref();
 tci.on('blocked', () => notice(rig.state.rxOnly ? 'A TCI program tried to transmit, but this radio is set to receive only.' : 'A TCI program tried to transmit. Turn on "TCI can transmit" to allow it.'));
+// Said once each time RigDeck runs, so a web page that keeps trying can't fill the window with messages.
+let refused = false;
+tci.on('refused', () => { if (refused) return; refused = true; notice('Something tried to connect to the TCI server and was turned away, because it looked like a web page. If it was a program you use, please send feedback.'); });
+tci.on('left', (x) => diag.event(`A TCI program disconnected after ${x.seconds} s. Commands it used: ${x.used.join(', ') || 'none'}`));
 tci.on('frozen', () => notice('The TCI program stopped responding while transmitting, so the radio was put back to receive.'));
 tci.on('tx-audio-start', (id) => startAudio('tci:' + id));
 tci.on('tx-audio-stop', (id) => stopAudio('tci:' + id));
