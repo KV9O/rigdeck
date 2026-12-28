@@ -2,6 +2,10 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.26](https://github.com/KV9O/rigdeck/releases/tag/v0.10.26) (December 27, 2026)
+
+- **Receive-only stations are shown as such.** If RigDeck can only receive with your radio, the FreeDV list now says so, so nobody waits for you to answer.
+
 ## [0.10.25](https://github.com/KV9O/rigdeck/releases/tag/v0.10.25) (December 27, 2026)
 
 - **RigDeck asks for your call sign.** It asks right after the first start, and again when you turn on FreeDV without one, because FreeDV sends it inside your signal. If you only listen, you can go on without it.

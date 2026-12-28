@@ -34,7 +34,7 @@ class Stations extends EventEmitter {
   // Stop showing the list. The connection stays if it is also listing this station.
   leave() { this.viewing = false; if (!this.me) this.close(); }
   close() { this.viewing = false; this.me = null; this.drop(); if (this.state !== 'off') this.set('off'); }
-  // `me` is { call, grid, version, os } to be listed, or null. `now` is { freq, side, mode, tx }.
+  // `me` is { call, grid, version, os, rxOnly } to be listed, or null. `now` is { freq, side, mode, tx }.
   // `own` is { call, tx }, known even when the station is not listed.
   report(me, now, own = me && { call: me.call, tx: !!now?.tx }) {
     if (this.own?.tx && !own?.tx) this.sentAt = Date.now();
@@ -110,7 +110,7 @@ class Stations extends EventEmitter {
   }
   hear(m) {
     this.alive();
-    if (m[0] === '0') return this.ws.send('40' + JSON.stringify(this.me ? { role: 'report', callsign: this.me.call, grid_square: this.me.grid, version: this.me.version, rx_only: false, os: this.me.os, protocol_version: 2 } : { role: 'view', protocol_version: 2 }));
+    if (m[0] === '0') return this.ws.send('40' + JSON.stringify(this.me ? { role: 'report', callsign: this.me.call, grid_square: this.me.grid, version: this.me.version, rx_only: !!this.me.rxOnly, os: this.me.os, protocol_version: 2 } : { role: 'view', protocol_version: 2 }));
     if (m === '2') return this.ws.send('3');
     if (m.startsWith('44') || m.startsWith('41') || m[0] === '1') return this.fail();
     // A new connection gets the whole list again, so forget the old one first.

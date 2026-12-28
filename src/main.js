@@ -259,7 +259,7 @@ rig.stopCw = () => { cwUntil = Date.now() + 300; return stopCw(); };
 function planReport() {
   if (!settings) return;
   const s = rig.state, d = settings.data, on = d.fdvShow && rade && rig.online && !s.simulated && goodCall(d.call) && d.grid;
-  const me = on ? { call: d.call, grid: d.grid, version: 'RigDeck ' + app.getVersion(), os: { darwin: 'macos', win32: 'windows' }[process.platform] || 'linux' } : null;
+  const me = on ? { call: d.call, grid: d.grid, version: 'RigDeck ' + app.getVersion(), os: { darwin: 'macos', win32: 'windows' }[process.platform] || 'linux', rxOnly: s.canTx === false } : null;
   psk.use(d.psk && rig.online && !s.simulated && goodCall(d.call) && d.grid ? { call: d.call, grid: d.grid, software: 'RigDeck ' + app.getVersion() } : null);
   stations.report(me, on ? { freq: freqNow(), side: ['USB', 'LSB'].includes(modeNow()) ? modeNow() : '', mode: 'RADEV' + rade, tx: !!s.ptt && radeOut, note: d.fdvNote } : null, goodCall(d.call) ? { call: d.call, tx: !!s.ptt && radeOut } : null);
 }

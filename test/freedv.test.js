@@ -106,3 +106,9 @@ test('FreeDV Reporter: other RigDeck users are told apart by the program they na
   for (const soft of ['RigDeck 0.10.24', 'RigDeck', 'rigdeck 1.0']) assert.ok(onRigDeck({ soft }), soft);
   for (const soft of ['FreeDV 2.0.1', 'NotRigDeck 1', 'RigDecker', '', undefined]) assert.ok(!onRigDeck({ soft }), String(soft));
 });
+test('a receive-only station says so on the list, and changes when it can transmit', async (t) => {
+  const s = await site(t, []), f = new Stations({ url: s.url }); t.after(() => f.close());
+  const on = { freq: 14236000, side: 'USB', mode: 'RADEV2', tx: false }, joins = () => s.got.filter((m) => m.startsWith('40')).map((m) => JSON.parse(m.slice(2)).rx_only);
+  for (const rxOnly of [true, false]) { f.report({ call: 'KV9O', grid: 'EN53', version: 'RigDeck', os: 'macos', rxOnly }, on); await until(() => joins().length === (rxOnly ? 1 : 2) && f.info().listed); }
+  assert.deepEqual(joins(), [true, false]);
+});
