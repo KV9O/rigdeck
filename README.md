@@ -2,7 +2,7 @@
 
 ## FreeDV and TCI for the radio and software you already have
 
-**RigDeck is here to help the software you already use, not replace it.** Keep your logger and your digital mode programs. RigDeck adds FreeDV, live captions and a CW decoder beside them, and shares your radio with programs that support TCI. For programs that don't, it can emulate a Kenwood TS-2000 over the network. It can also send your contacts to many loggers.
+**RigDeck is here to help the software you already use, not replace it.** Keep your logger and your digital mode programs. RigDeck adds FreeDV, live captions and a CW decoder beside them. Other programs can share your radio through TCI, or connect over the network as if it were a Kenwood TS-2000, which RigDeck emulates whatever radio you own. It can also send the contacts you log to your existing logbook.
 
 **RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW decoder, AI noise reduction and recording. See the [supported radios](#radios).
 
@@ -63,7 +63,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 - **CW decoder and chat.** Decodes every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
 - **AI noise reduction** for voice, CW and AM broadcast stations.
 - **A recorder** for the radio or your own voice, with a level meter, and playback on the air.
-- **Feeds your logbook.** One click logs a contact with nearly everything filled in and sends it to the logbook you already use, by QSO forwarding or the way WSJT-X does. It does not replace your log.
+- **Feeds your logbook.** One click logs a contact with nearly everything filled in and sends it to your existing logbook, by QSO forwarding or the way WSJT-X does. It does not replace your log.
 - **Saved radios.** Keep several, each with its own name, connection and password, and pick one when RigDeck opens. One is connected at a time.
 - **An ON AIR light** at the top of the window.
 

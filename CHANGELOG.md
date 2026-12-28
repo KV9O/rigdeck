@@ -4,7 +4,7 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 
 ## [0.10.28](https://github.com/KV9O/rigdeck/releases/tag/v0.10.28) (December 27, 2026)
 
-- **CAT port.** RigDeck can now emulate a Kenwood TS-2000 over the network, whatever radio you have. Rig control and logging programs that don't use TCI can connect to it and control your radio, with no virtual COM ports. It's off until you turn it on in Settings, **CAT port**, and works only for programs on the same computer. Programs can't transmit until you check **CAT can transmit**.
+- **Connect your other software: the new CAT port.** Rig control and logging programs can now control your radio through RigDeck, even if they don't support TCI. RigDeck emulates a Kenwood TS-2000 over the network, so any program on the same computer that can connect to one that way should work, whatever radio you own. There are no virtual COM ports to set up. Turn it on in Settings, **CAT port**. Programs can't transmit until you check **CAT can transmit**.
 - **QSO forwarding.** RigDeck can now send each contact you log as plain ADIF text, which many logbooks can receive. Choose it when you set up the log, or in Settings, **Logging program**. The usual port is 2333.
 - **TCI connects with more programs.** RigDeck now accepts programs that give their own name when they connect, and ones that use this computer's IPv6 address. If it turns something away, it says so.
 
