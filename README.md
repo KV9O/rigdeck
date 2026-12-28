@@ -4,6 +4,8 @@
 
 **RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW decoder, AI noise reduction and recording. See the [supported radios](#radios).
 
+**RigDeck began with one radio, the Icom IC-7700.** KV9O wanted a modern alternative for controlling it remotely from a computer. It grew from there into FreeDV, TCI and live captions, for radios from four makers. The IC-7700 is still one of the few tested on the air, receiving and transmitting.
+
 ![RigDeck transmitting in FreeDV, with lines on a world map to the stations hearing it. The call signs are made up.](docs/map.png)
 
 **RigDeck is free and open source.** Anyone can use it, see how it works, change it and share it, under the GNU GPL version 3.
