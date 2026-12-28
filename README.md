@@ -22,10 +22,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.10.27.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.27/RigDeck-Setup-0.10.27.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.27-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.27/RigDeck-0.10.27-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.10.27-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.27/RigDeck-0.10.27-x64.dmg) |
-| Source code | [RigDeck-0.10.27-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.27/RigDeck-0.10.27-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.10.28.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.28/RigDeck-Setup-0.10.28.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.28-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.28/RigDeck-0.10.28-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.10.28-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.28/RigDeck-0.10.28-x64.dmg) |
+| Source code | [RigDeck-0.10.28-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.28/RigDeck-0.10.28-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Notes and source code for older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -102,9 +102,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.10.27.exe` |
-| Mac, Apple silicon | `RigDeck-0.10.27-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.10.27-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.10.28.exe` |
+| Mac, Apple silicon | `RigDeck-0.10.28-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.10.28-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -370,6 +370,18 @@ Settings, Radio: Rig `TCI Client RX1`, TCI Server `127.0.0.1:50001`, TCI Audio o
 
 Look for TCI in its radio or CAT settings. It may be listed under SunSDR or Expert Electronics, who created TCI. Use address `127.0.0.1` and port `50001`, or `ws://localhost:50001` if it asks for one address. If the program is set to port `40001`, which older TCI software uses, change it to `50001`, or change RigDeck's port in Settings. Connect RigDeck to the radio first. Tell us on [Discord](https://discord.gg/pwpyKvhW4e) which programs work for you.
 
+### Programs that don't use TCI: the CAT port
+
+Many rig control and logging programs can connect to a radio over the network. RigDeck can answer them as a Kenwood TS-2000, whatever radio you really have, with no virtual COM ports to install.
+
+1. In RigDeck, open Settings, **CAT port**, and check **Let other programs control the radio**.
+2. Connect RigDeck to your radio.
+3. In the other program, choose a **Kenwood TS-2000** on a network or TCP connection, at `127.0.0.1` port `2001`. Some programs want that as one address: `tcp://127.0.0.1:2001`.
+
+The program can then read and set the frequency, mode, VFO, split, RIT and power, and read the signal meter. Other TS-2000 settings are not passed on. FlexRadio's split can be read but not changed. It carries no sound, so digital modes still need TCI or a sound connection.
+
+To let programs transmit this way, check **CAT can transmit** at the bottom of the window. It is cleared each time RigDeck starts, and **Receive only** always overrides it. The radio uses its own microphone or line input. Only programs on the same computer can use the CAT port. It has been tested with pretend radios and a pretend program, not yet with a real one.
+
 ## What differs between radios
 
 - **Temperature** appears only on the FTDX101D and FTDX101MP, in °F. Its scale comes from Hamlib and is not confirmed. The IC-7700 does not report one; Settings has a check for unlisted readings.
@@ -393,6 +405,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.27-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.28-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW decoder from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics.

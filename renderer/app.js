@@ -962,10 +962,11 @@ track($('ptt'), ['ptt', 'rxOnly', 'pttOwner', 'tuner', 'tuned', 'modeA', 'modeB'
   if (!S.ptt && S.pttOwner !== 'app' && !keying) want = false;
 });
 $('micOn').onclick = async () => { cfg.useMic = !cfg.useMic; paintCfg(); paintDsp(); await R.call('save', { useMic: cfg.useMic }); };
+$('catTx').onchange = (e) => R.call('save', { catTx: e.target.checked }).then((c) => { cfg = c; });
 $('tciTx').onchange = (e) => R.call('save', { tciTx: e.target.checked }).then((c) => { cfg = c; });
 $('volume').oninput = (e) => { cfg.volume = +e.target.value; if (gain && !listening) gain.gain.value = cfg.volume ** 2; if (listening?.gain) listening.gain.gain.value = cfg.volume ** 2; e.target.style.setProperty('--p', cfg.volume * 100 + '%'); };
 $('volume').onchange = () => R.call('save', { volume: cfg.volume });
-function paintCfg() { $('micOn').classList.toggle('on', cfg.useMic); $('micOn').setAttribute('aria-pressed', cfg.useMic); $('tciTx').checked = cfg.tciTx; $('call').textContent = cfg.call || 'Add your call sign'; $('call').classList.toggle('ask', !cfg.call); $('call').title = cfg.call ? 'Your call sign. Click to change it.' : 'It names you in RADE, on the map and in your log'; $('volume').value = cfg.volume; $('volume').style.setProperty('--p', cfg.volume * 100 + '%'); paintSteps(); }
+function paintCfg() { $('micOn').classList.toggle('on', cfg.useMic); $('micOn').setAttribute('aria-pressed', cfg.useMic); $('tciTx').checked = cfg.tciTx; $('catTx').checked = cfg.catTx; $('catTxRow').hidden = !cfg.catOn; $('call').textContent = cfg.call || 'Add your call sign'; $('call').classList.toggle('ask', !cfg.call); $('call').title = cfg.call ? 'Your call sign. Click to change it.' : 'It names you in RADE, on the map and in your log'; $('volume').value = cfg.volume; $('volume').style.setProperty('--p', cfg.volume * 100 + '%'); paintSteps(); }
 
 // ---------- recording ----------
 let T = { on: false, source: null, air: null }, recMic = false, recs = [], listening = null, vuNow = 0, vuTop = 0, vuAt = 0, recSecs = 0, airSecs = 0;
@@ -1273,6 +1274,12 @@ function paintTci(t) {
   $('tciErr').hidden = !t.error; $('tciErr').textContent = t.error || '';
 }
 R.onTci(paintTci);
+const catAt = () => { $('catAt').textContent = `tcp://127.0.0.1:${$('sCatPort').value.trim() || 2001}`; };
+function paintCat(c) {
+  $('catSay').textContent = c.error || (!c.running ? 'It is off now.' : c.clients ? `${c.clients === 1 ? '1 program is' : c.clients + ' programs are'} connected.` : 'It is on. No program is connected yet.');
+  $('catSay').classList.toggle('bad', !!c.error);
+}
+$('sCatPort').oninput = catAt; R.onCat(paintCat);
 
 async function listDevices() {
   const devs = await navigator.mediaDevices.enumerateDevices().catch(() => []);
@@ -1694,7 +1701,7 @@ $('openSettings').onclick = () => {
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
   $('sCall').value = cfg.call; $('sGrid').value = cfg.grid; $('sLog').checked = cfg.logSend; $('sLogHost').value = cfg.logHost; $('sLogWhere').value = logWhere(cfg.logHost); paintLogWhere(); $('sLogPort').value = cfg.logPort; $('sLogWay').value = cfg.logWay;
-  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; $('sWork').value = cfg.capWork; $('sStrict').value = cfg.capStrict; paintCard(); $('capDrop').hidden = !cap.ready;
+  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sCatOn').checked = cfg.catOn; $('sCatPort').value = cfg.catPort; catAt(); $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; $('sWork').value = cfg.capWork; $('sStrict').value = cfg.capStrict; paintCard(); $('capDrop').hidden = !cap.ready;
   $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
   if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
   $('settings').returnValue = ''; $('settings').showModal();
@@ -1702,7 +1709,7 @@ $('openSettings').onclick = () => {
 $('settings').onclose = async () => {
   if ($('settings').returnValue !== 'save') return;
   const old = cfg;
-  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), grid: $('sGrid').value.trim().toUpperCase(), logSend: $('sLog').checked, logWay: $('sLogWay').value, logHost: $('sLogWhere').value === 'here' && logWhere($('sLogHost').value.trim()) !== 'here' ? '127.0.0.1' : $('sLogHost').value.trim(), logPort: num('sLogPort'), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
+  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), grid: $('sGrid').value.trim().toUpperCase(), logSend: $('sLog').checked, logWay: $('sLogWay').value, logHost: $('sLogWhere').value === 'here' && logWhere($('sLogHost').value.trim()) !== 'here' ? '127.0.0.1' : $('sLogHost').value.trim(), logPort: num('sLogPort'), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, catOn: $('sCatOn').checked, catPort: num('sCatPort'), txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
   if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
   if (cfg.logHost !== $('sLogHost').value.trim()) notice('That logging program address was not saved. It looks like 192.168.1.20.');
   if ($('sGrid').value.trim() && cfg.grid !== $('sGrid').value.trim().toUpperCase()) notice('A grid square looks like EN53 or EN53AB.');
@@ -1887,7 +1894,7 @@ build();
 setTimeout(listDevices, 1500);
 document.body.classList.add(h.platform === 'darwin' ? 'mac' : 'win');
 if (h.problem) notice(h.problem);
-showList(); paintCfg(); paintCap(); paintTci(h.tci); D = h.dsp; linkChanged(); drawAll(); paintDsp(); paintTape(h.tape); loadRecs();
+showList(); paintCfg(); paintCap(); paintTci(h.tci); paintCat(h.cat); D = h.dsp; linkChanged(); drawAll(); paintDsp(); paintTape(h.tape); loadRecs();
 if (online()) finish('now');
 await splashDone;
 if (!cfg.accepted) { $('wAgain').hidden = !cfg.agreed; $('welcome').showModal(); }

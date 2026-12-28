@@ -2,6 +2,10 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.28](https://github.com/KV9O/rigdeck/releases/tag/v0.10.28) (December 27, 2026)
+
+- **CAT port.** Rig control and logging programs that don't use TCI can now control your radio through RigDeck. They connect over the network as if it were a Kenwood TS-2000, with no virtual COM ports. It's off until you turn it on in Settings, **CAT port**, and works only for programs on the same computer. Programs can't transmit until you check **CAT can transmit**.
+
 ## [0.10.27](https://github.com/KV9O/rigdeck/releases/tag/v0.10.27) (December 27, 2026)
 
 - **QSO forwarding.** RigDeck can now send each contact you log as plain ADIF text, which many logbooks can receive. Choose it when you set up the log, or in Settings, **Logging program**. The usual port is 2333.

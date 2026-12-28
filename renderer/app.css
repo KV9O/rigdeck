@@ -363,3 +363,4 @@ mark.rig{position:relative;display:inline-block;background:none;color:inherit;fo
 @media(prefers-reduced-motion:no-preference){.rig .tower circle{animation:beacon 1.9s linear infinite}}@keyframes beacon{0%,26%,46%,100%{fill:#ff5a40;filter:none}15%,36%{fill:#fff;filter:drop-shadow(0 0 3px #ff5a40) drop-shadow(0 0 5px #ff8a73)}}
 #tune{min-width:120px}
 #kCall,#kGrid{text-transform:uppercase}#kCall::placeholder,#kGrid::placeholder{text-transform:none}#kSay.bad{color:#ff9a87}
+.maytx{display:grid;gap:5px;flex:none}

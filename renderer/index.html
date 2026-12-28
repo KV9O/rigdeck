@@ -105,7 +105,8 @@
     <button id="tune" class="key">Tune antenna</button>
     <button id="capOn" class="key" aria-pressed="false" title="Show what people are saying as text (C)">Smart captioning</button>
     <span class="gap"></span>
-    <label class="tcitx" title="Let other programs connected by TCI transmit"><input type="checkbox" id="tciTx"><span>TCI can transmit</span></label>
+    <div class="maytx"><label class="tcitx" title="Let other programs connected by TCI transmit"><input type="checkbox" id="tciTx"><span>TCI can transmit</span></label>
+    <label class="tcitx" id="catTxRow" title="Let programs connected to the CAT port transmit" hidden><input type="checkbox" id="catTx"><span>CAT can transmit</span></label></div>
     <label class="vol"><span>Speaker</span><input type="range" id="volume" min="0" max="1" step="0.01"></label>
   </section>
 
@@ -320,6 +321,13 @@
       <p>TCI has no password. With this on, anyone on your network can control the radio.</p>
       <div id="tciReach" hidden><p>In the program on the other computer, enter:</p><div id="tciAddrs"></div></div>
       <p id="tciErr" class="bad" hidden></p>
+    </fieldset>
+    <fieldset><legend>CAT port</legend>
+      <label class="check"><input type="checkbox" id="sCatOn"><span>Let other programs control the radio</span></label>
+      <label>Port<input id="sCatPort" inputmode="numeric" maxlength="5"></label>
+      <p>For rig control and logging programs that don't use TCI, on this computer only. In the other program, choose a Kenwood TS-2000, whatever your radio is, and connect to:</p>
+      <p><code id="catAt"></code></p>
+      <p id="catSay"></p>
     </fieldset>
     <fieldset><legend>Logging program</legend>
       <label class="check"><input type="checkbox" id="sLog"><span>Send each contact to my logging program</span></label>

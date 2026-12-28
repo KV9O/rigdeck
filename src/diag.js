@@ -57,7 +57,7 @@ class Recorder {
     this.table.set(name, row);
   }
 
-  report({ station, settings, tci, version, note = '', checks = {}, dsp = {} }) {
+  report({ station, settings, tci, cat, version, note = '', checks = {}, dsp = {} }) {
     const s = station.state, m = station.model, d = settings.data, rig = d.rigs[m.id] || {};
     const out = [], add = (...l) => out.push(...l), head = (t) => add('', t, '-'.repeat(t.length));
     add('RigDeck problem report', '======================', `Version ${version}, ${os.type()} ${os.release()} ${process.arch}, Electron ${process.versions.electron || '-'}`, `Saved ${new Date().toISOString()}`);
@@ -70,6 +70,7 @@ class Recorder {
     else if (m.family === 'flex') add(`Lost packets: ${s.lost ?? '-'}; delay: ${s.rtt ?? '-'} ms; packets received: ${station.lan?.packets ?? '-'}; sound: ${station.lan?.gotAudio ? 'yes' : 'no'}; band scope: ${station.lan?.gotBand ? 'yes' : 'no'}`);
     else add(`Audio rates: receive ${d.rxRate}, transmit ${d.txRate}; resent packets: ${s.lost ?? '-'}; delay: ${s.rtt ?? '-'} ms`);
     add(`TCI: ${tci.running ? 'on' : 'off'}, ${tci.clients.length} programs, transmit ${tci.allowTx ? 'allowed' : 'not allowed'}${tci.error ? ', ' + tci.error : ''}`);
+    if (cat) add(`CAT port: ${cat.running ? 'on, port ' + cat.port : 'off'}, ${cat.clients} programs, transmit ${cat.allowTx ? 'allowed' : 'not allowed'}${cat.error ? ', ' + cat.error : ''}`);
     add(`AI noise reduction: ${['off', 'standard', 'premium'][dsp.nr] || 'off'}${!(dsp.nrAm >= 0) ? '' : `, in AM ${['off', 'voice', 'broadcast'][dsp.nrAm]}`}${dsp.nr ? `, strength ${dsp.strength}` : ''}; RADE: ${['off', 'V1', 'V2'][dsp.rade] || 'off'}; engine load ${dsp.load === undefined ? '-' : Math.round(dsp.load * 100) + '%'}`);
     if (dsp.seen) add(`Last RADE signal: SNR ${dsp.seen.snr?.toFixed(1)} dB, tuning ${dsp.seen.offset?.toFixed(1)} Hz, clock ${dsp.seen.ppm?.toFixed(0)} ppm, overs heard ${dsp.seen.overs}`);
     add(`Bytes received: ${this.bytes}; band scope pieces: ${this.sweeps}`);

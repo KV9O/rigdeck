@@ -10,6 +10,7 @@ const DEFAULTS = {
   host: '', port: 50001, username: '', remember: true,
   rxRate: 16000, txRate: 8000, volume: 0.6, speaker: '', mic: '', useMic: true,
   tciOn: true, tciPort: 50001, tciLan: false, tciTx: false,
+  catOn: false, catPort: 2001, catTx: false,      // other programs control the radio as if it were a Kenwood
   cwRead: true, cwAuto: false,  // read Morse in CW mode; match the other station's speed
   capOn: false, capSize: 22, capFun: true, capVoices: true, capSmart: true, capTranslate: false, capCard: false, capWork: 2, capStrict: 0,   // live captions: on, letter size, radio mishaps for swear words
   logSend: true, logHost: '127.0.0.1', logPort: 2237, logWay: 'wsjtx',     // hand each logged contact to a logging program
@@ -50,6 +51,7 @@ const CHECK = {
   call: (v) => /^[A-Z0-9/]{0,12}$/.test(v), grid: (v) => /^([A-R]{2}\d\d([A-X]{2})?)?$/.test(v),
   model: (v) => Object.hasOwn(MODELS, v), rigs: (v) => v !== null && !Array.isArray(v),
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
+  catPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
   logHost: (v) => /^[A-Za-z0-9.:-]{1,200}$/.test(v), logPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
   logWay: (v) => ['wsjtx', 'adif'].includes(v),
   rxRate: (v) => [8000, 16000, 24000, 48000].includes(v), txRate: (v) => [8000, 16000, 24000, 48000].includes(v),
@@ -79,7 +81,7 @@ class Settings {
     else if (old) this.merge({ ...old, secret: undefined });
     this.loadProfiles(mine || old);
     // Transmit from other programs is a per-session decision.
-    this.data.tciTx = false;
+    this.data.tciTx = this.data.catTx = false;
   }
   loadProfiles(from) {
     const ids = new Set();

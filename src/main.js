@@ -7,6 +7,7 @@ const { Station } = require('./radio/station');
 const { MODELS, LIST, profile } = require('./radio/models');
 const { listPorts } = require('./radio/usb-link');
 const { TciServer } = require('./tci/server');
+const { CatServer } = require('./kenwood/server');
 const { Resampler, TxPacer, pcmToFloat, floatToPcm } = require('./audio/resample');
 const { Dsp } = require('./dsp/dsp');
 const { AM } = require('./dsp/engine');
@@ -33,6 +34,7 @@ const MAC = process.platform === 'darwin';
 let win, settings, sim, flexSim, pacer, pacerFor = null, awake = null, quitting = false;
 const rig = new Station();
 const tci = new TciServer(rig);
+const catPort = new CatServer(rig);
 const diag = new Recorder(rig);
 const dsp = new Dsp();
 const stations = new Stations({ isOnline: () => net.isOnline() });
@@ -406,6 +408,15 @@ tci.on('tx-audio-start', (id) => startAudio('tci:' + id));
 tci.on('tx-audio-stop', (id) => stopAudio('tci:' + id));
 tci.on('tx-audio', (f, id) => { if (pacerFor !== 'tci:' + id) return; if (rig.state.ptt && clipped(f)) tellClip('tci'); pacer.push(f); });
 
+catPort.on('status', (s) => send('cat', s));
+catPort.on('joined', () => notice('A program connected to the CAT port.'));
+catPort.on('left', (x) => diag.event(`A CAT program disconnected after ${x.seconds} s. Commands it used: ${x.used.join(' ') || 'none'}. Not passed on: ${x.odd.join(' ') || 'none'}`));
+catPort.on('blocked', () => notice(rig.state.rxOnly ? 'A program on the CAT port tried to transmit, but this radio is set to receive only.' : 'A program on the CAT port tried to transmit. Turn on "CAT can transmit" to allow it.'));
+let catRefused = false;
+catPort.on('refused', () => { if (catRefused) return; catRefused = true; notice('Something that is not a radio control program tried to use the CAT port and was turned away.'); });
+let catJob = Promise.resolve();
+const restartCat = () => (catJob = catJob.then(async () => { await catPort.stop(); const s = settings.data; if (s.catOn) await catPort.start({ port: s.catPort, allowTx: s.catTx }); }));
+
 let tciJob = Promise.resolve();      // one restart at a time
 const restartTci = () => (tciJob = tciJob.then(async () => {
   await tci.stop();
@@ -425,7 +436,7 @@ async function passOn(c, asked) {
 // ---- what the window may ask for -------------------------------------------
 const RIG = new Set(['set', 'setFreq', 'setMode', 'setData', 'setAntenna', 'selectVfo', 'swapVfos', 'equalVfos', 'selectBand', 'sendCw', 'stopCw', 'power', 'syncVfos', 'setScopeSpan']);
 const api = {
-  hello: () => ({ problem: settings.problem || contacts.problem, models: LIST.map(profile), state: rig.state, settings: settings.forUi(), tci: tci.status(), dsp: dspInfo(), tape: tapeInfo(), platform: process.platform, version: app.getVersion() }),
+  hello: () => ({ problem: settings.problem || contacts.problem, models: LIST.map(profile), state: rig.state, settings: settings.forUi(), tci: tci.status(), cat: catPort.status(), dsp: dspInfo(), tape: tapeInfo(), platform: process.platform, version: app.getVersion() }),
   rig: (name, ...args) => { if (RIG.has(name)) return Promise.resolve(rig[name](...args)).then(() => undefined); },
   async ptt(on, withMic) {
     if (on) return !!await keyUp(withMic ? 'mic' : null);
@@ -567,7 +578,7 @@ const api = {
     rig.patch({ simulated: true });
   },
   async report(note, checks) {
-    const text = diag.report({ checks, station: rig, settings, tci: tci.status(), dsp: { ...dspInfo(), load: dsp.load, seen: radeSeen }, version: app.getVersion(), note: String(note).slice(0, 4000) });
+    const text = diag.report({ checks, station: rig, settings, tci: tci.status(), cat: catPort.status(), dsp: { ...dspInfo(), load: dsp.load, seen: radeSeen }, version: app.getVersion(), note: String(note).slice(0, 4000) });
     const name = `RigDeck-report-${rig.model.id}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
     const { canceled, filePath } = await dialog.showSaveDialog(win, { title: 'Save the report', defaultPath: path.join(app.getPath('documents'), name), filters: [{ name: 'Text', extensions: ['txt'] }] });
     if (canceled || !filePath) return null;
@@ -596,7 +607,8 @@ const api = {
     if (before.capVoices !== s.capVoices && captions.running) { captions.stop(); send('people', { list: [], you: false, over: true }); plan(); }
     if (['tciOn', 'tciPort', 'tciLan'].some((k) => before[k] !== s[k])) await restartTci();
     else if (before.tciTx !== s.tciTx) tci.setAllowTx(s.tciTx);
-    send('tci', tci.status());
+    if (['catOn', 'catPort'].some((k) => before[k] !== s[k])) await restartCat(); else if (before.catTx !== s.catTx) catPort.setAllowTx(s.catTx);
+    send('tci', tci.status()); send('cat', catPort.status());
     return settings.forUi();
   },
   async micAccess() { return !MAC || systemPreferences.askForMediaAccess('microphone'); }
@@ -659,7 +671,7 @@ app.whenReady().then(async () => {
   powerMonitor.on('suspend', () => rig.disconnect());
   settings.onProblem = notice;
   createWindow();
-  await restartTci();
+  await restartTci(); await restartCat();
   app.on('activate', () => { if (!win) createWindow(); });
 });
 app.on('window-all-closed', () => app.quit());
@@ -671,7 +683,7 @@ app.on('before-quit', (e) => {
   stations.close(); psk.use(null);
   cw.stop(); captions.stop(); captions.stopSecond(); fetching?.stop.abort(new Error('Stopped'));
   rig.disconnect();
-  tci.stop();
+  tci.stop(); catPort.stop();
   dsp.stop();
   // Leave time for the goodbye packets, or the radio may stay "busy".
   if (live) { e.preventDefault(); setTimeout(() => app.quit(), 900); }
