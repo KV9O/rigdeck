@@ -46,6 +46,7 @@ class Rig extends EventEmitter {
   connect(opts) {
     this.disconnect();
     this.reset();
+    this.state.rxOnly = !!opts.rxOnly;
     this.emit('change', this.state);
     const md = this.model;
     const lan = this.lan = opts.link || this._link(opts);
@@ -60,7 +61,7 @@ class Rig extends EventEmitter {
         if (this.lan !== lan) return;
         if (wrong) return lan._fail(wrong);
       }
-      this.patch({ link: 'online', linkText: 'Connected', radioName: info.name || md.name, canTx: info.canTx, rxRate: info.rxRate, txRate: info.txRate });
+      this.patch({ link: 'online', linkText: 'Connected', radioName: info.name || md.name, canTx: info.canTx && !this.state.rxOnly, rxRate: info.rxRate, txRate: info.txRate });
       this._begin();
     });
     lan.on('civ', (b) => { this.emit('raw', b); this._bytes(b); });
@@ -496,6 +497,7 @@ class Rig extends EventEmitter {
     if (!this.online) return false;
     this.lets ||= {};
     if (on) {
+      if (this.state.rxOnly) return false;
       const lets = () => `${this.lets.app || 0} ${this.lets[owner] || 0}`, was = lets();
       await this._settled();       // never key up on the other VFO
       if (!this.online || lets() !== was) return false;       // let go while waiting

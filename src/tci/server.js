@@ -72,6 +72,7 @@ class TciServer extends EventEmitter {
     this.clients = new Set();
     this.allowTx = false;
     this.nextId = 1;
+    this.deaf = rig.state.canTx === false;      // tell programs when the radio cannot transmit
     rig.on('change', (c) => this._changed(c));
     rig.on('audio', (pcm) => this._rxAudio(pcm));
     rig.on('online', () => { for (const c of this.clients) this._greet(c); });
@@ -141,7 +142,7 @@ class TciServer extends EventEmitter {
     const out = (t) => this._send(c, t);
     out('protocol:ExpertSDR3,2.1');
     out(`device:${this.rig.state.radioName}`);
-    out('receive_only:false');
+    out(`receive_only:${this.deaf}`);
     out('trx_count:1');
     out('channels_count:2');
     out('channel_count:2');        // older clients still look for the 1.x name
@@ -195,6 +196,7 @@ class TciServer extends EventEmitter {
   }
 
   _changed(c) {
+    if ('canTx' in c && this.deaf !== (c.canTx === false)) { this.deaf = !this.deaf; this._all(`receive_only:${this.deaf}`); }
     if (c.ptt === false) for (const cl of this.clients) if (cl.tx) this._stopTx(cl, false);
     if (!this.clients.size) return;
     for (const t of this._describe(Object.keys(c))) this._all(t);
@@ -348,7 +350,7 @@ class TciServer extends EventEmitter {
 
   // ---- transmit ---------------------------------------------------------
   _mayTx() {
-    if (this.allowTx) return true;
+    if (this.allowTx && !this.rig.state.rxOnly) return true;
     this.emit('blocked');
     return false;
   }

@@ -231,6 +231,8 @@ The first screen lists your radios. Click one and press Connect, or double-click
 
 If you used an earlier version, the radios you had set up are already in the list.
 
+**Only listening?** Check **Receive only** when you add or edit a radio. RigDeck then won't transmit with it: not from the Transmit button, Tune antenna, typed CW or a recording, and not for TCI programs. The FreeDV list shows you as receive only. The radio's own microphone and key still work.
+
 ## AI noise reduction
 
 On the Receive page, choose Standard or Premium, then set the strength. Premium works your computer about twice as hard and is not always better, so try both.

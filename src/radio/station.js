@@ -37,4 +37,19 @@ class Station extends EventEmitter {
 }
 for (const n of DO) Station.prototype[n] = function (...a) { return this.rig[n](...a); };
 
+// A radio its operator set to receive only. Everything that could make it transmit comes through here,
+// whichever radio it is and whoever asks: the window, a recording, typed Morse, or a TCI program.
+const NO_TX = 'This radio is set to receive only. To transmit, disconnect, choose Edit, and uncheck "Receive only".';
+const sends = { setPtt: (on) => on, sendCw: () => true, set: (k, v) => ((k === 'ptt' || k === 'vox') && !!v) || (k === 'tuner' && ![0, 1].includes(+v)) };
+for (const [n, is] of Object.entries(sends)) {
+  const go = Station.prototype[n];
+  Station.prototype[n] = function (...a) {
+    if (!this.state.rxOnly || !is(...a)) return go.apply(this, a);
+    if (this.online) this.emit('notice', NO_TX);
+    return n === 'setPtt' || a[0] === 'ptt' ? Promise.resolve(false) : undefined;
+  };
+}
+const sound = Station.prototype.sendAudio;
+Station.prototype.sendAudio = function (pcm) { if (!this.state.rxOnly) sound.call(this, pcm); };
+
 module.exports = { Station };

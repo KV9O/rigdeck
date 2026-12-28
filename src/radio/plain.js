@@ -42,7 +42,7 @@ class PlainRig extends Rig {
   async _hello() { return null; }
   _begin() {
     const f = this.start.freq >= this.model.fmin && this.start.freq <= this.model.fmax ? this.start.freq : 14236000, m = this.model.modes.includes(this.start.mode) ? this.start.mode : 'USB';
-    this.patch({ vfo: 'A', freqA: f, modeA: m, freqB: f, modeB: m, data: 0, split: false, canTx: this.ready });
+    this.patch({ vfo: 'A', freqA: f, modeA: m, freqB: f, modeB: m, data: 0, split: false, canTx: this.ready && !this.state.rxOnly });
     this.emit('online');
   }
   _goodbye() { return null; }

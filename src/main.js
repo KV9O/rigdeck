@@ -251,7 +251,7 @@ cw.on('heard', (list) => {
 });
 // What this station sends is shown as sent, so the reader must not hear it too.
 const sendCw = rig.sendCw.bind(rig), stopCw = rig.stopCw.bind(rig);
-rig.sendCw = (text) => { if (rig.online && !rig.model.noCw) { cwUntil = Math.max(Date.now(), cwUntil) + sendMs(text, wpmOf(rig.state.keySpeed)) + 400; send('cw-sent', String(text).toUpperCase()); } return sendCw(text); };
+rig.sendCw = (text) => { if (rig.online && !rig.model.noCw && !rig.state.rxOnly) { cwUntil = Math.max(Date.now(), cwUntil) + sendMs(text, wpmOf(rig.state.keySpeed)) + 400; send('cw-sent', String(text).toUpperCase()); } return sendCw(text); };
 rig.stopCw = () => { cwUntil = Date.now() + 300; return stopCw(); };
 
 // ---- FreeDV Reporter ---------------------------------------------------------
@@ -396,7 +396,7 @@ psk.on('change', (s) => send('psk', s));
 tci.on('status', (s) => { reach = s.addresses.join(); send('tci', s); });
 // Changing Wi-Fi or plugging in a cable changes the address without telling us.
 setInterval(() => { const s = tci.status(); if (s.addresses.join() !== reach) { reach = s.addresses.join(); send('tci', s); } }, 5000).unref();
-tci.on('blocked', () => notice('A TCI program tried to transmit. Turn on "TCI can transmit" to allow it.'));
+tci.on('blocked', () => notice(rig.state.rxOnly ? 'A TCI program tried to transmit, but this radio is set to receive only.' : 'A TCI program tried to transmit. Turn on "TCI can transmit" to allow it.'));
 tci.on('frozen', () => notice('The TCI program stopped responding while transmitting, so the radio was put back to receive.'));
 tci.on('tx-audio-start', (id) => startAudio('tci:' + id));
 tci.on('tx-audio-stop', (id) => stopAudio('tci:' + id));
@@ -533,9 +533,9 @@ const api = {
     saidData = false;
     diag.begin(model.name);
     rig.txLimitMs = s.txLimitMin * 60000;
-    if (model.link === 'usb') rig.connect(model.id, { path: p.path, baud: p.baud, key: p.keying, to: p.to, start: { freq: s.handFreq, mode: s.handMode } });
-    else if (model.family === 'flex') rig.connect(model.id, { host: p.host });
-    else if (p.host) rig.connect(model.id, { host: p.host, port: p.port, username: p.username, password: form.password || settings.getPassword(), rxRate: s.rxRate, txRate: s.txRate });
+    if (model.link === 'usb') rig.connect(model.id, { rxOnly: p.rxOnly, path: p.path, baud: p.baud, key: p.keying, to: p.to, start: { freq: s.handFreq, mode: s.handMode } });
+    else if (model.family === 'flex') rig.connect(model.id, { rxOnly: p.rxOnly, host: p.host });
+    else if (p.host) rig.connect(model.id, { rxOnly: p.rxOnly, host: p.host, port: p.port, username: p.username, password: form.password || settings.getPassword(), rxRate: s.rxRate, txRate: s.txRate });
     return settings.forUi();
   },
   async simulate(id) {

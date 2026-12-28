@@ -400,6 +400,7 @@ function buildCw() {
   const go = el('button', { className: 'solid', textContent: 'Send' }), stop = el('button', { className: 'plain', textContent: 'Stop' });
   const send = () => {
     if (!text.value.trim()) return;
+    if (S.rxOnly) return notice(NO_TX);
     if (M.noCw || M.cwNote?.startsWith('This radio has no')) return notice(M.cwNote || 'This radio has no command for typed CW.');
     if (!mode()?.startsWith('CW')) return notice('Switch to CW first.');
     if (has('breakIn') && !S.breakIn) return notice('Turn break-in on below, or the radio only plays the sidetone.');
@@ -921,8 +922,10 @@ function closeMic() { mic?.stream.getTracks().forEach((t) => t.stop()); mic?.ctx
 // ---------- transmit ----------
 let want = false, turn = 0, keying = false;
 const voice = () => ['LSB', 'USB', 'AM', 'FM'].includes(mode());
+const NO_TX = 'This radio is set to receive only. To transmit, disconnect, choose Edit, and uncheck "Receive only".';
 async function key(on) {
   if (!online()) return;
+  if (on && S.rxOnly) return notice(NO_TX);
   want = on; const mine = ++turn;
   if (!on) { keying = false; await R.call('ptt', false); if (mine === turn && T.source !== 'mic') closeMic(); return; }
   keying = true;
@@ -947,9 +950,10 @@ function paintTune() {
   b.classList.toggle('on', on);
   clearTimeout(tuneTick); tuneTick = on ? setTimeout(paintTune, 250) : left > 0 ? setTimeout(paintTune, left + 20) : null;
 }
-track($('ptt'), ['ptt', 'pttOwner', 'tuner', 'tuned', 'modeA', 'modeB', 'vfo'], () => {
+track($('ptt'), ['ptt', 'rxOnly', 'pttOwner', 'tuner', 'tuned', 'modeA', 'modeB', 'vfo'], () => {
   document.body.classList.toggle('tx', !!S.ptt);
-  $('ptt').textContent = S.ptt ? 'Stop transmitting' : 'Transmit';
+  $('ptt').textContent = S.ptt ? 'Stop transmitting' : S.rxOnly ? 'Receive only' : 'Transmit';
+  $('ptt').disabled = $('tune').disabled = !!S.rxOnly && !S.ptt; $('ptt').title = $('tune').title = S.rxOnly ? NO_TX : '';
   paintTune();
   $('micOn').disabled = !voice();
   if (!S.ptt && mic && !want && !recMic && !(T.on && T.source === 'mic')) closeMic();
@@ -1075,7 +1079,7 @@ let editing = null, blank = true, waiting = null;      // editing: null = the li
 const chosen = () => cfg.profiles.find((p) => p.id === cfg.profile) || cfg.profiles[0];
 const picked = () => models.find((m) => m.id === (editing === null ? chosen()?.model : $('cModel').value)) || models[0];
 const formValues = () => {
-  const m = picked(), base = { id: editing || undefined, model: m.id, name: $('cName').value };
+  const m = picked(), base = { id: editing || undefined, model: m.id, name: $('cName').value, rxOnly: $('cRxOnly').checked };
   return m.link === 'usb' ? { ...base, path: $('cPath').value, baud: num('cBaud'), from: $('cFrom').value, to: $('cTo').value, keying: $('cKey').value }
     : { ...base, host: $('cHost').value, port: num('cPort') || 50001, username: $('cUser').value, password: $('cPass').value, remember: $('cRemember').checked };
 };
@@ -1084,6 +1088,7 @@ function edit(id, why) {
   editing = p.id || ''; blank = true;
   $('cModel').value = p.model || cfg.model; $('cName').value = p.name || '';
   $('cKey').value = p.keying || 'none'; $('cHost').value = p.host || ''; $('cPort').value = p.port || 50001; $('cUser').value = p.username || ''; $('cRemember').checked = p.remember !== false;
+  $('cRxOnly').checked = !!p.rxOnly;
   $('cPass').value = ''; $('cPass').placeholder = p.hasPassword ? 'Saved' : '';
   paintForm();
   if (why) { $('cPass').placeholder = why; $('cPass').focus(); } else if (cfg.profiles.length) $('cModel').focus();
@@ -1122,7 +1127,7 @@ function paintCards(ports = []) {
     const where = m.family === 'plain' ? { vox: 'voice keying', rts: 'keyed by RTS', dtr: 'keyed by DTR' }[p.keying] || 'receive only' : !usb ? p.host : !p.path ? 'no USB port chosen' : p.path.replace('/dev/cu.', '') + (ports.some((x) => x.path === p.path) ? '' : ', not plugged in');
     const pick = el('input', { type: 'radio', name: 'card', value: p.id, checked: p.id === chosen().id });
     pick.onchange = async () => { cfg = await R.call('chooseRadio', p.id); paintForm(); };
-    const card = el('label', { className: 'card' }, pick, el('b', { textContent: p.name }), el('span', { textContent: `${m.brand} ${m.name}`.trim() }), el('em', { textContent: where }));
+    const card = el('label', { className: 'card' }, pick, el('b', { textContent: p.name }), el('span', { textContent: `${m.brand} ${m.name}`.trim() }), el('em', { textContent: where + (p.rxOnly ? ', receive only' : '') }));
     card.ondblclick = () => $('connect').requestSubmit();
     return card;
   }));
@@ -1192,7 +1197,7 @@ async function paintForm() {
   $('cList').hidden = !list; $('cForm').hidden = list; $('cSim').hidden = !list && !first; $('cSave').hidden = list || first; $('cCancel').hidden = (list || first) && S.link !== 'connecting';
   $('cTitle').textContent = list ? 'Choose your radio' : first ? 'Connect to your radio' : editing ? 'Edit radio' : 'Add a radio';
   $('cGo').textContent = S.link === 'connecting' ? 'Connecting' : list || first ? 'Connect' : 'Save and connect';
-  const plain = m.family === 'plain', key = $('cKey').value; $('cKeyRow').hidden = !plain; $('cPortRow').hidden = plain && key !== 'rts' && key !== 'dtr'; $('cSpeed').hidden = plain;
+  const plain = m.family === 'plain', key = $('cKey').value; $('cKeyRow').hidden = !plain; $('cPortRow').hidden = plain && key !== 'rts' && key !== 'dtr'; $('cSpeed').hidden = plain; $('cRxRow').hidden = plain;
   $('cName').placeholder = m.name; $('cMe').hidden = !askMe;
   $('cUsb').hidden = !usb; $('cLan').hidden = usb; $('cHost').required = !usb && !list; $('cHint').textContent = m.setup;
   $('cTested').hidden = m.tested === 'all' && !m.testedNote;

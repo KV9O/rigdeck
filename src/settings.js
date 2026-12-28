@@ -41,6 +41,7 @@ function cleanProfile(p) {
   const m = MODELS[p.model], o = { id: typeof p.id === 'string' && /^[\w-]{1,40}$/.test(p.id) ? p.id : randomUUID(), name: str(p.name, 40).trim() || m.name, model: m.id };
   if (m.link === 'usb') Object.assign(o, cleanRigs({ [m.id]: p })[m.id]);
   else Object.assign(o, { host: str(p.host, 200).trim(), port: CHECK.port(p.port) ? p.port : 50001, username: str(p.username, 16), remember: p.remember !== false });
+  if (m.family !== 'plain' && p.rxOnly === true) o.rxOnly = true;      // never transmit with this radio
   if (m.link !== 'usb' && o.remember && typeof p.secret === 'string' && p.secret) o.secret = p.secret;
   return o;
 }
