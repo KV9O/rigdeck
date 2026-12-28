@@ -1611,14 +1611,19 @@ function paintLogWhere(pick) {
 $('sLogWhere').onchange = () => paintLogWhere(true);
 // The first-time setup, also reached from the log. Each program's steps come from its maker's or GridTracker's instructions.
 const LOGGERS = {
+  qf: ['QSO forwarding', 'For logbooks that can receive contacts by QSO forwarding, which is ADIF text sent by UDP. In your logbook, turn on receiving, with the port below. Send contacts one way only, or they may be logged twice.'],
   other: ['Another program', 'In your program, turn on its WSJT-X or UDP connection, with the port below. N1MM Logger+ expects to start WSJT-X itself, so it may not take contacts from RigDeck.'],
   gt: ['GridTracker', 'In GridTracker, open Settings, General, and tick Receive UDP Messages. GridTracker can then pass contacts on to other logging programs.'],
   l4: ['Log4OM', 'In Log4OM, add a UDP inbound connection for WSJT-X messages, with the port below.'],
   ml: ['MacLoggerDX', 'In MacLoggerDX, open the Station preferences and tick WSJT-X.'],
   n3: ['N3FJP', 'In N3FJP, open Settings, Application Program Interface, WSJT Interface. Tick Listen for WSJT, then press Configure to check the address and port.']
 };
-$('gProg').append(...['gt', 'l4', 'ml', 'n3', 'other'].map((k) => el('option', { value: k, textContent: LOGGERS[k][0] })));
+$('gProg').append(...['qf', 'gt', 'l4', 'ml', 'n3', 'other'].map((k) => el('option', { value: k, textContent: LOGGERS[k][0] })));
 let logAfter = null;
+// Each way of sending has its usual port. A port the user chose is left alone.
+const LOG_PORT = { wsjtx: 2237, adif: 2333 }, gWay = () => ($('gProg').value === 'qf' ? 'adif' : 'wsjtx');
+const usualPort = (id, way) => { if (Object.values(LOG_PORT).includes(+$(id).value)) $(id).value = LOG_PORT[way]; };
+$('sLogWay').onchange = () => usualPort('sLogPort', $('sLogWay').value);
 const sayG = (t, bad) => { $('gSay').textContent = t; $('gSay').classList.toggle('bad', !!bad); };
 function paintLogSetup(pick) {
   const w = $('gWhere').value, h = $('gHost');
@@ -1628,25 +1633,25 @@ function paintLogSetup(pick) {
 }
 function setUpLog(call) {
   logAfter = typeof call === 'string' ? call : '';
-  $('gProg').value = 'other'; $('gHost').value = cfg.logHost; $('gWhere').value = logWhere(cfg.logHost); $('gPort').value = cfg.logPort; paintLogSetup(); $('logSetup').showModal(); $('gProg').focus();
+  $('gProg').value = cfg.logWay === 'adif' ? 'qf' : 'other'; $('gHost').value = cfg.logHost; $('gWhere').value = logWhere(cfg.logHost); $('gPort').value = cfg.logPort; paintLogSetup(); $('logSetup').showModal(); $('gProg').focus();
 }
 // What was typed, or null after saying what is wrong with it.
 function logPlace() {
   const host = $('gWhere').value === 'here' && logWhere($('gHost').value.trim()) !== 'here' ? '127.0.0.1' : $('gHost').value.trim(), port = +$('gPort').value;
   if (!/^[A-Za-z0-9.:-]{1,200}$/.test(host)) return sayG('Type the address of that computer, such as 192.168.1.20.', true), null;
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return sayG('A port is a number up to 65535. Most programs use 2237.', true), null;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return sayG(`A port is a number up to 65535. Most programs use ${LOG_PORT[gWay()]}.`, true), null;
   return { host, port };
 }
-$('gProg').onchange = () => paintLogSetup(); $('gWhere').onchange = () => paintLogSetup(true); $('gHost').oninput = $('gPort').oninput = () => sayG('');
+$('gProg').onchange = () => { usualPort('gPort', gWay()); paintLogSetup(); }; $('gWhere').onchange = () => paintLogSetup(true); $('gHost').oninput = $('gPort').oninput = () => sayG('');
 $('gCheck').onclick = async () => {
   const p = logPlace(); if (!p) return;
-  $('gCheck').disabled = true; sayG('Checking…'); const r = await R.call('checkLogger', p.host, p.port).catch(() => 'failed'), here = logWhere(p.host) === 'here'; $('gCheck').disabled = false;
+  $('gCheck').disabled = true; sayG('Checking…'); const r = await R.call('checkLogger', p.host, p.port, gWay()).catch(() => 'failed'), here = logWhere(p.host) === 'here'; $('gCheck').disabled = false;
   if (r === 'nobody') sayG(`Nothing is listening on port ${p.port}${here ? '' : ' there'}. Start your logging program, turn on its connection, then check again.`, true);
   else if (r === 'sent') sayG(here ? `A program is listening on port ${p.port}. Your first contact will show whether it takes them.` : 'Sent, but nothing can confirm it arrived. Log a contact and look for it there.');
   else sayG('That address could not be reached. Check the address and your network.', true);
 };
 async function endLogSetup(p) { cfg = await R.call('save', { logReady: true, ...p }); $('logSetup').close(); openLog(logAfter); }
-$('gSave').onclick = () => { const p = logPlace(); if (p) endLogSetup({ logSend: true, logHost: p.host, logPort: p.port }); };
+$('gSave').onclick = () => { const p = logPlace(); if (p) endLogSetup({ logSend: true, logHost: p.host, logPort: p.port, logWay: gWay() }); };
 $('gOnly').onclick = () => endLogSetup({ logSend: false });
 $('logSetup').querySelector('form').onsubmit = (e) => { e.preventDefault(); $('gSave').click(); };
 $('lSetup').onclick = () => { const call = $('lCall').value.trim().toUpperCase(); $('logbook').close(); setUpLog(call); };
@@ -1688,7 +1693,7 @@ $('openSettings').onclick = () => {
   document.querySelectorAll('#settings [data-7700]').forEach((n) => { n.hidden = (online() ? M : picked()).id !== 'ic7700'; });
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
-  $('sCall').value = cfg.call; $('sGrid').value = cfg.grid; $('sLog').checked = cfg.logSend; $('sLogHost').value = cfg.logHost; $('sLogWhere').value = logWhere(cfg.logHost); paintLogWhere(); $('sLogPort').value = cfg.logPort;
+  $('sCall').value = cfg.call; $('sGrid').value = cfg.grid; $('sLog').checked = cfg.logSend; $('sLogHost').value = cfg.logHost; $('sLogWhere').value = logWhere(cfg.logHost); paintLogWhere(); $('sLogPort').value = cfg.logPort; $('sLogWay').value = cfg.logWay;
   $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; $('sWork').value = cfg.capWork; $('sStrict').value = cfg.capStrict; paintCard(); $('capDrop').hidden = !cap.ready;
   $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
   if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
@@ -1697,7 +1702,7 @@ $('openSettings').onclick = () => {
 $('settings').onclose = async () => {
   if ($('settings').returnValue !== 'save') return;
   const old = cfg;
-  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), grid: $('sGrid').value.trim().toUpperCase(), logSend: $('sLog').checked, logHost: $('sLogWhere').value === 'here' && logWhere($('sLogHost').value.trim()) !== 'here' ? '127.0.0.1' : $('sLogHost').value.trim(), logPort: num('sLogPort'), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
+  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), grid: $('sGrid').value.trim().toUpperCase(), logSend: $('sLog').checked, logWay: $('sLogWay').value, logHost: $('sLogWhere').value === 'here' && logWhere($('sLogHost').value.trim()) !== 'here' ? '127.0.0.1' : $('sLogHost').value.trim(), logPort: num('sLogPort'), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
   if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
   if (cfg.logHost !== $('sLogHost').value.trim()) notice('That logging program address was not saved. It looks like 192.168.1.20.');
   if ($('sGrid').value.trim() && cfg.grid !== $('sGrid').value.trim().toUpperCase()) notice('A grid square looks like EN53 or EN53AB.');

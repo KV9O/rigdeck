@@ -413,7 +413,7 @@ const restartTci = () => (tciJob = tciJob.then(async () => {
 let contacts = null;
 async function passOn(c, asked) {
   const d = settings.data; if (!d.logSend && !asked) return 'off';
-  const state = await deliver(c, d.logHost, d.logPort, app.getVersion());
+  const state = await deliver(c, d.logHost, d.logPort, app.getVersion(), d.logWay);
   try { contacts.mark(c.id, state); } catch { /* the contact itself is already saved */ }
   return state;
 }
@@ -446,7 +446,7 @@ const api = {
     if (was === version && ['USB', 'LSB'].includes(modeNow()) && modeNow() !== sideNow(rade, theirFreq)) { await rig.setMode(sideNow(rade, theirFreq), 1); await rig.setData(1); }
   },
   // Contacts are kept here and handed to the operator's own logging program.
-  checkLogger: (host, port) => (CHECK.logHost(host) && CHECK.logPort(port) ? deliver(null, host, port, app.getVersion()) : 'failed'),
+  checkLogger: (host, port, way) => (CHECK.logHost(host) && CHECK.logPort(port) && CHECK.logWay(way) ? deliver(null, host, port, app.getVersion(), way) : 'failed'),
   contacts: () => contacts.list,
   async logContact(c) {
     if (rig.state.simulated) return { error: 'This is the practice radio, so there is no real contact to log.' };

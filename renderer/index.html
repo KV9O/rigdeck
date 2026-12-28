@@ -216,7 +216,7 @@
 
 <dialog id="logSetup" class="warn" aria-labelledby="gHead"><form method="dialog">
   <h2 id="gHead">Connect your logging program</h2>
-  <p>RigDeck can send each contact you log to the program you already use. It goes by UDP, the way WSJT-X sends its contacts.</p>
+  <p>RigDeck can send each contact you log to the program you already use. It goes by UDP, as WSJT-X does it or by QSO forwarding.</p>
   <label>Your logging program<select id="gProg"></select></label>
   <p id="gHow"></p>
   <label>It runs on<select id="gWhere"><option value="here">This computer</option><option value="other">Another computer</option><option value="all">My whole network</option></select></label>
@@ -231,9 +231,9 @@
   <p>Useful even if everything works. Connect, try these on your radio, then save the report before you disconnect.</p>
   <div id="rChecks"></div>
   <label>Anything wrong, or anything to add?<textarea id="rNote" maxlength="4000" placeholder="For example: the power meter shows 40 W, but the radio shows 100 W."></textarea></label>
-  <p>The file includes your radio model, frequency, settings and system version. It leaves out your password, call sign, network addresses, port name and typed CW. RigDeck does not send it: read it, then drag it into the GitHub form, or send it to whoever gave you RigDeck.</p>
+  <p>The file includes your radio model, frequency, settings and system version. It leaves out your password, call sign, network addresses, port name and typed CW. RigDeck does not send it: read it, then drag it into the GitHub form.</p>
   <div class="keys ghub"><button type="button" id="ghProblem">Report a problem</button><button type="button" id="ghFeature">Suggest a feature</button></div>
-  <p>Opens a GitHub form in your browser with your version, radio and system filled in. You need a GitHub account that can see RigDeck. Nothing is sent until you submit it.</p>
+  <p>Opens a GitHub form in your browser with your version, radio and system filled in. You need a free GitHub account. Nothing is sent until you submit it.</p>
   <p id="rOut" role="status"></p>
   <footer><button value="cancel" class="plain">Close</button><button type="button" id="rSave" class="solid">Save report</button></footer>
 </form></dialog>
@@ -325,8 +325,9 @@
       <label class="check"><input type="checkbox" id="sLog"><span>Send each contact to my logging program</span></label>
       <label>It runs on<select id="sLogWhere"><option value="here">This computer</option><option value="other">Another computer</option><option value="all">My whole network</option></select></label>
       <label id="sLogAddr">Address<input id="sLogHost" maxlength="200" spellcheck="false" autocomplete="off"></label>
+      <label>Sent as<select id="sLogWay"><option value="wsjtx">WSJT-X messages</option><option value="adif">QSO forwarding (ADIF)</option></select></label>
       <label>Port<input id="sLogPort" inputmode="numeric"></label>
-      <p>For programs that take contacts from WSJT-X, such as Log4OM.</p>
+      <p>Choose the one your logging program can receive. WSJT-X messages usually use port 2237, and QSO forwarding 2333.</p>
       <p id="sLogNote" hidden></p>
     </fieldset>
     <fieldset><legend>Transmit safety</legend>

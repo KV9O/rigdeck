@@ -50,6 +50,9 @@ function packets(c, version) {
     packet(12, s('\n' + adif([c], version)))
   ];
 }
+// QSO forwarding: one contact as plain ADIF text, which many logbooks can receive. To check the connection, only a header
+// goes out, with no contact in it.
+const forward = (c, version) => [Buffer.from(c ? record(c) : `${field('PROGRAMID', 'RigDeck')}${field('PROGRAMVERSION', plain(version, 20))}<EOH>`, 'latin1')];
 // Multicast addresses reach every computer on the network that listens for them.
 const isGroup = (host) => /^2(2[4-9]|3\d)(\.\d{1,3}){3}$/.test(host);
 const VIRTUAL = /tun|tap|vethernet|virtual|vmware|vmnet|vbox|docker|bridge|awdl|llw|wsl|loopback|tailscale|zerotier|wireguard|ppp/i;
@@ -67,7 +70,7 @@ const routeOut = () => new Promise((done) => {
 });
 // These messages are never answered. All that can be learned is that nothing listens at the address.
 // Without a contact, only the greeting goes out, to check the connection.
-async function deliver(c, host, port, version, wait = 400) {
+async function deliver(c, host, port, version, way = 'wsjtx', wait = 400) {
   const group = isGroup(host), card = group && pickCard(os.networkInterfaces(), await routeOut());
   if (group && !card) return 'failed';       // no network
   return new Promise((done) => {
@@ -76,7 +79,7 @@ async function deliver(c, host, port, version, wait = 400) {
     sock.on('error', (e) => end(/REFUSED|RESET/.test(e.code) ? 'nobody' : 'failed'));
     timer = setTimeout(() => end('failed'), 5000);
     const go = (...to) => {
-      for (const p of c ? packets(c, version) : [hello(version)]) sock.send(p, ...to, (err) => { if (err) end(/REFUSED|RESET/.test(err.code) ? 'nobody' : 'failed'); });
+      for (const p of way === 'adif' ? forward(c, version) : c ? packets(c, version) : [hello(version)]) sock.send(p, ...to, (err) => { if (err) end(/REFUSED|RESET/.test(err.code) ? 'nobody' : 'failed'); });
       clearTimeout(timer); timer = setTimeout(() => end('sent'), wait);
     };
     // Kept to the local network, and heard on this computer too.
@@ -99,4 +102,4 @@ class Log {
   remove(id) { this.write(this.list.filter((c) => c.id !== id)); }
   get(id) { return this.list.find((c) => c.id === id); }
 }
-module.exports = { Log, clean, adif, packets, deliver, bandOf, isGroup, pickCard };
+module.exports = { Log, clean, adif, packets, forward, deliver, bandOf, isGroup, pickCard };

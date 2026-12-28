@@ -46,8 +46,8 @@ test('delivery reaches a listener, and notices when nobody listens', async () =>
 });
 test('checking the connection greets the program and never sends a contact', async (t) => {
   const got = [], s = dgram.createSocket('udp4'); await new Promise((r) => s.bind(0, '127.0.0.1', r)); const { port } = s.address(); s.on('message', (b) => got.push(b.readUInt32BE(8)));
-  assert.equal(await deliver(null, '127.0.0.1', port, '1.0', 150), 'sent'); assert.deepEqual(got, [0]);
-  await new Promise((r) => s.close(r)); assert.equal(await deliver(null, '127.0.0.1', port, '1.0', 150), 'nobody');
+  assert.equal(await deliver(null, '127.0.0.1', port, '1.0', 'wsjtx', 150), 'sent'); assert.deepEqual(got, [0]);
+  await new Promise((r) => s.close(r)); assert.equal(await deliver(null, '127.0.0.1', port, '1.0', 'wsjtx', 150), 'nobody');
 });
 test('multicast uses one real network card, and reaches a listener once', async (t) => {
   for (const h of ['224.0.0.1', '239.255.0.1']) assert.ok(isGroup(h), h); for (const h of ['127.0.0.1', '192.168.1.224', '240.0.0.1', 'shack', '224.shack']) assert.ok(!isGroup(h), h);
@@ -56,4 +56,12 @@ test('multicast uses one real network card, and reaches a listener once', async 
   const card = pickCard(os.networkInterfaces(), ''); if (!card) return t.skip('no network');
   const s = dgram.createSocket({ type: 'udp4', reuseAddr: true }), got = []; t.after(() => s.close()); s.on('message', (m) => got.push(m)); await new Promise((r) => s.bind(0, r)); s.addMembership('239.255.77.88');
   assert.equal(await deliver(clean(base), '239.255.77.88', s.address().port, '1'), 'sent'); assert.equal(got.length, 3);
+});
+test('QSO forwarding sends one plain ADIF contact, and a check sends none', async () => {
+  const s = dgram.createSocket('udp4'), got = []; s.on('message', (m) => got.push(m.toString('latin1'))); await new Promise((r) => s.bind(0, '127.0.0.1', r)); const { port } = s.address();
+  assert.equal(await deliver(null, '127.0.0.1', port, '1.0', 'adif', 150), 'sent'); assert.equal(got.length, 1); assert.match(got[0], /<EOH>$/); assert.doesNotMatch(got[0], /CALL|EOR/);
+  got.length = 0; assert.equal(await deliver(clean(base), '127.0.0.1', port, '1.0', 'adif', 150), 'sent'); assert.equal(got.length, 1);
+  assert.match(got[0], /^<CALL:5>K0ABC .*<MODE:12>DIGITALVOICE <SUBMODE:6>FREEDV .*<EOR>$/);
+  for (const [, n, v] of got[0].matchAll(/<\w+:(\d+)>(.*?) (?=<)/g)) assert.equal(v.length, +n);
+  await new Promise((r) => s.close(r)); assert.equal(await deliver(clean(base), '127.0.0.1', port, '1.0', 'adif', 150), 'nobody');
 });

@@ -12,7 +12,7 @@ const DEFAULTS = {
   tciOn: true, tciPort: 50001, tciLan: false, tciTx: false,
   cwRead: true, cwAuto: false,  // read Morse in CW mode; match the other station's speed
   capOn: false, capSize: 22, capFun: true, capVoices: true, capSmart: true, capTranslate: false, capCard: false, capWork: 2, capStrict: 0,   // live captions: on, letter size, radio mishaps for swear words
-  logSend: true, logHost: '127.0.0.1', logPort: 2237,     // hand each logged contact to a logging program
+  logSend: true, logHost: '127.0.0.1', logPort: 2237, logWay: 'wsjtx',     // hand each logged contact to a logging program
   logReady: false,                           // the first-time log setup has been answered
   handFreq: 14236000, handMode: 'USB',       // where a radio that is tuned by hand was left
   fdvShow: false, grid: '', fdvNote: '',     // show this station on FreeDV Reporter, with a message
@@ -51,6 +51,7 @@ const CHECK = {
   model: (v) => Object.hasOwn(MODELS, v), rigs: (v) => v !== null && !Array.isArray(v),
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
   logHost: (v) => /^[A-Za-z0-9.:-]{1,200}$/.test(v), logPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
+  logWay: (v) => ['wsjtx', 'adif'].includes(v),
   rxRate: (v) => [8000, 16000, 24000, 48000].includes(v), txRate: (v) => [8000, 16000, 24000, 48000].includes(v),
   capWork: (v) => [0, 1, 2].includes(v), capStrict: (v) => [-2, -1, 0, 1, 2].includes(v), capSize: (v) => v >= 14 && v <= 56,
   fdvNote: (v) => v.length <= 120 && !/[\p{C}\p{Zl}\p{Zp}]/u.test(v),

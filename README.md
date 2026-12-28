@@ -22,10 +22,10 @@ KV9O
 
 | Your computer | Click to download |
 | --- | --- |
-| **Windows** 10 or newer | [RigDeck-Setup-0.10.26.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.26/RigDeck-Setup-0.10.26.exe) |
-| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.26-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.26/RigDeck-0.10.26-arm64.dmg) |
-| **Mac with Intel** | [RigDeck-0.10.26-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.26/RigDeck-0.10.26-x64.dmg) |
-| Source code | [RigDeck-0.10.26-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.26/RigDeck-0.10.26-source.zip) |
+| **Windows** 10 or newer | [RigDeck-Setup-0.10.27.exe](https://github.com/KV9O/rigdeck/releases/download/v0.10.27/RigDeck-Setup-0.10.27.exe) |
+| **Mac with Apple silicon** (M1 or newer) | [RigDeck-0.10.27-arm64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.27/RigDeck-0.10.27-arm64.dmg) |
+| **Mac with Intel** | [RigDeck-0.10.27-x64.dmg](https://github.com/KV9O/rigdeck/releases/download/v0.10.27/RigDeck-0.10.27-x64.dmg) |
+| Source code | [RigDeck-0.10.27-source.zip](https://github.com/KV9O/rigdeck/releases/download/v0.10.27/RigDeck-0.10.27-source.zip) |
 
 See [what is new](CHANGELOG.md) in each version. Notes and source code for older versions are under [Releases](https://github.com/KV9O/rigdeck/releases). See [Install](#install) for the warning your computer shows the first time.
 
@@ -63,7 +63,7 @@ RigDeck puts your radio on your computer screen, with the meters, controls and s
 - **CW decoder and chat.** Decodes every CW signal you can hear, at any speed from about 5 to 75 words a minute, and matches your sending speed to the other station.
 - **AI noise reduction** for voice, CW and AM broadcast stations.
 - **A recorder** for the radio or your own voice, with a level meter, and playback on the air.
-- **Feeds your logging program.** One click logs a contact with nearly everything filled in, sent the way WSJT-X does. It does not replace your log.
+- **Feeds your logbook.** One click logs a contact with nearly everything filled in and sends it to the logbook you already use, by QSO forwarding or the way WSJT-X does. It does not replace your log.
 - **Saved radios.** Keep several, each with its own name, connection and password, and pick one when RigDeck opens. One is connected at a time.
 - **An ON AIR light** at the top of the window.
 
@@ -102,9 +102,9 @@ RigDeck is provided "as is", without warranty of any kind, and you use it at you
 
 | Computer | File |
 | --- | --- |
-| Windows, 64-bit | `RigDeck-Setup-0.10.26.exe` |
-| Mac, Apple silicon | `RigDeck-0.10.26-arm64.dmg` |
-| Mac, Intel | `RigDeck-0.10.26-x64.dmg` |
+| Windows, 64-bit | `RigDeck-Setup-0.10.27.exe` |
+| Mac, Apple silicon | `RigDeck-0.10.27-arm64.dmg` |
+| Mac, Intel | `RigDeck-0.10.27-x64.dmg` |
 
 The installers are not signed with a paid developer certificate, so both systems warn the first time.
 
@@ -323,7 +323,12 @@ RigDeck does not replace your logging program. It feeds it. Press **Log** at the
 
 The first time you open the log, RigDeck asks which logging program you use, shows what to turn on in it, and can check the connection without sending a contact. To see that again, press **Logging program** in the log.
 
-The contact goes to your logging program the way WSJT-X sends it, by UDP, so any program that takes contacts from WSJT-X should work. In that program, turn on its WSJT-X or UDP connection. RigDeck sends to port 2237 on this computer; to change that, open Settings, **Logging program**. If your logging program runs on another computer, choose **Another computer** and type its address, or choose **My whole network** to reach every computer at once by multicast. For multicast, turn it on in the logging program too, with the same address (224.0.0.1 unless you change it) and port. Everyone on your network can then receive the contacts. If one does not arrive, press **Send again**. RADE is logged as DIGITALVOICE with the submode FREEDV, as FreeDV does.
+The contact goes to your logging program by UDP, in one of two ways. Choose the one your program can receive, and turn it on there too:
+
+- **QSO forwarding:** the contact as plain ADIF text, usually on port 2333. Many logbooks can receive this. Some call it an ADIF or UDP broadcast.
+- **WSJT-X messages:** the way WSJT-X sends its contacts, usually on port 2237.
+
+Use only one, or contacts may be logged twice. To change it, open Settings, **Logging program**. If your logging program runs on another computer, choose **Another computer** and type its address, or choose **My whole network** to reach every computer at once by multicast. For multicast, turn it on in the logging program too, with the same address (224.0.0.1 unless you change it) and port. Everyone on your network can then receive the contacts. If one does not arrive, press **Send again**. RADE is logged as DIGITALVOICE with the submode FREEDV, as FreeDV does.
 
 RigDeck also keeps its own copy. If the logging program was closed, the contact waits in the list and **Send** delivers it later. These messages are never answered, so "Sent" means that something was listening, not that it saved the contact. **Save as a log file** makes an ADIF file that most logging programs can import. A check mark beside a station means you have logged it with RigDeck before.
 
@@ -388,6 +393,6 @@ npm run dist:mac
 
 ## Licence and credits
 
-RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.26-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
+RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.27-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
 The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW decoder from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics.
