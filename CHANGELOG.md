@@ -10,7 +10,7 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 
 ## [0.10.26](https://github.com/KV9O/rigdeck/releases/tag/v0.10.26) (December 27, 2026)
 
-- **Receive only.** Check the new box in a radio's setup and RigDeck won't transmit with it, from its own buttons or for TCI programs. It's off unless you check it.
+- **Receive only.** Check the new box in a radio's setup and RigDeck is set not to transmit with it, from its own buttons or for other programs. Don't rely on it as your only protection. It's off unless you check it.
 - **Receive-only stations are shown as such.** If RigDeck can only receive with your radio, the FreeDV list now says so, so nobody waits for you to answer.
 
 ## [0.10.25](https://github.com/KV9O/rigdeck/releases/tag/v0.10.25) (December 27, 2026)

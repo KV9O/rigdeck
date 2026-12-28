@@ -2,11 +2,11 @@
 
 **A tool to enhance your shack and help the systems you already have do more.**
 
-RigDeck works with your [Icom, Yaesu, Kenwood or FlexRadio](#radios), and with the software you already run. It adds:
+RigDeck works with [many Icom, Yaesu, Kenwood and FlexRadio models](#radios), and with the software you already run. It adds:
 
 **FreeDV digital voice.** Talk to other hams in clear digital voice, and watch a live map light up with the stations hearing you.
 
-**A TCI server.** Your logger and digital mode programs can share the radio, with control and sound in one connection. No virtual COM ports or audio cables.
+**A TCI server.** Programs that support TCI can share the radio, with control and sound in one connection. No virtual COM ports or audio cables.
 
 **Live captions, a CW decoder and AI noise reduction,** to help you hear and follow more of what's on the air.
 
@@ -147,7 +147,7 @@ RigDeck may have changed settings in the radio, such as where transmit audio com
 
 ## Privacy
 
-RigDeck has no accounts, tracking, advertising or update checks. It connects to the radio you choose and to TCI programs that connect to it. While the FreeDV page or the map is open, and for up to a minute after, it also connects to qso.freedv.org to get the station list. It joins as an anonymous viewer and sends nothing about you or your radio, though that site can see your internet address, as any website can.
+RigDeck has no accounts, tracking, advertising or update checks. It connects to the radio you choose and to programs that connect to it, by TCI or the CAT port. The CAT port is off until you turn it on, and only programs on the same computer can use it. While the FreeDV page or the map is open, and for up to a minute after, it also connects to qso.freedv.org to get the station list. It joins as an anonymous viewer and sends nothing about you or your radio, though that site can see your internet address, as any website can.
 
 Only if you turn on "List my station", RigDeck also sends that site your call sign, grid square, message, frequency, sideband, RADE version, RigDeck version, operating system, when you transmit, and the strength and call sign of RADE signals you receive. Anyone can see them. It does so only while RADE is on, and never for a simulated radio.
 
@@ -242,7 +242,7 @@ The first screen lists your radios. Click one and press Connect, or double-click
 
 If you used an earlier version, the radios you had set up are already in the list.
 
-**Only listening?** Check **Receive only** when you add or edit a radio. RigDeck then won't transmit with it: not from the Transmit button, Tune antenna, typed CW or a recording, and not for TCI programs. The FreeDV list shows you as receive only. The radio's own microphone and key still work.
+**Only listening?** Check **Receive only** when you add or edit a radio. RigDeck is then set not to transmit with it: not from the Transmit button, Tune antenna, typed CW or a recording, and not for other programs. Don't rely on it as your only protection. The FreeDV list shows you as receive only. The radio's own microphone and key still work.
 
 ## AI noise reduction
 
@@ -262,6 +262,8 @@ It switches between its voice and CW filters by itself, and pauses for data mode
 It runs on the processor, so any supported computer can use it and no graphics card is needed.
 
 ## Smart captioning
+
+Follow your local rules when you record or share what you hear.
 
 1. Press **Smart captioning** at the bottom of the main window, or the C key. The first time, RigDeck asks before downloading its speech files, about 1.2 GB in all. That happens once. If you already had captions, press **Sharper captions** in the captions bar to get the 516 MB that is new.
 2. Read. Press Smart captioning again to turn it off.
@@ -344,6 +346,8 @@ On the FreeDV page, tick **Report stations I hear to PSK Reporter**. The light t
 
 ## Record and play back
 
+Follow your local rules when you record or share what you hear.
+
 On the Record page, "Record the radio" keeps what you hear, and your own side when you transmit through RigDeck. "Record my voice" makes a message to send later. For quick use, **Record**, **Listen** and **Play on air** are also beside the frequency. Listen plays the last recording to you alone, and Play on air transmits it. The meter shows the level, and the top bar shows REC while recording.
 
 "Play on air" keys the transmitter, sends the recording and returns to receive by itself. Escape or Stop sending ends it early. Recordings are ordinary WAV files, up to 30 minutes each, and stay on your computer. Follow your country's rules on recording and retransmitting other stations.
@@ -415,4 +419,4 @@ RigDeck began as a modern way for KV9O to control an Icom IC-7700 remotely, and 
 
 RigDeck is licensed under the GNU GPL, version 3 only. The source code is in `RigDeck-0.10.28-source.zip`; anyone who shares the installers must offer it with them. Credits are in `NOTICE.txt`.
 
-The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW decoder from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics.
+The FlexRadio connection follows [FlexRadio's published protocol](https://github.com/flexradio/smartsdr-api-docs/wiki), checked against Hamlib. Commands and meter scales for the others come from [Hamlib](https://github.com/Hamlib/Hamlib) and [wfview](https://gitlab.com/eliggett/wfview), and Icom's IC-7700 manual. The network login follows wfview. USB ports use [serialport](https://serialport.io). The map outline is from [Natural Earth](https://www.naturalearthdata.com). RADE and the call signs inside it come from [FreeDV](https://freedv.org), its speech coder from [Opus](https://opus-codec.org), the noise reduction from WDSP by Warren Pratt, NR0V, the CW decoder from [DeepCW](https://github.com/e04/deepcw-engine) by e04, and captions from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with the [Nemotron speech model](https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b) by NVIDIA and Cohere Transcribe by Cohere, run by [ONNX Runtime](https://onnxruntime.ai). Translation comes from [Firefox Translations](https://github.com/mozilla/translations) by Mozilla. Not affiliated with Icom, Yaesu, Kenwood, FlexRadio or Expert Electronics. Other product names belong to their owners, and naming them doesn't mean they endorse RigDeck.
