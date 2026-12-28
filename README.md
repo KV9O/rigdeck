@@ -2,7 +2,7 @@
 
 ## FreeDV and TCI for the radio and software you already have
 
-**RigDeck is here to help the software you already use, not replace it.** Keep your logger and your digital mode programs. RigDeck adds FreeDV, live captions and a CW decoder beside them, shares your radio with programs that support TCI or can control a Kenwood radio over the network, and can send your contacts to many loggers.
+**RigDeck is here to help the software you already use, not replace it.** Keep your logger and your digital mode programs. RigDeck adds FreeDV, live captions and a CW decoder beside them, and shares your radio with programs that support TCI. For programs that don't, it can emulate a Kenwood TS-2000 over the network. It can also send your contacts to many loggers.
 
 **RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW decoder, AI noise reduction and recording. See the [supported radios](#radios).
 
@@ -372,7 +372,7 @@ Look for TCI in its radio or CAT settings. It may be listed under SunSDR or Expe
 
 ### Programs that don't use TCI: the CAT port
 
-Many rig control and logging programs can connect to a radio over the network. RigDeck can answer them as a Kenwood TS-2000, whatever radio you really have, with no virtual COM ports to install.
+Many rig control and logging programs can connect to a radio over the network. RigDeck can emulate a Kenwood TS-2000 for them, whatever radio you really have, with no virtual COM ports to install.
 
 1. In RigDeck, open Settings, **CAT port**, and check **Let other programs control the radio**.
 2. Connect RigDeck to your radio.
