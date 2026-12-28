@@ -2,7 +2,7 @@
 
 ## FreeDV and TCI for the radio and software you already have
 
-**RigDeck is here to help the software you already use, not replace it.** Keep your logger and your digital mode programs. RigDeck adds FreeDV, live captions and a CW decoder beside them. Other programs can share your radio through TCI, or connect over the network as if it were a Kenwood TS-2000, which RigDeck emulates whatever radio you own. It can also send the contacts you log to your existing logbook.
+**RigDeck is here to help the software you already use, not replace it.** Keep your rig control, your logger and your digital mode programs. RigDeck adds FreeDV, live captions and a CW decoder beside them. Other programs can share your radio through TCI, or connect over the network as if it were a Kenwood TS-2000, which RigDeck emulates whatever radio you own. It can also send the contacts you log to your existing logbook.
 
 **RigDeck brings FreeDV's RADE digital voice, and a full TCI server, to Icom, Yaesu, Kenwood and FlexRadio radios.** One window on your computer, a USB cable or your network, and no extra box to buy. Any other radio works too through a sound interface, tuned by hand. It also adds live captions with translation, an AI CW decoder, AI noise reduction and recording. See the [supported radios](#radios).
 
@@ -33,7 +33,7 @@ See [what is new](CHANGELOG.md) in each version. Notes and source code for older
 
 ### FreeDV digital voice
 
-- **RADE V2 and V1,** receive and transmit, one click from the main window. No second program and no audio cables to set up inside the computer.
+- **RADE V2 and V1,** receive and transmit, one click from the main window. No audio cables to set up inside the computer.
 - **See who hears you, live.** A sleek world map that frames you and your contacts, where stations light up as they hear you, with signal reports.
 - **Watch your signal go out.** While you transmit, red lines run across the map from you to every station hearing you at that moment.
 - **Hear the first words.** A RADE V2 receiver needs a moment to lock, and what was said until then is normally lost. RigDeck goes back and decodes it.
