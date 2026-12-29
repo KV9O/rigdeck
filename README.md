@@ -388,7 +388,7 @@ Many rig control and logging programs can connect to a radio over the network. R
 
 The program can then read and set the frequency, mode, VFO, split, RIT and power, and read the signal meter. Other TS-2000 settings are not passed on. FlexRadio's split can be read but not changed. It carries no sound, so digital modes still need TCI or a sound connection.
 
-To let programs transmit this way, check **CAT can transmit** at the bottom of the window. It is cleared each time RigDeck starts, and **Receive only** always overrides it. The radio uses its own microphone or line input. Only programs on the same computer can use the CAT port. It has been tested with pretend radios and a pretend program, not yet with a real one.
+To let programs transmit this way, check **CAT can transmit** at the bottom of the window. It is cleared each time RigDeck starts, and **Receive only** always overrides it. The radio uses its own microphone or line input. Only programs on the same computer can use the CAT port. CAT port verified working with a real program.
 
 ## What differs between radios
 
