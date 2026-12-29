@@ -1148,11 +1148,15 @@ async function saveMe() {
 }
 $('cCall').onchange = $('cGrid').onchange = saveMe;
 $('call').onclick = () => { $('openSettings').click(); $('sCall').focus(); };
-$('cSim').onclick = async () => { await saveMe(); R.call('simulate', picked().id); };
+$('cSim').onclick = async () => { firstTry = false; await saveMe(); R.call('simulate', picked().id); };
 $('uOk').onchange = () => { $('uGo').disabled = !$('uOk').checked; };
-$('uGo').onclick = async () => { cfg = await R.call('understand', picked().id); $('caution').close(); waiting?.(); };
+$('uGo').onclick = async () => { cfg = await R.call('understand', picked().id); $('caution').close(); firstTry = true; waiting?.(); };
 $('wOk').onchange = () => { $('wGo').disabled = !$('wOk').checked; };
-$('wGo').onclick = async () => { cfg = await R.call('agree'); $('welcome').close(); askCall('RigDeck uses it for FreeDV digital voice, CW messages and your log.', 'I only listen'); };
+$('wGo').onclick = async () => { cfg = await R.call('agree'); $('welcome').close(); askCall('RigDeck uses it for FreeDV digital voice, CW messages and your log.', 'I only listen'); greet(); };
+// The welcome comes last, once: after the notice, and after the call sign.
+function greet() { if (!cfg.greeted && cfg.accepted && !online() && !document.querySelector('dialog[open]')) $('greet').showModal(); }
+$('callAsk').onclose = greet;
+$('greet').onclose = async () => { cfg = await R.call('save', { greeted: true }); };
 // The call sign matters most in FreeDV, where it goes out inside the signal, so ask there again.
 function askCall(why, no = 'Not now') {
   if (cfg.call || !cfg.accepted || document.querySelector('dialog[open]')) return;
@@ -1202,8 +1206,8 @@ async function paintForm() {
   $('cName').placeholder = m.name; $('cMe').hidden = !askMe;
   $('cUsb').hidden = !usb; $('cLan').hidden = usb; $('cHost').required = !usb && !list; $('cHint').textContent = m.setup;
   $('cTested').hidden = m.tested === 'all' && !m.testedNote;
-  $('cTested').textContent = m.testedNote ? m.testedNote : m.tested === 'receive' ? 'Receiving has been tested on this radio. Transmitting has not: start with a dummy load and low power.'
-    : 'Nobody has tested RigDeck on this radio yet. Start with a dummy load and low power, and please send feedback.';
+  $('cTestedSay').textContent = m.testedNote ? m.testedNote : m.tested === 'receive' ? 'Receiving has been tested on this radio. Transmitting has not: start with a dummy load and low power.'
+    : 'Nobody has tested RigDeck on this radio yet. Start with a dummy load and low power.';
   const flex = m.family === 'flex';
   document.querySelectorAll('#cLan [data-login]').forEach((n) => { n.hidden = flex; });
   if (list || !flex) $('cFound').hidden = true; else lookForFlex();
@@ -1240,12 +1244,18 @@ track($('link'), ['link', 'linkText', 'rtt', 'lost', 'simulated', 'radioName', '
   if (M && !on) paintForm();
 });
 let wasOn = false;
-function linkChanged() { if (online() === wasOn) return; wasOn = online(); if (wasOn) { pan = null; openSpeaker().catch(() => notice('Could not open the speaker.')); openRadioSound(); requestAnimationFrame(drawAll); } else { stopListening(); closeSpeaker(); closeRadioSound(); closeMic(); want = false; paintForm(); } }
+function linkChanged() { if (online() === wasOn) return; wasOn = online(); if (wasOn) { askHow(); pan = null; openSpeaker().catch(() => notice('Could not open the speaker.')); openRadioSound(); requestAnimationFrame(drawAll); } else { stopListening(); closeSpeaker(); closeRadioSound(); closeMic(); want = false; paintForm(); } }
 
 let noticeTimer;
-function notice(t) { $('notice').textContent = t; $('notice').hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { $('notice').hidden = true; }, 6000); }
+function notice(t, link, ms = 6000) { $('notice').replaceChildren(t, ...(link ? [' ', link] : [])); $('notice').hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { $('notice').hidden = true; }, ms); }
 $('notice').onclick = () => { $('notice').hidden = true; };
-R.onNotice(notice);
+R.onNotice((t) => notice(t));
+// Discord and Facebook open in the browser, and only from a click.
+const meet = async (where) => { if (!await R.call('community', where).catch(() => false)) notice('Your browser could not be opened.'); };
+document.querySelectorAll('[data-meet]').forEach((b) => { b.onclick = () => meet(b.dataset.meet); });
+// The first time a radio nobody has tried is connected, ask how it goes. Once for each radio.
+let firstTry = false;
+function askHow() { if (!firstTry || S.model.tested) return; firstTry = false; const b = el('button', { type: 'button', className: 'link', textContent: 'Tell us how it works' }); b.onclick = () => meet('discord'); notice('You may be the first to try RigDeck on this radio.', b, 15000); }
 let tciInfo = {};
 const copyTci = async (at, b) => {
   const r = await R.call('copyTci', at);
@@ -1897,4 +1907,4 @@ if (h.problem) notice(h.problem);
 showList(); paintCfg(); paintCap(); paintTci(h.tci); paintCat(h.cat); D = h.dsp; linkChanged(); drawAll(); paintDsp(); paintTape(h.tape); loadRecs();
 if (online()) finish('now');
 await splashDone;
-if (!cfg.accepted) { $('wAgain').hidden = !cfg.agreed; $('welcome').showModal(); }
+if (!cfg.accepted) { $('wAgain').hidden = !cfg.agreed; $('welcome').showModal(); } else greet();

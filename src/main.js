@@ -434,6 +434,7 @@ async function passOn(c, asked) {
 }
 
 // ---- what the window may ask for -------------------------------------------
+const COMMUNITY = { discord: 'https://discord.gg/pwpyKvhW4e', facebook: 'https://www.facebook.com/profile.php?id=61598082482268' };
 const RIG = new Set(['set', 'setFreq', 'setMode', 'setData', 'setAntenna', 'selectVfo', 'swapVfos', 'equalVfos', 'selectBand', 'sendCw', 'stopCw', 'power', 'syncVfos', 'setScopeSpan']);
 const api = {
   hello: () => ({ problem: settings.problem || contacts.problem, models: LIST.map(profile), state: rig.state, settings: settings.forUi(), tci: tci.status(), cat: catPort.status(), dsp: dspInfo(), tape: tapeInfo(), platform: process.platform, version: app.getVersion() }),
@@ -482,6 +483,8 @@ const api = {
     const q = new URLSearchParams({ template: kind + '.yml', version: app.getVersion(), radio: `${rig.model.brand} ${rig.model.name}`, system: { darwin: 'macOS', win32: 'Windows' }[process.platform] || process.platform });
     return shell.openExternal('https://github.com/KV9O/rigdeck/issues/new?' + q).then(() => true, () => false);
   },
+  // Where RigDeck users meet. Opened in the browser, and only when somebody clicks.
+  community: (where) => (Object.hasOwn(COMMUNITY, where) ? shell.openExternal(COMMUNITY[where]).then(() => true, () => false) : false),
   cwPage(on) { cwPage = !!on; planCw(); },
   cwChoose: (f) => cw.choose(+f || 0),
   captions: () => capInfo(),

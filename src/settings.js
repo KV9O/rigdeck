@@ -25,6 +25,7 @@ const DEFAULTS = {
   nrAm: -1,                     // in AM mode: off, voice, broadcast; -1 follows `nr`
   amLevel: 0, amWarmth: 0,      // AM listening: steady volume off, gentle, strong; warmth 0 to 100
   txLimitMin: 3, spaceTalk: false, step: 100,
+  greeted: false,                            // the welcome note, with the community links, has been seen
   agreed: '', agreedTo: 1, understood: {}     // when the warnings were accepted, and which wording; `understood` is per radio
 };
 // The wording of the no-liability notice. Raise it when the notice changes, and everybody is asked once more.

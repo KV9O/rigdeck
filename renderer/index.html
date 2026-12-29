@@ -145,7 +145,7 @@
     </div>
     <div class="go"><button type="submit" class="solid" id="cGo">Connect</button><button type="button" class="plain" id="cSave">Save</button><button type="button" class="plain" id="cCancel">Cancel</button><button type="button" class="plain" id="cSim">Try it without a radio</button></div>
     <p class="hint" id="cHint"></p>
-    <p class="untested" id="cTested" hidden></p>
+    <p class="untested" id="cTested" hidden><span id="cTestedSay"></span> <button type="button" class="link" data-meet="discord">Tell us how it works</button></p>
     <p class="legal">No warranty and no liability. You use this software at your own risk and are responsible for every transmission.</p>
   </form>
 </main>
@@ -275,6 +275,12 @@
   <p id="kSay" role="status">The grid square is optional. It places you on the map. Others see you only if you choose to be listed.</p>
   <footer><button type="button" id="kNo" class="plain">Not now</button><button type="submit" id="kOk" class="solid">Save</button></footer>
 </form></dialog>
+<dialog id="greet" class="warn" aria-labelledby="jHead"><form method="dialog">
+  <h2 id="jHead">Welcome to RigDeck!</h2>
+  <p>It's a free hobby project, and it gets better with help from hams like you. Ask a question, share an idea, or tell us how your radio works.</p>
+  <div class="meet"><button type="button" class="link" data-meet="discord">Join us on Discord</button><button type="button" class="link" data-meet="facebook">Follow on Facebook</button></div>
+  <footer><button value="cancel" class="solid" autofocus>Start using RigDeck</button></footer>
+</form></dialog>
 <dialog id="forget" class="warn"><form method="dialog">
   <h2 id="fTitle"></h2>
   <p>Its settings and saved password are deleted from this computer. You can add the radio again later.</p>
@@ -298,7 +304,7 @@
   <p>Made by KV9O, for hams everywhere. RigDeck is free and open source, and it stands on the work of these people. Thank you.</p>
   <dl><dt>FreeDV</dt><dd>RADE digital voice, by David Rowe, Mooneer Salem, Peter B Marks and the FreeDV project</dd><dt>wfview</dt><dd>Icom network control, by Elliott Liggett, W6EL, and Phil Taylor, M0VSE</dd><dt>Hamlib</dt><dd>Radio commands, by the Hamlib Group</dd><dt>Warren Pratt, NR0V</dt><dd>AI noise reduction, from WDSP</dd><dt>AetherSDR</dt><dd>The copy of that noise reduction RigDeck uses</dd><dt>Opus</dt><dd>The speech coder inside RADE, by Xiph.Org and others</dd><dt>DeepCW</dt><dd>The CW decoder, by e04</dd><dt>sherpa-onnx</dt><dd>Captions, with speech models by NVIDIA and Cohere</dd><dt>Firefox Translations</dt><dd>Translation, by Mozilla and the Bergamot project</dd><dt>WeSpeaker</dt><dd>Telling voices apart</dd><dt>Natural Earth</dt><dd>The map</dd></dl>
   <p>Also Electron, ONNX Runtime and serialport, and the voices of LibriSpeech and MUSAN. RigDeck is not affiliated with these projects or with any radio maker.</p>
-  <footer><button type="button" id="aNotice" class="plain">All licenses</button><span class="gap"></span><button value="cancel" class="solid" autofocus>Close</button></footer>
+  <footer><button type="button" id="aNotice" class="plain">All licenses</button><button type="button" class="plain" data-meet="discord">Discord</button><button type="button" class="plain" data-meet="facebook">Facebook</button><span class="gap"></span><button value="cancel" class="solid" autofocus>Close</button></footer>
 </form></dialog>
 <dialog id="settings">
   <form method="dialog">

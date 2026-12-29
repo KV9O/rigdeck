@@ -2,6 +2,11 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.29](https://github.com/KV9O/rigdeck/releases/tag/v0.10.29) (December 29, 2026)
+
+- **A welcome, and an invitation.** The first time you start this version, a short welcome note links to our Discord and Facebook. It shows once, there is nothing you have to join, and both links stay on the **About RigDeck** page in Settings.
+- **Have a radio nobody has tried yet?** RigDeck now has a "Tell us how it works" link for it, which opens Discord. Reports like yours are how a radio gets marked as tested.
+
 ## [0.10.28](https://github.com/KV9O/rigdeck/releases/tag/v0.10.28) (December 27, 2026)
 
 - **Connect your other software: the new CAT port.** Rig control and logging programs can now control your radio through RigDeck, even if they don't support TCI. RigDeck emulates a Kenwood TS-2000 over the network, so any program on the same computer that can connect to one that way should work, whatever radio you own. There are no virtual COM ports to set up. Turn it on in Settings, **CAT port**. Programs can't transmit until you check **CAT can transmit**.

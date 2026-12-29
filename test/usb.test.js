@@ -286,3 +286,10 @@ test('only confirmed radios lose the untested mark, and accepted warnings are re
   assert.equal(again.accepted, false); assert.equal(again.forUi().accepted, false); again.save({ agreed: now, agreedTo: NOTICE }); assert.equal(new Settings(dir, safe).forUi().accepted, true);
   fs.rmSync(dir, { recursive: true });
 });
+
+test('settings: the welcome note is shown once, also to people who already use RigDeck', () => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'rd-greet-')), safe = { isEncryptionAvailable: () => false };
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ call: 'W1AW' }));
+  const s = new Settings(dir, safe); assert.equal(s.forUi().greeted, false); s.save({ greeted: 'yes' }); assert.equal(s.data.greeted, false);
+  s.save({ greeted: true }); assert.equal(new Settings(dir, safe).data.greeted, true); fs.rmSync(dir, { recursive: true });
+});
