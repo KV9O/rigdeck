@@ -5,6 +5,8 @@ What changed in each version of RigDeck, newest first. RigDeck is a beta: see th
 ## [0.10.30](https://github.com/KV9O/rigdeck/releases/tag/v0.10.30) (December 29, 2026)
 
 - **The audio waterfall adjusts itself.** In the Audio view, static no longer washes the waterfall out into a white stripe. RigDeck measures the noise and keeps it dark, so voices and signals stand out, whether the band is quiet or loud and the filter wide or narrow.
+- **RigDeck tells you when a new version is out.** An **Update** button appears at the top, with a short message. Click it to open the download page, or skip that version. RigDeck asks github.com once a day, sends nothing about you or your radio, and never installs anything by itself. You can turn it off in Settings, **New versions**.
+- **Change frequency, and you are back in analog.** Tune more than 1 kHz away while in FreeDV and RigDeck switches to analog SSB by itself, on the usual sideband for the band. It stays in FreeDV when you click a station or frequency on the FreeDV page.
 
 Tested with simulated radios, not yet on a real one. If the waterfall looks too dark or too bright on yours, please say so with **Send feedback**.
 

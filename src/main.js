@@ -131,11 +131,30 @@ const sideFor = (v, f) => (v === 1 && f < 1e7 && !(f > 5.2e6 && f < 5.5e6) ? 'LS
 // A station that says which sideband it is on is met there, for as long as we stay on its frequency.
 let theirSide = '', theirFreq = 0;
 const sideNow = (v, f) => (theirSide && Math.abs(f - theirFreq) < 500 ? theirSide : sideFor(v, f));
-let radeFreq = 0, reband = null;
+let radeFreq = 0, reband = null, leavingRade = false;
+// FreeDV belongs to the frequency it was turned on for. Tuned away by more than fine tuning, by hand, by a band button or by
+// another program, the radio goes back to analog SSB. Clicking a station or a frequency in the FreeDV list keeps FreeDV.
+const NUDGE = 1000, ARRIVE = 3000;
+function leaveRade() {
+  rade = 0; leavingRade = true; settleAnalog();
+  notice('You changed frequency, so RigDeck is back in analog. To stay in FreeDV, click a station or frequency on the FreeDV page.');
+}
+// Waits until the dial rests: the sideband depends on where it stops, and a band button may bring its own mode.
+function settleAnalog() {
+  clearTimeout(reband);
+  reband = setTimeout(async () => {
+    if (!leavingRade || rade || !rig.online) return;
+    if (rig.state.ptt || ending) return settleAnalog();
+    const b = before; before = null; leavingRade = false;
+    if (!['LSB', 'USB'].includes(modeNow())) return;
+    await rig.setMode(sideFor(1, freqNow()), b && ['LSB', 'USB'].includes(b.mode) ? b.filter || null : null);
+    if (!rade) await rig.setData(0);
+  }, 700);
+}
 async function setRade(v) {
   if (rig.state.ptt || ending || !rig.online || v === rade) return;
   const s = rig.state, f = freqNow();
-  radeFreq = f; clearTimeout(reband);
+  radeFreq = f; clearTimeout(reband); leavingRade = false;
   if (v && !before) before = { mode: modeNow(), data: s.data || 0, filter: s.filter };
   rade = v; radeAt = Date.now(); radeSeen = null;
   plan();
@@ -350,12 +369,17 @@ rig.on('change', (c) => {
   if (c.ptt !== undefined) { if (!c.ptt || !keyed) radeOut = false; keyed = !!c.ptt; c = { ...c, radeOut }; }
   send('state', c);
   if (c.ptt === false && pacerFor) stopAudio(pacerFor);
-  if ('link' in c && c.link !== 'online') { stations.close(); clearTimeout(reband); rade = 0; before = null; if (tape?.on) endTape(); }
+  if ('link' in c && c.link !== 'online') { stations.close(); clearTimeout(reband); rade = 0; before = null; leavingRade = false; if (tape?.on) endTape(); }
   if (rade && Date.now() - radeAt > 3000 && !['LSB', 'USB'].includes(modeNow())) { rade = 0; before = null; notice('RADE turned off because the radio changed to another mode.'); }
-  // On another band the radio may recall another mode, and V1 may need the other sideband.
-  if (rade && freqNow() && Math.abs(freqNow() - radeFreq) > 5e5) {
-    radeFreq = freqNow(); radeAt = Date.now(); clearTimeout(reband);
-    reband = setTimeout(async () => { if (!rade || rig.state.ptt || !rig.online) return; await rig.setMode(sideNow(rade, freqNow()), 1); await rig.setData(1); }, 700);
+  if (leavingRade && ('freqA' in c || 'freqB' in c || 'vfo' in c)) settleAnalog();
+  if (rade && freqNow() && Date.now() - radeAt > ARRIVE) { if (!rig.state.ptt && !ending && Math.abs(freqNow() - radeFreq) > NUDGE) leaveRade(); }
+  // On the way to a FreeDV station on another band, the radio may recall another mode, and V1 may need the other sideband.
+  else if (rade && freqNow()) {
+    const far = Math.abs(freqNow() - radeFreq) > 5e5; radeFreq = freqNow();
+    if (far) {
+      radeAt = Date.now(); clearTimeout(reband);
+      reband = setTimeout(async () => { if (!rade || rig.state.ptt || !rig.online) return; await rig.setMode(sideNow(rade, freqNow()), 1); await rig.setData(1); }, 700);
+    }
   }
   plan();
   if (!rig.state.ptt) station.tune(freqNow(), rade ? '' : modeNow(), rig.online);
@@ -458,6 +482,7 @@ const api = {
     if (!rig.online || !Number.isFinite(hz)) return;
     if (rig.state.ptt || ending) return notice('Stop transmitting first.');
     if (hz < rig.model.fmin || hz > rig.model.fmax) return notice('This radio does not cover that frequency.');
+    radeAt = Date.now();      // this change of frequency keeps FreeDV
     await rig.setFreq(Math.round(hz), rig.state.vfo);
     theirSide = ['USB', 'LSB'].includes(side) ? side : ''; theirFreq = Math.round(hz);
     if (![1, 2].includes(version)) return;
