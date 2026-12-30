@@ -2,6 +2,12 @@
 
 What changed in each version of RigDeck, newest first. RigDeck is a beta: see the README for what has and has not been tested on real radios.
 
+## [0.10.30](https://github.com/KV9O/rigdeck/releases/tag/v0.10.30) (December 29, 2026)
+
+- **The audio waterfall adjusts itself.** In the Audio view, static no longer washes the waterfall out into a white stripe. RigDeck measures the noise and keeps it dark, so voices and signals stand out, whether the band is quiet or loud and the filter wide or narrow.
+
+Tested with simulated radios, not yet on a real one. If the waterfall looks too dark or too bright on yours, please say so with **Send feedback**.
+
 ## [0.10.29](https://github.com/KV9O/rigdeck/releases/tag/v0.10.29) (December 29, 2026)
 
 - **A welcome, and an invitation.** The first time you start this version, a short welcome note links to our Discord and Facebook. It shows once, there is nothing you have to join, and both links stay on the **About RigDeck** page in Settings.
