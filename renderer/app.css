@@ -365,3 +365,5 @@ mark.rig{position:relative;display:inline-block;background:none;color:inherit;fo
 #tune{min-width:120px}
 #kCall,#kGrid{text-transform:uppercase}#kCall::placeholder,#kGrid::placeholder{text-transform:none}#kSay.bad{color:#ff9a87}
 .maytx{display:grid;gap:5px;flex:none}
+header button#newVer{border:0;border-radius:3px;padding:4px 10px;font-weight:600;color:#062420;background:#6fd3bd;cursor:pointer}header button#newVer:hover{background:#93e6d3}.tx header #newVer,header button#newVer[hidden]{display:none}#uSay .link{font-size:inherit}
+@media(max-width:1180px){header:has(#newVer:not([hidden])){gap:12px}header button#newVer{padding:4px 7px}.win.taping header #newVer{display:none}}

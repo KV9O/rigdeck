@@ -19,6 +19,7 @@
   <span id="onAir" class="onair" role="status" aria-label="Receiving">ON AIR</span>
   <button id="tciStat" class="stat" type="button"></button>
   <time id="utc" class="stat"></time>
+  <button type="button" id="newVer" hidden>Update</button>
   <button id="openLog" class="plain" title="Log a contact (Ctrl or Cmd + L)">Log</button>
   <button id="openReport" class="plain">Send feedback</button>
   <button id="openSettings" class="plain">Settings</button>
@@ -281,6 +282,11 @@
   <div class="meet"><button type="button" class="link" data-meet="discord">Join us on Discord</button><button type="button" class="link" data-meet="facebook">Follow on Facebook</button></div>
   <footer><button value="cancel" class="solid" autofocus>Start using RigDeck</button></footer>
 </form></dialog>
+<dialog id="update" class="warn" aria-labelledby="nHead"><form method="dialog">
+  <h2 id="nHead"></h2>
+  <p id="nSay"></p>
+  <footer><button type="button" id="nSkip" class="plain">Skip this version</button><span class="gap"></span><button value="cancel" class="plain">Not now</button><button type="button" id="nGo" class="solid" autofocus>Open download page</button></footer>
+</form></dialog>
 <dialog id="forget" class="warn"><form method="dialog">
   <h2 id="fTitle"></h2>
   <p>Its settings and saved password are deleted from this computer. You can add the radio again later.</p>
@@ -364,6 +370,11 @@
       <label data-smart>Processor use<select id="sWork"><option value="2">Full</option><option value="1">Medium</option><option value="0">Light</option></select></label>
       <p data-smart>Full corrects the words while people talk. Light corrects them when a line ends, with far less work.</p>
       <button type="button" id="capDrop" class="key" hidden>Delete the speech files</button>
+    </fieldset>
+    <fieldset><legend>New versions</legend>
+      <label class="check"><input type="checkbox" id="sUpdates"><span>Tell me when a new version is out</span></label>
+      <p>RigDeck asks github.com once a day. It sends nothing about you or your radio, and never installs anything by itself.</p>
+      <div class="probe"><button type="button" id="uLook" class="key">Check now</button><output id="uSay"></output></div>
     </fieldset>
     <fieldset class="wide" data-7700><legend>Power amplifier temperature</legend>
       <p>Icom lists no command for this; it shows on the radio's own TEMP meter. Checking asks the radio for unlisted readings and changes nothing.</p>

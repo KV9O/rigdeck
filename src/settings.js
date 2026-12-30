@@ -25,6 +25,7 @@ const DEFAULTS = {
   nrAm: -1,                     // in AM mode: off, voice, broadcast; -1 follows `nr`
   amLevel: 0, amWarmth: 0,      // AM listening: steady volume off, gentle, strong; warmth 0 to 100
   txLimitMin: 3, spaceTalk: false, step: 100,
+  updates: true, skipUpdate: '',             // look for a newer version once a day; one the operator does not want to hear about
   greeted: false,                            // the welcome note, with the community links, has been seen
   agreed: '', agreedTo: 1, understood: {}     // when the warnings were accepted, and which wording; `understood` is per radio
 };
@@ -54,6 +55,7 @@ const CHECK = {
   port: (v) => Number.isInteger(v) && v > 0 && v < 65536, tciPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
   catPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
   logHost: (v) => /^[A-Za-z0-9.:-]{1,200}$/.test(v), logPort: (v) => Number.isInteger(v) && v > 0 && v < 65536,
+  skipUpdate: (v) => /^(\d{1,4}\.\d{1,4}\.\d{1,4})?$/.test(v),
   logWay: (v) => ['wsjtx', 'adif'].includes(v),
   rxRate: (v) => [8000, 16000, 24000, 48000].includes(v), txRate: (v) => [8000, 16000, 24000, 48000].includes(v),
   capWork: (v) => [0, 1, 2].includes(v), capStrict: (v) => [-2, -1, 0, 1, 2].includes(v), capSize: (v) => v >= 14 && v <= 56,

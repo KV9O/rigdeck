@@ -21,6 +21,7 @@ const { Settings, NOTICE, CHECK } = require('./settings');
 const { Recorder } = require('./diag');
 const { Stations, goodCall, base } = require('./freedv');
 const { Psk } = require('./psk');
+const { Updates, PAGE } = require('./update');
 const { Cw } = require('./cw/cw');
 const { Captions } = require('./speech/captions');
 const { ModelStore, SECOND, LANGUAGE } = require('./speech/model');
@@ -433,11 +434,13 @@ async function passOn(c, asked) {
   return state;
 }
 
+// A copy run from the source code does not look by itself.
+const updates = new Updates({ get: (url, o) => net.fetch(url, o), mine: app.getVersion(), wanted: () => app.isPackaged && settings.accepted && settings.data.updates, tell: (v) => send('update', v) });
 // ---- what the window may ask for -------------------------------------------
 const COMMUNITY = { discord: 'https://discord.gg/pwpyKvhW4e', facebook: 'https://www.facebook.com/profile.php?id=61598082482268' };
 const RIG = new Set(['set', 'setFreq', 'setMode', 'setData', 'setAntenna', 'selectVfo', 'swapVfos', 'equalVfos', 'selectBand', 'sendCw', 'stopCw', 'power', 'syncVfos', 'setScopeSpan']);
 const api = {
-  hello: () => ({ problem: settings.problem || contacts.problem, models: LIST.map(profile), state: rig.state, settings: settings.forUi(), tci: tci.status(), cat: catPort.status(), dsp: dspInfo(), tape: tapeInfo(), platform: process.platform, version: app.getVersion() }),
+  hello: () => ({ problem: settings.problem || contacts.problem, models: LIST.map(profile), state: rig.state, settings: settings.forUi(), tci: tci.status(), cat: catPort.status(), dsp: dspInfo(), tape: tapeInfo(), platform: process.platform, version: app.getVersion(), update: updates.found }),
   rig: (name, ...args) => { if (RIG.has(name)) return Promise.resolve(rig[name](...args)).then(() => undefined); },
   async ptt(on, withMic) {
     if (on) return !!await keyUp(withMic ? 'mic' : null);
@@ -485,6 +488,9 @@ const api = {
   },
   // Where RigDeck users meet. Opened in the browser, and only when somebody clicks.
   community: (where) => (Object.hasOwn(COMMUNITY, where) ? shell.openExternal(COMMUNITY[where]).then(() => true, () => false) : false),
+  lookForUpdate: () => updates.look(),
+  // The download page, in the browser. Its address is fixed here and never taken from the answer.
+  openUpdate: () => shell.openExternal(PAGE).then(() => true, () => false),
   cwPage(on) { cwPage = !!on; planCw(); },
   cwChoose: (f) => cw.choose(+f || 0),
   captions: () => capInfo(),
@@ -675,6 +681,7 @@ app.whenReady().then(async () => {
   settings.onProblem = notice;
   createWindow();
   await restartTci(); await restartCat();
+  updates.start();
   app.on('activate', () => { if (!win) createWindow(); });
 });
 app.on('window-all-closed', () => app.quit());
@@ -683,7 +690,7 @@ app.on('before-quit', (e) => {
   quitting = true;
   const live = !!rig.lan;
   endTape();
-  stations.close(); psk.use(null);
+  stations.close(); psk.use(null); updates.stop();
   cw.stop(); captions.stop(); captions.stopSecond(); fetching?.stop.abort(new Error('Stopped'));
   rig.disconnect();
   tci.stop(); catPort.stop();

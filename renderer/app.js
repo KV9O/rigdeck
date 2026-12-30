@@ -1153,9 +1153,9 @@ $('uGo').onclick = async () => { cfg = await R.call('understand', picked().id); 
 $('wOk').onchange = () => { $('wGo').disabled = !$('wOk').checked; };
 $('wGo').onclick = async () => { cfg = await R.call('agree'); $('welcome').close(); askCall('RigDeck uses it for FreeDV digital voice, CW messages and your log.', 'I only listen'); greet(); };
 // The welcome comes last, once: after the notice, and after the call sign.
-function greet() { if (!cfg.greeted && cfg.accepted && !online() && !document.querySelector('dialog[open]')) $('greet').showModal(); }
+function greet() { if (!cfg.greeted && cfg.accepted && !online() && !document.querySelector('dialog[open]')) $('greet').showModal(); else paintUpdate(); }
 $('callAsk').onclose = greet;
-$('greet').onclose = async () => { cfg = await R.call('save', { greeted: true }); };
+$('greet').onclose = async () => { cfg = await R.call('save', { greeted: true }); paintUpdate(); };
 // The call sign matters most in FreeDV, where it goes out inside the signal, so ask there again.
 function askCall(why, no = 'Not now') {
   if (cfg.call || !cfg.accepted || document.querySelector('dialog[open]')) return;
@@ -1249,6 +1249,26 @@ let noticeTimer;
 function notice(t, link, ms = 6000) { $('notice').replaceChildren(t, ...(link ? [' ', link] : [])); $('notice').hidden = false; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => { $('notice').hidden = true; }, ms); }
 $('notice').onclick = () => { $('notice').hidden = true; };
 R.onNotice((t) => notice(t));
+// A newer RigDeck: a button at the top, and one short message each time RigDeck runs. Never over what the operator is doing.
+let newest = '', toldOf = '';
+function paintUpdate() {
+  const show = !!newest && cfg.updates && cfg.skipUpdate !== newest;
+  $('newVer').hidden = !show; $('newVer').title = show ? `RigDeck ${newest} is out. Click for details.` : '';
+  if (!show || toldOf === newest || S.ptt || !cfg.accepted || document.querySelector('dialog[open]')) return;
+  toldOf = newest; const b = el('button', { type: 'button', className: 'link', textContent: 'See details' }); b.onclick = askUpdate; notice(`RigDeck ${newest} is out.`, b, 12000);
+}
+function askUpdate() { $('nHead').textContent = `RigDeck ${newest} is out`; $('nSay').textContent = `You have ${h.version}. The download page shows what is new. Quit RigDeck before you install; your radios and settings are kept.`; $('update').showModal(); }
+$('newVer').onclick = askUpdate;
+$('nGo').onclick = async () => { $('update').close(); if (!await R.call('openUpdate').catch(() => false)) notice('Your browser could not be opened.'); };
+$('nSkip').onclick = async () => { $('update').close(); cfg = await R.call('save', { skipUpdate: newest }); paintUpdate(); };
+$('uLook').onclick = async () => {
+  $('uLook').disabled = true; $('uSay').textContent = 'Checking';
+  const r = await R.call('lookForUpdate').catch(() => 'failed'); $('uLook').disabled = false;
+  $('uSay').textContent = r === 'new' ? `RigDeck ${newest} is out.` : r === 'same' ? 'You have the newest version.' : 'GitHub did not answer. Try again later.';
+  // Whoever asks wants to know, also about a version skipped before.
+  if (r === 'new') { const b = el('button', { type: 'button', className: 'link', textContent: 'See details' }); b.onclick = askUpdate; $('uSay').append(' ', b); }
+};
+R.onUpdate((v) => { newest = v; paintUpdate(); });
 // Discord and Facebook open in the browser, and only from a click.
 const meet = async (where) => { if (!await R.call('community', where).catch(() => false)) notice('Your browser could not be opened.'); };
 document.querySelectorAll('[data-meet]').forEach((b) => { b.onclick = () => meet(b.dataset.meet); });
@@ -1710,7 +1730,7 @@ $('openSettings').onclick = () => {
   for (const [id, cur] of [['sSpeaker', cfg.speaker], ['sMic', cfg.mic]]) if (!$(id).options.length) $(id).replaceChildren(el('option', { value: cur, textContent: cur ? 'Current choice' : 'System default' }));
   listDevices();
   $('sCall').value = cfg.call; $('sGrid').value = cfg.grid; $('sLog').checked = cfg.logSend; $('sLogHost').value = cfg.logHost; $('sLogWhere').value = logWhere(cfg.logHost); paintLogWhere(); $('sLogPort').value = cfg.logPort; $('sLogWay').value = cfg.logWay;
-  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sCatOn').checked = cfg.catOn; $('sCatPort').value = cfg.catPort; catAt(); $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; $('sWork').value = cfg.capWork; $('sStrict').value = cfg.capStrict; paintCard(); $('capDrop').hidden = !cap.ready;
+  $('sRx').value = cfg.rxRate; $('sTx').value = cfg.txRate; $('sTciOn').checked = cfg.tciOn; $('sTciPort').value = cfg.tciPort; $('sTciLan').checked = cfg.tciLan; $('sCatOn').checked = cfg.catOn; $('sCatPort').value = cfg.catPort; catAt(); $('sLimit').value = cfg.txLimitMin; $('sSpace').checked = cfg.spaceTalk; $('sUpdates').checked = cfg.updates; $('uSay').textContent = ''; $('sFun').checked = cfg.capFun; $('sVoices').checked = cfg.capVoices; $('sSmart').checked = cfg.capSmart; $('sCard').checked = cfg.capCard; $('sWork').value = cfg.capWork; $('sStrict').value = cfg.capStrict; paintCard(); $('capDrop').hidden = !cap.ready;
   $('sTot').value = S.txTimeout ?? 0; $('sTot').disabled = !online() || S.txTimeout === undefined;
   if (online() && S.maxRxRate !== undefined) { const k = [8, 12, 16, 24, 48]; $('rateNote').textContent = `This radio allows up to ${k[S.maxRxRate]} kHz receive and ${k[S.maxTxRate]} kHz transmit. Applies at the next connection.`; }
   $('settings').returnValue = ''; $('settings').showModal();
@@ -1718,11 +1738,11 @@ $('openSettings').onclick = () => {
 $('settings').onclose = async () => {
   if ($('settings').returnValue !== 'save') return;
   const old = cfg;
-  cfg = await R.call('save', { call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), grid: $('sGrid').value.trim().toUpperCase(), logSend: $('sLog').checked, logWay: $('sLogWay').value, logHost: $('sLogWhere').value === 'here' && logWhere($('sLogHost').value.trim()) !== 'here' ? '127.0.0.1' : $('sLogHost').value.trim(), logPort: num('sLogPort'), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, catOn: $('sCatOn').checked, catPort: num('sCatPort'), txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
+  cfg = await R.call('save', { updates: $('sUpdates').checked, call: $('sCall').value.toUpperCase().replace(/[^A-Z0-9/]/g, ''), grid: $('sGrid').value.trim().toUpperCase(), logSend: $('sLog').checked, logWay: $('sLogWay').value, logHost: $('sLogWhere').value === 'here' && logWhere($('sLogHost').value.trim()) !== 'here' ? '127.0.0.1' : $('sLogHost').value.trim(), logPort: num('sLogPort'), speaker: $('sSpeaker').value, mic: $('sMic').value, rxRate: num('sRx'), txRate: num('sTx'), tciOn: $('sTciOn').checked, tciPort: num('sTciPort'), tciLan: $('sTciLan').checked, catOn: $('sCatOn').checked, catPort: num('sCatPort'), txLimitMin: num('sLimit'), spaceTalk: $('sSpace').checked, capFun: $('sFun').checked, capVoices: $('sVoices').checked, capSmart: $('sSmart').checked, capCard: $('sCard').checked, capWork: num('sWork'), capStrict: num('sStrict') }); capRedo();
   if (!$('sTot').disabled && +$('sTot').value !== S.txTimeout) rig('set', 'txTimeout', +$('sTot').value);
   if (cfg.logHost !== $('sLogHost').value.trim()) notice('That logging program address was not saved. It looks like 192.168.1.20.');
   if ($('sGrid').value.trim() && cfg.grid !== $('sGrid').value.trim().toUpperCase()) notice('A grid square looks like EN53 or EN53AB.');
-  paintShow(); paintMap();
+  paintShow(); paintMap(); paintUpdate();
   if (old.speaker !== cfg.speaker) out?.setSinkId(cfg.speaker).catch(() => notice('Could not switch to that speaker.'));
   paintCfg();
 };
@@ -1903,6 +1923,7 @@ build();
 setTimeout(listDevices, 1500);
 document.body.classList.add(h.platform === 'darwin' ? 'mac' : 'win');
 if (h.problem) notice(h.problem);
+newest = h.update;
 showList(); paintCfg(); paintCap(); paintTci(h.tci); paintCat(h.cat); D = h.dsp; linkChanged(); drawAll(); paintDsp(); paintTape(h.tape); loadRecs();
 if (online()) finish('now');
 await splashDone;
