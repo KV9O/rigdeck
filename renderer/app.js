@@ -1,6 +1,7 @@
 import { MISHAPS } from './mishaps.js';
 import { makeMap, place, way } from './map.js';
 import { splashDone, finish } from './splash.js';
+import { Levels } from './levels.js';
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -649,7 +650,7 @@ for (const g of gauges) {
 
 // ---------- spectrum and waterfall of what the receiver hears ----------
 const N = 4096;
-let hist = new Float32Array(N), avg = new Float32Array(N / 2).fill(-110), rate = 16000, span = 4000, fresh = 0, floorSet = 0;
+let hist = new Float32Array(N), avg = new Float32Array(N / 2).fill(-110), rate = 16000, span = 4000, fresh = 0; const levels = new Levels();
 const win = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
 const rev = Uint16Array.from({ length: N }, (_, i) => { let r = 0; for (let b = 0; b < 12; b++) r |= ((i >> b) & 1) << (11 - b); return r; });
 const cosT = Float32Array.from({ length: N / 2 }, (_, i) => Math.cos(2 * Math.PI * i / N)), sinT = Float32Array.from({ length: N / 2 }, (_, i) => -Math.sin(2 * Math.PI * i / N));
@@ -685,7 +686,7 @@ const limit = () => Math.min(span, rate / 2);
 const flip = () => mapping()?.dir === -1;
 const xOf = (af, w) => (flip() ? 1 - af / limit() : af / limit()) * w;
 const afOf = (x, w) => (flip() ? 1 - x / w : x / w) * limit();
-let floor = -95, seen = null;
+let seen = null;
 // Slide old lines with the dial so a signal keeps its place on the frequency axis.
 function follow() {
   const c = $('fall'), g = c.getContext('2d'), m = mapping(), now = onBand() ? pan && { base: pan.lo, dir: 1, span: pan.hi - pan.lo } : m && { ...m, span: limit() };
@@ -704,7 +705,7 @@ function follow() {
 }
 // `level(x0, x1, w)` is how strong the picture is between two columns, 0..1.
 const strongest = (line, a, b) => { let m = -200; for (let i = Math.max(0, Math.floor(Math.min(a, b))); i <= Math.max(a, b) && i < line.length; i++) m = Math.max(m, line[i]); return m; };
-const audioAt = (line, low, range) => (x, w) => { const bins = line.length / (rate / 2); return (strongest(line, afOf(x, w) * bins, afOf(x + 1, w) * bins) - floor - low) / range; };
+const audioAt = (line, low, range) => (x, w) => { const bins = line.length / (rate / 2); return (strongest(line, afOf(x, w) * bins, afOf(x + 1, w) * bins) - low) / range; };
 const bandAt = (line, max) => (x, w) => strongest(line, x / w * line.length, (x + 1) / w * line.length - 1e-6) / max;
 // Where the frequency lines go on the graph, and what each one says.
 function lines(w) {
@@ -818,13 +819,11 @@ R.onAudio((b) => {
   if (!D.on) player?.port.postMessage(f);
   if (fresh < rate / 20) return;
   fresh = 0;
-  // How strong the noise is. A digital filter leaves nothing outside its passband, so where the radio tells, look only inside.
-  const line = fft(), to = Math.min(limit(), S.passHi > 0 ? S.passHi : 1e9), from = S.passHi > 0 ? S.passLo : 0, edge = S.passHi > 0 ? (to - from) * 0.1 : 0, bin = (f) => Math.floor(f / rate * N);
-  const part = line.subarray(Math.max(S.passHi > 0 ? 4 : 40, bin(from + edge)), bin(to - edge)), low = Array.from(part.length > 8 ? part : line.subarray(40, bin(limit()))).sort((a, c) => a - c), noise = low[low.length >> 2];
-  // Silence, as with the squelch closed, says nothing about the noise.
-  if (noise > -122) { if (floorSet < 6) { floor = noise - 8; if (hist[0]) floorSet++; } else if (!S.ptt) floor += (noise - 8 - floor) * 0.05; }
+  // A radio that tells its filter is measured inside it; for the rest, the levels find where the sound is.
+  const line = fft(), known = S.passHi > 0, to = Math.min(limit(), known ? S.passHi : 1e9), from = known ? S.passLo : 0, edge = known ? (to - from) * 0.1 : 0, bin = (f) => Math.floor(f / rate * N);
+  if (!S.ptt && hist[0]) levels.update(line, Math.max(known ? 4 : 16, bin(from + edge)), bin(to - edge), { known, wide: !!D.rade, least: /^(CW|RTTY|PSK)/.test(mode() || '') ? bin(250) : 0 });
   for (let i = 0; i < avg.length; i++) avg[i] += (line[i] - avg[i]) * (line[i] > avg[i] ? 0.6 : 0.25);
-  if (!document.hidden && !onBand()) { drawScope(audioAt(avg, 0, 62)); drawFall(audioAt(line, 6, 46)); }
+  if (!document.hidden && !onBand()) { drawScope(audioAt(avg, levels.noise - 8, 62)); drawFall(audioAt(line, levels.low, levels.range)); }
 });
 
 // With RADE or the AI filter on, this is what you hear; the spectrum still shows the plain signal.
